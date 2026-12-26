@@ -45,10 +45,23 @@ export const MATCH_WON = big('And the match!')
 export const FINAL_WON = big('And the title!')
 export const SET_REMARK = mate('Oh, that was special. The set is in the bag!', 'excited')
 
+// The highlights after a match: how they start, a remark for each kind of moment
+// (src/highlights.py names the kinds), and what comes before the winning visit.
+export const REEL_OPEN = mate('That was some match. Let’s see the best of it again.', 'warm')
+export const REEL_LAST = mate('And this... is how it was won.', 'tense')
+export const REEL_REMARKS = {
+  max: [mate('Three in the treble twenty. You can’t do better than that!', 'excited'), mate('Never gets old, does it?', 'excited')],
+  nine: [mate('Nine darts. I may never see that again!', 'excited')],
+  finish: [mate('Ice cold, that finish.', 'excited'), mate('And that’s how you close out a leg.', 'excited')],
+  big: [mate('What a visit that was!', 'excited'), mate('That’s proper scoring.', 'excited'), mate('Listen to that crowd!', 'excited')],
+  event: [mate('Ouch. That one hurt!', 'excited'), mate('No mercy. None at all!', 'excited')],
+  best: [mate('Lovely darts, those.', 'warm'), mate('That was a good spell.', 'warm'), mate('A visit to be proud of.', 'warm')],
+}
+
 // Every line above without a name in it.
 export const showLines = () => [
   ...Object.values(ARENA_LINES).flat().map(big), big(ONE_OF_MANY),
   ...Object.values(ENTRANCE_REMARKS), ...Object.values(FACE_OFF),
   ...[...NTH, LAST].flatMap((n) => [big(`And the ${n} leg...`), big(`And the ${n} set...`)]),
-  MATCH_WON, FINAL_WON, SET_REMARK,
+  MATCH_WON, FINAL_WON, SET_REMARK, REEL_OPEN, REEL_LAST, ...Object.values(REEL_REMARKS).flat(),
 ]

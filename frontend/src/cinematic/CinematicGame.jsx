@@ -10,6 +10,7 @@ import { CSS, RulesCard, SideChar, Panel, WinReplay } from './broadcastParts'
 import { themeFor } from './modeThemes'
 import { dartTilt, toBoardDarts } from './geometry'
 import KillerSpin from './KillerSpin'
+import { cinPlayersOf, COLORS } from './cinPlayers'
 import { sound } from './audio'
 import * as hall from './hall'
 import ShowStage from './ShowStage'
@@ -19,12 +20,12 @@ import { commentaryOn, commentatorLines, pickLine } from './commentary'
 import { GAME_ON } from './scoreSpeech'
 import { callsFinish, useFinishCall } from '../hooks/useFinishCall'
 import { useCrowd } from '../hooks/useCrowd'
+import { highlightsOn, useHighlights } from '../hooks/useHighlights'
 import { useIntroStage } from '../hooks/useIntroStage'
 import { useSupport } from '../hooks/useSupport'
-import { getAvatar, NEMESIS_NAME } from '../config/avatars'
-import { wearKit } from '../config/looks'
+import { NEMESIS_NAME } from '../config/avatars'
 import { venueOf } from '../config/venues'
-import { walkLength, walkOnOf } from '../config/walkons'
+import { walkLength } from '../config/walkons'
 import { ThrowState } from '../config/timing'
 import { API_URL } from '../config/api'
 import { load, store } from '../config/storage'
@@ -35,12 +36,9 @@ import Winner from '../components/Winner'
 import CorrectBar from '../components/CorrectBar'
 import { useBoardInput } from '../hooks/useBoardInput'
 import { useReaction } from '../hooks/useReaction'
-import { analyzeCheckoutAttempt, boardTargets, checkoutText, cupKit, dartsPulled, gameTitle, hasModeBoard, lastThrower, leftToGo, panelScore, panelSub, winStats } from '../gameInfo'
+import { analyzeCheckoutAttempt, boardTargets, checkoutText, dartsPulled, gameTitle, hasModeBoard, lastThrower, leftToGo, panelScore, panelSub, winStats } from '../gameInfo'
 
 const RULES_DWELL = 9000   // ms the rules stay up when nobody is there to press the button
-
-// One colour per player, muted enough to sit on the green stage.
-const COLORS = ['#4fb3bf', '#e08a3c', '#a58bd6', '#7fb86b', '#e2c044', '#d9646c']
 
 // Per-mode rules shown on the intro card (and announced by the caller). `text`
 // uses the live game dict so round counts / start scores are accurate.
@@ -193,21 +191,6 @@ function rulesFor(game) {
   }
 }
 
-// Map a live game player + chosen avatar into the broadcast `pl` shape.
-function toCinPlayer(p, idx, avatarMap, kit) {
-  const av = getAvatar(avatarMap[p.name])
-  return {
-    name: p.name,
-    nick: av.name,
-    look: wearKit(av.look, kit),
-    color: COLORS[idx] || COLORS[0],
-    cardBg: av.bg,
-    theme: av.theme,
-    walkOn: walkOnOf(av),
-    catchphrase: av.catchphrase || null,
-  }
-}
-
 // Throw-animation phase → caricature pose for the player currently throwing.
 function poseForState(animState) {
   switch (animState) {
@@ -294,7 +277,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   const [celebrating, setCelebrating] = useState(null)  // the dart_seq that won a set, while that is shown
   const [walkonIdx, setWalkonIdx] = useState(0)
   const [bigCall, setBigCall] = useState(null)
-  const [winScene, setWinScene] = useState(null)       // { winnerIdx, pos, step: 'replay' | 'final' | 'result' } once per game-over
+  const [winScene, setWinScene] = useState(null)       // { winnerIdx, pos, step: 'replay' | 'final' | 'reel' | 'result' } once per game-over
   const [arrivedLate] = useState(() => !!game?.over)   // opened on a finished match: only the result
 
   const winFiredRef = useRef(null)   // game-over signature already shown (once-only guard)
@@ -371,7 +354,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   }, [])
 
   const players = game?.players ?? []
-  const cinPlayers = players.map((p, i) => toCinPlayer(p, i, avatarMap, cupKit(game, p.name)))
+  const cinPlayers = game ? cinPlayersOf(game, avatarMap) : []
   const activeIdx = game?.over ? -1 : (game?.current ?? 0)
   const winnerIdx = game?.over && game?.winner != null
     ? players.findIndex((p) => p.name === game.winner)
@@ -454,27 +437,30 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   // ── What the arena shows ──────────────────────────────────────────────────
   // A set is celebrated until it has been, or until the next dart or an undo.
   if (celebrating != null && celebrating !== game?.dart_seq) setCelebrating(null)
-  const celebration = winScene?.step === 'final' ? 'final'
+  const moments = useHighlights(game)
+  const celebration = ['final', 'reel'].includes(winScene?.step) ? winScene.step
     : phase === 'match' && celebrating != null && !throwing && !game.over ? 'set' : null
   const live = phase === 'match' && !celebration
   const playScene = useEffectEvent(() => {
-    const winner = celebration === 'final' ? winScene.winnerIdx : lastThrower(game)
+    const winner = celebration !== 'set' ? winScene.winnerIdx : lastThrower(game)
     const p = players[winner]
     if (celebration === 'set') {
       return show.play('set', { venue, players: cinPlayers, winner, sets: players.map((q) => q.sets ?? 0), chant: chantRef.current })
     }
+    if (celebration === 'reel') return show.play('reel', { venue, players: cinPlayers, winner, moments })
     return show.play('final', {
       venue, players: cinPlayers, winner, title: `${p.name} wins`.toUpperCase(), stats: winStats(game, p).slice(0, 4),
       final: !!game.tour?.final, brief: p.is_ai || walkLength() !== 'full',
     })
   })
+  // The best moments of the match follow its celebration.
+  const sceneOver = useEffectEvent((scene) => {
+    if (scene === 'set') setCelebrating(null)
+    else setWinScene((w) => w && { ...w, step: scene === 'final' && moments.length && highlightsOn() ? 'reel' : 'result' })
+  })
   useEffect(() => {
     if (celebration) {
-      playScene().then((done) => {
-        if (!done) return
-        if (celebration === 'set') setCelebrating(null)
-        else setWinScene((w) => w && { ...w, step: 'result' })
-      })
+      playScene().then((done) => { if (done) sceneOver(celebration) })
     } else if (phase === 'match') show.rest('match', venue)
     else if (phase === 'rules' || phase === 'spin') show.rest('hall', venue)
   }, [celebration, phase, venue, show])
@@ -1080,6 +1066,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
       {winScene?.step === 'result' && (
         <div className="absolute inset-0 z-[55]">
           <Winner game={game} avatarMap={avatarMap} onNavigate={onNavigate}
+            onHighlights={moments.length ? () => setWinScene({ ...winScene, step: 'reel' }) : undefined}
             onReplay={winScene.pos ? () => setWinScene({ ...winScene, step: 'replay', seen: true }) : undefined} />
         </div>
       )}

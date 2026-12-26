@@ -2,6 +2,7 @@
 // and tune the pickers offer exists. Run from the repo root: node tests/test_crowd.mjs
 import { existsSync, readFileSync } from 'node:fs'
 import { crowdReaction, onMatchDart } from '../frontend/src/cinematic/crowdMood.js'
+import { FRAME, BOARD, reelBoard, viewOf } from '../frontend/src/cinematic/reelView.js'
 import { ROOMS } from '../frontend/src/cinematic/rooms.js'
 import { TUNES } from '../frontend/src/cinematic/tunes.js'
 import { VENUES, venueOf } from '../frontend/src/config/venues.js'
@@ -48,6 +49,20 @@ check('every entrance too', (() => {
   return Object.keys(WALK_ONS).every((id) => new RegExp(`^  ${id}: \\{`, 'm').test(show))
 })())
 check('older characters get an entrance', walkOnOf({ theme: 'cyber' }) === 'lights' && walkOnOf({ theme: '?' }) === 'classic' && walkOnOf({ theme: 'pub', walkOn: 'rock' }) === 'rock')
+
+// The highlights' camera: whatever was thrown, the tips are in the picture.
+{
+  const moment = (...pos) => ({ win: true, darts: pos.map((p) => ({ label: 'Triple 20', points: 60, pos: p })) })
+  const inside = (darts, view) => darts.filter((d) => d.x != null).every((d) => {
+    const from = (mm, middle) => ((250 + mm * 1.2) / 500 - middle) * BOARD * view.zoom
+    return Math.abs(from(d.x, view.x)) < FRAME[0] / 2 && Math.abs(from(-d.y, view.y)) < FRAME[1] / 2
+  })
+  const spots = [[0, 103], [0, -166], [166, 0], [-166, 0], [117, 117], [0, 0], [-141, -141], null]
+  const all = spots.flatMap((a) => spots.flatMap((b) => spots.map((c) => reelBoard(moment(a, b, c), { color: '#fff' }, 0))))
+  check('the highlights show every dart', all.every((d) => inside(d, viewOf(d)) && inside(d.slice(-1), viewOf(d.slice(-1), true))))
+  check('close up on a group, the whole board for nothing', viewOf(reelBoard(moment([0, 103], [2, 104]), {}, 0)).zoom > 1.5 && viewOf([]).zoom === 1)
+  check('only the winning dart is slow', reelBoard(moment([0, 1], [0, 2], [0, 3]), {}, 0).map((d) => d.slow).join() === 'false,false,true')
+}
 
 console.log(failed ? `${failed} failed` : 'All passed.')
 process.exit(failed ? 1 : 0)

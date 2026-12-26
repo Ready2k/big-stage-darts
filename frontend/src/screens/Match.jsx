@@ -10,11 +10,13 @@ import ModeBoard from '../components/ModeBoard'
 import StreamViewer from '../components/StreamViewer'
 import Winner from '../components/Winner'
 import BroadcastBoard from '../cinematic/BroadcastBoard'
+import Highlights from '../cinematic/Highlights'
 import KillerSpin from '../cinematic/KillerSpin'
 import { toBoardDarts } from '../cinematic/geometry'
 import { getAvatar } from '../config/avatars'
 import { useBoardInput } from '../hooks/useBoardInput'
 import { useFinishCall } from '../hooks/useFinishCall'
+import { useHighlights } from '../hooks/useHighlights'
 import { useIntroStage } from '../hooks/useIntroStage'
 import { useReaction } from '../hooks/useReaction'
 import { post } from '../config/api'
@@ -104,7 +106,7 @@ function statusLine({ game, config, input }) {
 }
 
 export default function Match({ game, config, avatarMap, throwing, onBroadcast, onNavigate }) {
-  const [dialog, setDialog] = useState(null)   // 'end' | 'cameras' | null
+  const [dialog, setDialog] = useState(null)   // 'end' | 'cameras' | 'highlights' | null
   const input = useBoardInput(game, config)
   const reaction = useReaction(game)
   useFinishCall(game)
@@ -115,7 +117,16 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
   const spinning = !!game.party && game.mode === 'Killer' && !game.over && !game.dart_seq && !drawn
   useIntroStage(spinning ? 'spin' : null, game.party?.go, () => setDrawn(true))
 
-  if (game.over) return <Winner game={game} avatarMap={avatarMap} onNavigate={onNavigate} />
+  const moments = useHighlights(game)
+  if (game.over) {
+    return (
+      <>
+        <Winner game={game} avatarMap={avatarMap} onNavigate={onNavigate} onHighlights={moments.length ? () => setDialog('highlights') : undefined} />
+        {dialog === 'highlights' && <Highlights game={game} moments={moments} avatarMap={avatarMap} onClose={() => setDialog(null)} />}
+      </>
+    )
+  }
+  if (dialog === 'highlights') setDialog(null)   // a rematch started while they were on
 
   if (spinning) {
     return (
