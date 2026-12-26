@@ -50,10 +50,10 @@ def _s(n, word):
     return f"{n} {word}{'' if n == 1 else 's'}"
 
 
-def _x01(game, v, thrown):
-    """`thrown` is how many darts the player used in this leg so far."""
+def _x01(v, start, thrown):
+    """`start` is what the player began this leg on, `thrown` the darts used in it so far."""
     if v["won"]:
-        if game.start_score == 501 and thrown == 9:
+        if start == 501 and thrown == 9:
             return 500, "nine", "Nine darter"
         if v["score"] >= 41:
             return 100 + v["score"], "finish", f"{v['score']} checkout"
@@ -136,11 +136,12 @@ def pick(game):
     if game is None or not game.over:
         return []
     mode = getattr(game, "mode", "X01")
-    visits, thrown = _visits(game), {}
+    visits, start, thrown = _visits(game), {}, {}
     for v in visits:
         key = (v["p"], v["set"], v["leg"])
+        start.setdefault(key, v["score"])      # with a head start it differs per player
         thrown[key] = thrown.get(key, 0) + len(v["darts"])
-        v["worth"], v["kind"], v["title"] = _x01(game, v, thrown[key]) if mode == "X01" else _other(mode, v)
+        v["worth"], v["kind"], v["title"] = _x01(v, start[key], thrown[key]) if mode == "X01" else _other(mode, v)
 
     if visits and visits[-1]["won"] and visits[-1]["kind"] == "best":     # "1 mark" is no way to win a match
         visits[-1]["title"] = "The winning dart"
