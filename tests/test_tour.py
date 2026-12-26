@@ -138,6 +138,42 @@ detect.end_game()
 tour.leave_night("Ann")
 check("going home early keeps the wins", (tour.view("Ann")["points"], tour.view("Ann")["night"]), (230, None))
 
+print("a second chance")
+LATER = iter(range(60, 9999, 60))      # saved darts are in order of time, to the second
+
+
+def session(name, code, steps=4):
+    from practice import PracticeGame
+    for step in range(steps):
+        g = PracticeGame(name, {"kind": "round", "title": "Warm-up", "intro": "", "usual": None, "targets": ["20"], "darts": 3}, code, step)
+        put(g, "S20")
+        g.throws[0]["at"] += next(LATER)
+        throws.save(g)
+
+
+check("none without practice", tour.has_chance("Ann"), False)
+session("Ann", "one", 3)
+check("three drills aren't a session", tour.has_chance("Ann"), False)
+session("Ann", "one")
+check("a full session earns one", (tour.view("Ann")["chance"], tour.has_chance("Bob")), (True, False))
+tour.play("Ann", 1)
+settle(True)
+check("winning keeps it", tour.has_chance("Ann"), True)
+tour.play("Ann")
+settle(False)
+v = tour.view("Ann")
+check("a lost match is played again", (v["night"], v["title"], v["points"], v["chance"]), ({"venue": 1, "round": 1}, "One more go", 230, False))
+check("the result screen says so", (tour.tag()["again"], tour.tag()["says"][0]), (True, "One more go"))
+tour.play("Ann")
+check("against the same opponent", detect.GAME.players[1].name, "The Hammer")
+settle(False)
+v = tour.view("Ann")
+check("but only once", (v["night"], v["points"]), (None, 280))
+session("Ann", "one", 1)
+check("the same session doesn't earn another", tour.has_chance("Ann"), False)
+session("Ann", "two")
+check("a new one does", tour.has_chance("Ann"), True)
+
 print("the world final")
 data = json.loads(tour.CAREERS_FILE.read_text())
 data["ann"]["points"] = 1200
