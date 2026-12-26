@@ -32,6 +32,7 @@ def save_match(game):
         "players": [
             {
                 "name": p.name,
+                **game.handicap_of(p),
                 "sets": p.sets,
                 "legs": p.legs,
                 "avg": round(p.three_dart_avg, 1),

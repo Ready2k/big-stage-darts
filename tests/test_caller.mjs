@@ -37,6 +37,8 @@ const support = (game) => supportFor({}, game, () => 0)
 check('low score', support(visit([5, 1, 1])) === 'supportLow')
 check('good score', support(visit([20, 20, 20])) === 'supportGood')
 check('coming back', support(visit([20, 20, 20], { players: [{ name: 'Sam', score: 400 }, { name: 'Kim', score: 100 }] })) === 'supportChase')
+check('a head start is not a lead', support(visit([20, 20, 20], { start_score: 501, handicap: true,
+  players: [{ name: 'Sam', score: 441, start: 501 }, { name: 'Kim', score: 220, start: 220 }] })) === 'supportGood')
 check('bust', support(visit([20], { message: 'BUST!' })) === 'supportBust')
 check('a ton has its own line', support(visit([60, 20, 20])) === null)
 check('nothing for the computer', support(visit([5, 1, 1], { players: [{ name: 'AI', score: 400, is_ai: true }, { name: 'Kim', score: 380 }] })) === null)

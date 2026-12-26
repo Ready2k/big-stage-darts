@@ -115,7 +115,7 @@ def end_visits(game, visit):
 
 
 def rebuild(record):
-    game = make(record["mode"], [p["name"] for p in record["players"]], record["rules"])
+    game = make(record["mode"], record["players"], record["rules"])
     if record["mode"] == "Killer":
         game.assign_numbers([p["number"] for p in record["players"]])
     for d in record["darts"]:
@@ -133,7 +133,8 @@ for mode in MODES:
     for _ in range(40):
         rules = {"start_score": rng.choice([101, 301]), "check_in": rng.choice(["straight", "double"]),
                  "legs_to_win": 2, "sets_to_win": 2} if mode == "X01" else {}
-        g = make(mode, ["Ann", "Bo"], rules)
+        bo = {"name": "Bo", "start": 60, "double_out": False} if rng.random() < 0.5 else "Bo"    # a handicap, in X01
+        g = make(mode, ["Ann", bo], rules)
         if mode == "Killer":
             g.assign_numbers(rng.sample(range(1, 21), 2))
         start_rules = throws.rules_of(g)

@@ -75,6 +75,14 @@ def nemesis_effective_level(base_level=None):
     return _LEVEL_LADDER[idx]
 
 
+def level_of(name, ai_level):
+    """The level a computer player really throws at: the nemesis ramps up by its
+    win record."""
+    if is_nemesis(name) and not isinstance(ai_level, (int, float)):
+        return nemesis_effective_level(ai_level)
+    return ai_level
+
+
 def nemesis_record_win():
     """Increment and persist the nemesis win counter. Returns the new total."""
     wins = nemesis_state()["wins"] + 1
@@ -249,7 +257,7 @@ def decide_target_label(game):
         return "D20"
 
     # ── X01: use the checkout solver, else build the score. ─────────────────
-    hint = suggest(p.score, game.darts_left, game.double_out)
+    hint = suggest(p.score, game.darts_left, p.double_out)
     if hint:
         return hint[0]
     if p.score > 60:
@@ -333,10 +341,7 @@ async def ai_loop():
                 if game.darts_left <= 0:
                     continue
 
-                level = game.player.ai_level
-                # The nemesis ramps its effective difficulty by its win record.
-                if ramps(game.player):
-                    level = nemesis_effective_level(level)
+                level = level_of(game.player.name, game.player.ai_level)
                 need_step_up = not stepped_up
 
             # Once per visit, after the board is clear, pause ~2s to mimic the

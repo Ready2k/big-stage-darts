@@ -151,6 +151,7 @@ function Results({ picked, onPick, onNavigate }) {
                   {m.players.length > 1
                     ? `${m.winner} beat ${m.players.filter((p) => p.name !== m.winner).map((p) => p.name).join(', ')}`
                     : `${m.winner} solo${isX01(m) ? `, average ${m.players[0].avg.toFixed(1)}` : ''}`}
+                  {m.players.some((p) => p.start) && <span className="text-mute"> (handicap)</span>}
                 </span>
                 <span className="text-mute">{fmtDate(m.ts)}</span>
               </li>

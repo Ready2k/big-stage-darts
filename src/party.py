@@ -38,6 +38,7 @@ from starlette.datastructures import MutableHeaders
 import ai
 import coach
 import detect
+import handicap
 import history
 import ratings
 import tour
@@ -181,7 +182,9 @@ class Party:
         self.phones = []            # in the order they joined; the first is the host
         self.rules = {"start": "anyone", "jibes": "spoken"}
         self.setup = {"mode": "501", "players": [], "computer": True,
-                      "level": "Semi Pro", "best_of": 1, "sets": 1, "double_out": True, "venue": venues.DEFAULT}
+                      "level": "Semi Pro", "best_of": 1, "sets": 1, "double_out": True, "venue": venues.DEFAULT,
+                      # Head starts, and how good people are who have no saved darts (handicap.GUESSES).
+                      "handicap": False, "plays": {}}
         self.code = None
         self.addresses = []
         self.port = None
@@ -379,26 +382,47 @@ class Party:
                 if isinstance(data[key], bool) or not isinstance(data[key], (str, int)) or data[key] not in allowed:
                     raise HTTPException(400, f"unknown {key}")
                 s[key] = data[key]
-        for key in ("computer", "double_out"):
+        for key in ("computer", "double_out", "handicap"):
             if key in data:
                 s[key] = bool(data[key])
         if isinstance(data.get("players"), list):
             here = [p.name for p in self.phones]
             wanted = [n for n in data["players"] if n in here]
             s["players"] = [n for n in here if n in wanted][:MAX_PLAYERS]
+        if isinstance(data.get("plays"), dict):
+            s["plays"] = {**s["plays"], **{p.name: data["plays"][p.name] for p in self.phones
+                                           if data["plays"].get(p.name) in list(handicap.GUESSES)}}
         self.setup = s
 
-    def start(self):
+    def line_up(self):
+        """Who plays in the game being set up, as new_game() takes them."""
         s = self.setup
         players = [{"name": n, "is_ai": False} for n in s["players"]]
+        if players and s["computer"] and len(players) < MAX_PLAYERS:
+            players.append({"name": ai.NEMESIS_NAME, "is_ai": True, "ai_level": s["level"]})
+        return players
+
+    async def head_starts(self):
+        """handicap.head_starts() for the game being set up, or [] without one."""
+        s, players = self.setup, self.line_up()
+        rules = MODES[s["mode"]]
+        if not s["handicap"] or rules.get("mode") != "X01" or len(players) < 2:
+            return []
+        return await asyncio.to_thread(
+            handicap.head_starts, [{**p, "plays": s["plays"].get(p["name"])} for p in players],
+            rules["start_score"], s["double_out"])
+
+    def start(self, starts=()):
+        """Begin the game that was set up, with head_starts() if it has them."""
+        s, players = self.setup, self.line_up()
         if not players:
             raise HTTPException(409, "Pick who is playing first.")
-        if s["computer"] and len(players) < MAX_PLAYERS:
-            players.append({"name": ai.NEMESIS_NAME, "is_ai": True, "ai_level": s["level"]})
         if len(players) < 2:
             raise HTTPException(409, "Pick someone to play against.")
         if s["mode"] == "Scram" and len(players) != 2:
             raise HTTPException(409, "Scram needs exactly two players.")
+        starts = {h["name"]: {"start": h["start"], "double_out": h["double_out"]} for h in starts}
+        players = [{**p, **starts.get(p["name"], {})} for p in players]
         config = {**_BASE_GAME, "mode": s["mode"], "double_out": s["double_out"],
                   "legs_to_win": math.ceil(s["best_of"] / 2),
                   # A set is made of legs, so one game can't have sets.
@@ -658,8 +682,14 @@ async def change_setup(request: Request, phone=Depends(_starter)):
 
 @app.post("/api/start")
 async def start(phone=Depends(_starter)):
-    party.start()
+    party.start(await party.head_starts())
     return {"ok": True}
+
+
+@app.get("/api/starts")
+async def starts(phone=Depends(_me)):
+    """What everyone would start on, for the game being set up."""
+    return await party.head_starts()
 
 
 @app.post("/api/go")

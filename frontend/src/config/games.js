@@ -3,6 +3,16 @@ export const LENGTHS = [[1, 'One game'], [3, 'Best of 3'], [5, 'Best of 5']]
 // Sets are made of those legs, so they are only offered with more than one.
 export const SETS = [[1, 'No sets'], [3, 'Best of 3'], [5, 'Best of 5']]
 
+// Head starts are for these.
+export const X01 = ['301', '501', '701']
+// How good somebody without enough saved darts is. The points behind each are
+// GUESSES in src/handicap.py.
+export const HOW_GOOD = [['new', 'New to darts'], ['casual', 'Plays a bit'], ['regular', 'Plays a lot'], ['strong', 'Very good']]
+export const HOW_GOOD_DEFAULT = 'casual'
+// What a head start comes to, for anything with a start and a double_out.
+// `level` is the double_out of the game itself.
+export const startText = (p, level) => `Starts on ${p.start}${level && !p.double_out ? ', any finish' : ''}`
+
 // Every game on offer, grouped as the menus show it. Phones list the same ones;
 // src/party.py holds the rules a phone starts each of them with.
 export const GAMES = [
