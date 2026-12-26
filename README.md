@@ -75,6 +75,7 @@ The AI picks mode-appropriate targets (checkout solver for X01, close-then-score
 - **Audio**: a caller who reads out scores and finishes, a commentator who backs
   the players (Kokoro or browser speech, plus optional
   `say` or `espeak` backend prompts), event sound effects, and X01 "180!" / ton calls.
+- **Handicaps** for 301, 501 and 701: head starts worked out from everyone's own darts, so a beginner can give a good player an even match.
 - Pick the scoreboard or the broadcast view for any game, and switch mid-match; a fully scripted demo final is available with no cameras needed.
 
 ### 📊 Stats & history

@@ -16,6 +16,8 @@ A dart is {p, set, leg, visit, score, hit, t} plus, when known, {x, y, by}:
          in mm instead of a bed
   by     "corrected" or "clicked" if a person placed it. Its position is then
          only roughly right: good for what was hit, not for accuracy.
+In a match with a handicap each player also has `start` and `double_out`, which
+win over the rules' `start_score` and `double_out`.
 Everything else can be worked out by playing the darts through the engine again.
 """
 
@@ -65,7 +67,7 @@ def record_of(game, rules=None):
         out.append(row)
     players = []
     for p in game.players:
-        row = {"name": p.name, "is_ai": p.is_ai, "ai_level": p.ai_level}
+        row = {"name": p.name, "is_ai": p.is_ai, "ai_level": p.ai_level, **game.handicap_of(p)}
         number = getattr(p, "state", {}).get("number")     # Killer
         if number is not None:
             row["number"] = number

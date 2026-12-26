@@ -199,7 +199,7 @@ def new_session(name, records=None):
     """What the coach page shows, with four drills chosen for this player."""
     mine = ps.recent(name, RECENT, records)
     darts = [d for _, visits in mine for v in visits for d in v["darts"]]
-    x01 = [v for r, visits in mine if r["mode"] == "X01" and r["rules"].get("double_out", True) for v in visits]
+    x01 = [v for r, visits in mine if r["mode"] == "X01" and ps.rules_for(r, name)["double_out"] for v in visits]
     past = past_drills(mine)
     misses = ps.misses_of(darts)
     session = {"id": secrets.token_hex(4), "name": name, "day": time.strftime("%Y-%m-%d"),

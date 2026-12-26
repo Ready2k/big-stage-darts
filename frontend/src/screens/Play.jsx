@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Plus, Smartphone, X } from 'lucide-react'
 import AvatarPicker from '../components/AvatarPicker'
 import Segmented from '../components/Segmented'
 import { post } from '../config/api'
 import { load, store } from '../config/storage'
-import { GAMES, LENGTHS, SETS } from '../config/games'
+import { GAMES, HOW_GOOD, HOW_GOOD_DEFAULT, LENGTHS, SETS, startText, X01 } from '../config/games'
 import { DEFAULT_VENUE, VENUES } from '../config/venues'
 import { NEMESIS_AVATAR_ID, NEMESIS_NAME } from '../config/avatars'
 import { unlockAudio } from '../cinematic/audio'
@@ -22,7 +22,7 @@ const DEFAULTS = {
   game: '501',
   players: [{ name: 'Player 1', avatar: 'pubguy', is_ai: false, ai_level: 'Beginner' }],
   checkIn: 'straight', doubleOut: true, legs: 3, sets: 1, venue: DEFAULT_VENUE,
-  rounds: 8, lives: 3, killerIn: 'marks', gotchaTarget: 301,
+  rounds: 8, lives: 3, killerIn: 'marks', gotchaTarget: 301, handicap: false,
 }
 
 function problemWith({ game, players }) {
@@ -32,6 +32,15 @@ function problemWith({ game, players }) {
   if (game === 'Scram' && players.length !== 2) return 'Scram needs exactly two players.'
   if (game === 'Killer' && players.length < 2) return 'Killer needs at least two players.'
   return null
+}
+
+// What everyone starts on for an even match, or null if the server can't say.
+async function headStarts({ game, players, doubleOut, checkIn }) {
+  const res = await post('/handicap', {
+    players: players.map((p) => ({ name: p.name.trim(), is_ai: p.is_ai, ai_level: p.ai_level, plays: p.plays ?? HOW_GOOD_DEFAULT })),
+    start_score: Number(game), double_out: doubleOut, check_in: checkIn,
+  })
+  return res?.ok ? res.json() : null
 }
 
 function Rule({ label, children }) {
@@ -70,15 +79,33 @@ export default function Play({ config, onStarted, onPhones }) {
     set({ players: [...players, { name: `Player ${n}`, avatar: 'pubguy', is_ai: false, ai_level: 'Beginner' }] })
   }
 
-  const isX01 = ['301', '501', '701'].includes(game)
+  const isX01 = X01.includes(game)
   const problem = problemWith(setup)
+
+  // Shown while setting up, and worked out again when the game starts.
+  const handicapped = isX01 && setup.handicap && players.length > 1 && !problem
+  const [heads, setHeads] = useState(null)
+  useEffect(() => {
+    if (!handicapped) return undefined
+    let current = true
+    const timer = setTimeout(async () => {
+      const found = await headStarts(setup)
+      if (current) setHeads(found)
+    }, 250)
+    return () => { current = false; clearTimeout(timer) }
+  }, [handicapped, setup])
+  const headOf = (p) => (handicapped ? heads?.find((h) => h.name === p.name.trim()) : undefined)
 
   const start = async () => {
     unlockAudio()
     setBusy(true)
     setFailed(false)
-    const res = await post('/game/new', {
-      players: players.map((p) => ({ name: p.name.trim(), is_ai: p.is_ai, ai_level: p.ai_level })),
+    const starts = handicapped ? await headStarts(setup) : []
+    const res = starts && await post('/game/new', {
+      players: players.map((p, i) => ({
+        name: p.name.trim(), is_ai: p.is_ai, ai_level: p.ai_level,
+        ...(starts[i] && { start: starts[i].start, double_out: starts[i].double_out }),
+      })),
       mode: isX01 ? 'X01' : game,
       start_score: isX01 ? Number(game) : (game === 'Gotcha' ? setup.gotchaTarget : null),
       check_in: isX01 ? setup.checkIn : 'straight',
@@ -155,6 +182,17 @@ export default function Play({ config, onStarted, onPhones }) {
                   <option value="Semi Pro">AI, Semi Pro</option>
                   <option value="Pro">AI, Pro</option>
                 </select>
+                {headOf(p) && (
+                  <div className="basis-full flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="whitespace-nowrap">{startText(headOf(p), setup.doubleOut)}</span>
+                    {!headOf(p).known && (
+                      <select value={p.plays ?? HOW_GOOD_DEFAULT} aria-label={`How good is ${p.name}?`}
+                        onChange={(e) => setPlayer(i, { plays: e.target.value })} className="field flex-[1_1_8rem] min-w-0">
+                        {HOW_GOOD.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
+                      </select>
+                    )}
+                  </div>
+                )}
               </div>
               {players.length > 1 && (
                 <button type="button" onClick={() => set({ players: players.filter((_, j) => j !== i) })}
@@ -182,6 +220,12 @@ export default function Play({ config, onStarted, onPhones }) {
                 <Segmented label="Finish on" value={setup.doubleOut} onChange={(v) => set({ doubleOut: v })}
                   options={[[false, 'Any'], [true, 'Double']]} />
               </Rule>
+              {players.length > 1 && (
+                <Rule label="Handicap">
+                  <Segmented label="Handicap" value={setup.handicap} onChange={(v) => set({ handicap: v })}
+                    options={[[false, 'Off'], [true, 'Even it up']]} />
+                </Rule>
+              )}
             </>
           )}
           {ROUNDS[game] && (
@@ -215,12 +259,16 @@ export default function Play({ config, onStarted, onPhones }) {
           )}
         </div>
 
+        {handicapped && <p className="text-mute">Weaker players get a head start, worked out from everyone’s own darts, so anyone can win.</p>}
         {NOTES[game] && <p className="text-mute">{NOTES[game]}</p>}
         {config.source !== 'autodarts' && config.cameras_present === false && (
           <p className="text-mute">No cameras found. You can still play: click the board to score each dart.</p>
         )}
 
-        <button type="button" onClick={start} disabled={busy || !!problem} className="btn-go">Start {game}</button>
+        {/* In reach on a small laptop, where the rules can run off the screen. */}
+        <div className="sticky bottom-0 bg-panel -my-3 py-3 grid">
+          <button type="button" onClick={start} disabled={busy || !!problem} className="btn-go">Start {game}</button>
+        </div>
         {(problem || failed) && (
           <p role="status" className="font-semibold">
             {problem || 'The game didn’t start. Check the server is running, then try again.'}

@@ -60,6 +60,7 @@ class BaseGame(Corrections):
     """Shared turn/visit/undo/review machinery for the non-X01 modes."""
 
     mode = "base"
+    handicap = False    # only X01 has head starts
     _undo_also = ()     # attributes a mode changes during play, for undo
 
     def __init__(self, player_names, legs_to_win=1, sets_to_win=1):
@@ -101,6 +102,9 @@ class BaseGame(Corrections):
         self.throws = []          # every dart of the match (see corrections.py)
 
         self._init_players()
+
+    def handicap_of(self, player):
+        return {}
 
     # ── subclass hooks ──────────────────────────────────────────────────────
 
@@ -357,6 +361,7 @@ class BaseGame(Corrections):
             "start_score": 0,
             "double_in": False,
             "double_out": False,
+            "handicap": self.handicap,
             "legs_to_win": self.legs_to_win,
             "sets_to_win": self.sets_to_win,
             "current": self.current,

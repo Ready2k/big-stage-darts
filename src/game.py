@@ -17,8 +17,10 @@ from dartboard import Hit, is_double, is_master
 
 
 class Player:
-    def __init__(self, name, start_score, is_ai=False, ai_level=None):
+    def __init__(self, name, start_score, is_ai=False, ai_level=None, double_out=True):
         self.name = name
+        self.start = start_score          # what they begin every leg on
+        self.double_out = double_out      # whether they must finish on a double
         self.score = start_score          # remaining in the current leg
         self.legs = 0
         self.sets = 0
@@ -48,6 +50,8 @@ class Player:
     def to_dict(self):
         return {
             "name": self.name,
+            "start": self.start,
+            "double_out": self.double_out,
             "score": self.score,
             "legs": self.legs,
             "sets": self.sets,
@@ -83,16 +87,19 @@ class X01Game(Corrections):
 
         self.players = []
         for p in player_names:
-            if isinstance(p, dict):
-                self.players.append(Player(p["name"], start_score, is_ai=p.get("is_ai", False), ai_level=p.get("ai_level")))
-            else:
-                self.players.append(Player(p, start_score))
+            p = p if isinstance(p, dict) else {"name": p}
+            # A handicap: a lower start, or any finish (see handicap.py).
+            start = p.get("start")
+            if type(start) is not int or not 2 <= start <= start_score:
+                start = start_score
+            self.players.append(Player(p["name"], start, is_ai=p.get("is_ai", False), ai_level=p.get("ai_level"),
+                                       double_out=double_out and p.get("double_out") is not False))
         self.current = 0
         self.leg_starter = 0          # who throws first this leg (rotates)
         self.turn = []                # Hits thrown in the current visit
         self.turn_pos = []            # board (x_mm, y_mm) per dart, or None
         self.turn_conf = []           # detection confidence per dart (confirmed/provisional/...)
-        self.turn_start_score = start_score
+        self.turn_start_score = self.players[0].score
         self.winner = None            # Player who won the match, or None
         self.message = ""             # last human-readable event
         self.last_finish = None       # feat data for the most recent leg won
@@ -124,6 +131,15 @@ class X01Game(Corrections):
         return self.players[self.current]
 
     @property
+    def handicap(self):
+        """Whether anyone has a head start or an easier finish."""
+        return any(p.start != self.start_score or p.double_out != self.double_out for p in self.players)
+
+    def handicap_of(self, player):
+        """What the saved records keep about it: nothing in a level match."""
+        return {"start": player.start, "double_out": player.double_out} if self.handicap else {}
+
+    @property
     def over(self):
         return self.winner is not None
 
@@ -136,7 +152,7 @@ class X01Game(Corrections):
         if self.over:
             return None
         return checkout_mod.suggest(
-            self.player.score, self.darts_left, self.double_out)
+            self.player.score, self.darts_left, self.player.double_out)
 
     # ── recording darts ────────────────────────────────────────────────────
 
@@ -175,7 +191,7 @@ class X01Game(Corrections):
         # remaining score is a single-dart finish (an even number ≤ 40, 50, or
         # bull-out) is counted as an attempt at the double. The matching hit on
         # the finishing path records a hit. Mirrors PDC "doubles attempted".
-        if self.double_out and self._is_checkout_attempt(p.score):
+        if p.double_out and self._is_checkout_attempt(p.score):
             p.checkout_attempts += 1
 
         new_remaining = p.score - hit.points
@@ -272,7 +288,7 @@ class X01Game(Corrections):
         return 2 <= score <= 40 and score % 2 == 0
 
     def _is_bust(self, new_remaining, hit):
-        if self.double_out:
+        if self.player.double_out:
             if new_remaining < 0 or new_remaining == 1:
                 return True
             if new_remaining == 0 and not is_double(hit):
@@ -324,7 +340,7 @@ class X01Game(Corrections):
         p.total_points += self.turn_start_score      # whole leg's worth scored
         p.total_darts  += len(self.turn) + 1
         p.leg_darts += 1                             # the winning dart
-        if self.double_out:
+        if p.double_out:
             p.checkout_hits += 1                    # this dart finished the leg
         # Snapshot the finishing leg's feat data BEFORE _start_new_leg resets
         # leg_darts. checkout = the score the player started the winning visit
@@ -371,7 +387,7 @@ class X01Game(Corrections):
         self._last_visit_pos = list(self.turn_pos)
         self._last_visit_conf = list(self.turn_conf)
         for q in self.players:
-            q.score = self.start_score
+            q.score = q.start
             q.opened = False
             q.leg_darts = 0
         self.leg_starter = (self.leg_starter + 1) % len(self.players)
@@ -379,7 +395,7 @@ class X01Game(Corrections):
         self.turn = []
         self.turn_pos = []
         self.turn_conf = []
-        self.turn_start_score = self.start_score
+        self.turn_start_score = self.player.score
 
     # ── undo ───────────────────────────────────────────────────────────────
 
@@ -468,6 +484,7 @@ class X01Game(Corrections):
             "double_in": self.double_in,
             "check_in": self.check_in,
             "double_out": self.double_out,
+            "handicap": self.handicap,
             "legs_to_win": self.legs_to_win,
             "sets_to_win": self.sets_to_win,
             "current": self.current,

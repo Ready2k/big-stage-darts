@@ -1,6 +1,8 @@
 // What each game mode puts on a scoreboard. Shared by the scoreboard view, the
 // broadcast view and the winner screen so they never disagree.
 
+import { startText } from './config/games.js'
+
 const MODE = (game) => game?.mode ?? 'X01'
 
 // "Triple 20" → "T20". Backend labels: "Triple 20", "Double 16", "5",
@@ -24,7 +26,7 @@ export function gameTitle(game) {
   if (game.tour) return game.tour.title + legs
   if (MODE(game) !== 'X01') return (game.mode_label || game.mode) + legs
   const checkIn = { double: 'double in, ', master: 'master in, ' }[game.check_in] ?? ''
-  return `${game.start_score}, ${checkIn}${game.double_out ? 'double out' : 'straight out'}${legs}`
+  return `${game.start_score}, ${checkIn}${game.double_out ? 'double out' : 'straight out'}${game.handicap ? ', handicap' : ''}${legs}`
 }
 
 // Whether this game is a tie in the cup, rather than a friendly played while a
@@ -65,9 +67,15 @@ export function panelSub(game, p) {
     case 'Halve It': return `Needs ${game.target}`
     case 'Baseball': return `Inning ${game.target ?? game.round}`
     case 'Count Up': return game.rounds ? `Round ${Math.min(game.round ?? 1, game.rounds)} of ${game.rounds}` : undefined
+    // Until there is an average to show.
+    case 'X01': return game.handicap && !p.darts ? startText(p, game.double_out) : undefined
     default: return undefined
   }
 }
+
+// What a player has left in X01, as if they had started on the full score, so
+// that players with different starts can be compared.
+export const leftToGo = (game, p) => (game.handicap ? p.score * game.start_score / p.start : p.score)
 
 // Killer: whether everyone has drawn a number on the wheel.
 export const allSpun = (game) => game.players.every((p) => p.state?.spun)
@@ -115,8 +123,9 @@ export function winStats(game, p) {
     case 'Baseball': return [['Runs', dash(p.score)], darts]
     case 'X01': return [
       ['Average', dash(p.avg)],
+      ...(game.handicap ? [['Started on', p.start]] : []),
       ['180s', dash(p.maxima)],
-      ['Checkouts', p.checkout_pct != null ? `${Math.round(p.checkout_pct)}%` : '–'],
+      ['Checkouts', p.double_out && p.checkout_pct != null ? `${Math.round(p.checkout_pct)}%` : '–'],
       darts,
     ]
     default: return [['Score', dash(p.score)], darts]
@@ -129,6 +138,7 @@ export function rematchPayload(game) {
   return {
     players: game.players.map((p) => ({
       name: p.name, is_ai: !!p.is_ai, ai_level: p.ai_level || 'Beginner',
+      ...(game.handicap && { start: p.start, double_out: p.double_out }),
     })),
     mode: MODE(game),
     start_score: x01 ? game.start_score : (game.target_score ?? null),
@@ -227,7 +237,7 @@ export function reactionTo(prev, game) {
   if (MODE(game) !== 'X01') return null
   if (player.maxima > (prev.players[index]?.maxima ?? 0)) return { index, pose: 'proud' }
   const startScore = player.score + visit.reduce((sum, d) => sum + (d.points || 0), 0)
-  return game.double_out && analyzeCheckoutAttempt(visit, startScore).attempted ? { index, pose: 'sulk' } : null
+  return player.double_out && analyzeCheckoutAttempt(visit, startScore).attempted ? { index, pose: 'sulk' } : null
 }
 
 // A player's kit in the cup being played, or undefined outside a cup tie.

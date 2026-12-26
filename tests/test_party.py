@@ -108,6 +108,25 @@ check("game has the right rules", [p.name for p in game.players] == ["Sam", "Ale
 check("a second start is refused", ask("start", token=alex).status_code == 409)
 check("a rematch mid-game is refused", ask("rematch", token=alex).status_code == 409)
 
+check("no head starts unless asked", ask("starts", token=sam, method="GET").json() == [] and not game.handicap)
+
+detect.end_game()
+check("only real answers, for people here, are kept", ask("setup", {"handicap": True, "mode": "501", "double_out": True,
+      "plays": {"Sam": "strong", "Alex": "new", "Kim": "god", "Nobody": "new"}}, sam).status_code == 200
+      and party.setup["plays"] == {"Sam": "strong", "Alex": "new"})
+ask("setup", {"plays": {"Kim": ["new"]}}, sam)
+heads = ask("starts", token=alex, method="GET").json()
+check("phones see the head starts", [h["name"] for h in heads] == ["Sam", "Alex"] and heads[0]["start"] == 501 > heads[1]["start"]
+      and not heads[1]["double_out"] and not heads[1]["known"])
+ask("start", token=sam)
+check("and the game has them", detect.GAME.handicap and [p.score for p in detect.GAME.players] == [501, heads[1]["start"]])
+detect.end_game()
+ask("setup", {"mode": "Cricket"}, sam)
+check("only 301, 501 and 701 have them", ask("starts", token=sam, method="GET").json() == [])
+ask("setup", {"mode": "301", "handicap": False, "double_out": False}, sam)
+ask("start", token=sam)
+game = detect.GAME
+
 # ── fixing darts ──
 check("nothing to fix yet", ask("fix", {"dart": "T20"}, sam).status_code == 409)
 throw = lambda name: game.record_hit(*party_module._dart({"dart": name}))

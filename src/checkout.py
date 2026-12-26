@@ -28,8 +28,9 @@ _SETUP = (
 
 # Any single dart (used for straight-out / non-double finishes).
 _ANY_SINGLE = {}
+for _s in range(1, 21):     # singles first: 20 is a single 20, not double 10
+    _ANY_SINGLE[_s] = f"{_s}"
 for _s in range(1, 21):
-    _ANY_SINGLE.setdefault(_s, f"{_s}")
     _ANY_SINGLE.setdefault(2 * _s, f"D{_s}")
     _ANY_SINGLE.setdefault(3 * _s, f"T{_s}")
 _ANY_SINGLE.setdefault(25, "Bull")
