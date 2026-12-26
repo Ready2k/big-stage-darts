@@ -35,7 +35,7 @@ import Winner from '../components/Winner'
 import CorrectBar from '../components/CorrectBar'
 import { useBoardInput } from '../hooks/useBoardInput'
 import { useReaction } from '../hooks/useReaction'
-import { analyzeCheckoutAttempt, boardTargets, checkoutText, cupKit, dartsPulled, gameTitle, hasModeBoard, lastThrower, panelScore, panelSub, winStats } from '../gameInfo'
+import { analyzeCheckoutAttempt, boardTargets, checkoutText, cupKit, dartsPulled, gameTitle, hasModeBoard, lastThrower, leftToGo, panelScore, panelSub, winStats } from '../gameInfo'
 
 const RULES_DWELL = 9000   // ms the rules stay up when nobody is there to press the button
 
@@ -181,9 +181,11 @@ function rulesFor(game) {
         title: `${game?.start_score ?? 501}`,
         tagline: `${ci} · ${game?.double_out ? 'Double out' : 'Straight out'}`,
         lines: [
-          `First player to reach exactly zero from ${game?.start_score ?? 501}.`,
+          `First player to reach exactly zero${game?.handicap ? '' : ` from ${game?.start_score ?? 501}`}.`,
           `${ci}${game?.double_out ? ', and you must finish on a double.' : '.'}`,
           'Three darts a visit — go bust and the visit is wiped.',
+          ...(game?.handicap ? [`Head starts: ${game.players.map((p) =>
+            `${p.name} ${p.start}${game.double_out && !p.double_out ? ' (any finish)' : ''}`).join(', ')}.`] : []),
         ],
         say: `<speak><prosody pitch="+1st">${game?.start_score ?? 501}.</prosody> <break time="200ms"/> ${ci.toLowerCase()}${game?.double_out ? ', double out' : ''}. <prosody rate="slow">First to zero wins.</prosody></speak>`,
       }
@@ -565,7 +567,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
       const isBust = msg.includes('BUST')
       const startScore = (thrower?.score ?? 0) + (isBust ? 0 : total)
       const { attempted, close } = analyzeCheckoutAttempt(disp, startScore)
-      if (attempted && !thrower?.is_ai) {
+      if (attempted && thrower.double_out && !thrower.is_ai) {
         sound.remark(pickLine(close ? 'checkoutMissClose' : 'checkoutMiss', { name: thrower?.name }), { delivery: 'warm' })
       }
     }
@@ -585,7 +587,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
     const legWon = /wins the (leg|set)/i.test(msg) || game.over
     let feat = null
     if (x01 && lf && legWon && (lf.seq ?? -1) === seq) {
-      if (lf.leg_darts === 9) {
+      if (lf.leg_darts === 9 && !game.handicap) {
         feat = { text: 'NINE DARTER', sub: 'PERFECT LEG', feat: true }
         priorityLine = true; line = `<speak><prosody rate="slow" pitch="+3st">Nine darter!</prosody> <break time="300ms"/> <emphasis level="strong">${lf.player}</emphasis> — <prosody pitch="+2st">a perfect leg!</prosody></speak>`
       } else if (lf.checkout >= 100) {
@@ -850,7 +852,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   }, [game, live])
 
   // ── Lead-change call (X01) ────────────────────────────────────────────────
-  // Track who's nearest a finish (lowest score). When the leader changes mid-
+  // Track who's nearest a finish (lowest score, allowing for head starts). When the leader changes mid-
   // match, the co-commentator (lower pitch) calls it. Only fires once a few
   // darts are in so the start-of-leg tie doesn't trigger it.
   useEffect(() => {
@@ -861,7 +863,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
     const ps = game.players || []
     if (ps.length < 2 || (game.dart_seq ?? 0) < 3) return
     let leader = null, best = Infinity
-    ps.forEach((p) => { if (p.score < best) { best = p.score; leader = p.name } })
+    ps.forEach((p) => { const left = leftToGo(game, p); if (left < best) { best = left; leader = p.name } })
     const prev = prevLeaderRef.current
     if (prev != null && leader != null && leader !== prev) {
       sound.remark(pickLine('leadChange', { leader }), { delivery: 'excited' })

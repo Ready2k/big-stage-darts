@@ -5,6 +5,7 @@ import Dialog from '../components/Dialog'
 import QrCode from '../components/QrCode'
 import Segmented from '../components/Segmented'
 import { sound } from '../cinematic/audio'
+import { X01 } from '../config/games'
 import { nameLine, nickLine } from '../cinematic/showSpeech'
 import { post } from '../config/api'
 import { getAvatar, NEMESIS_NAME } from '../config/avatars'
@@ -84,7 +85,7 @@ export default function Lobby({ party, avatars, live, onNavigate }) {
             </ul>
           )}
           <p role="status" className="flex flex-wrap items-baseline gap-x-4">
-            <strong className="font-score font-bold text-5xl leading-none">{setup.mode}</strong>
+            <strong className="font-score font-bold text-5xl leading-none">{setup.mode}{setup.handicap && X01.includes(setup.mode) ? ', handicap' : ''}</strong>
             <span className="text-xl">
               {rules.start === 'host' && people.length ? `${people[0].name} picks the game` : people.length > 1 ? 'Pick a game on any phone' : 'Waiting for a friend, or play the computer'}
             </span>

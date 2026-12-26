@@ -1,4 +1,4 @@
-import { lastThrower } from '../gameInfo.js'
+import { lastThrower, leftToGo } from '../gameInfo.js'
 
 // Which kind of encouragement (a commentary.js event) a finished visit earns, or
 // null. Bigger scores and near misses at a double have lines of their own.
@@ -17,8 +17,8 @@ export function supportFor(prev, game, chance = Math.random) {
   }
   if (/BUST/.test(game.message || '')) return chance() < 0.7 ? 'supportBust' : null
   if (total >= 100) return null
-  const best = Math.min(...game.players.filter((p) => p !== thrower).map((p) => p.score))
-  if (total >= 60 && thrower.score - best >= 120) return chance() < 0.7 ? 'supportChase' : null
+  const best = Math.min(...game.players.filter((p) => p !== thrower).map((p) => leftToGo(game, p)))
+  if (total >= 60 && leftToGo(game, thrower) - best >= 120) return chance() < 0.7 ? 'supportChase' : null
   if (total >= 60) return chance() < 0.4 ? 'supportGood' : null
   // Low scores are normal while bringing a finish down.
   if (total <= 30 && thrower.score > 100) return chance() < 0.5 ? 'supportLow' : null

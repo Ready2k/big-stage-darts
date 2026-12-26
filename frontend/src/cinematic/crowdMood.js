@@ -24,7 +24,7 @@ export function crowdReaction(prev, game) {
   if (over && total === 180) return cheer(1, 3.4, { sound: 'roar', fan: null, confetti: true })
   if (over && total >= 100) return cheer(0.7, 1.8)
   // A dart at a double that didn't go in.
-  if (game.double_out && oneDartFinish(prev.players[fan]?.score)) return { mood: 'ooh', sound: 'ooh', level: 0.8 }
+  if (prev.players[fan]?.double_out && oneDartFinish(prev.players[fan]?.score)) return { mood: 'ooh', sound: 'ooh', level: 0.8 }
   return dart.points >= 50 ? cheer(0.3, 0.7) : null
 }
 
