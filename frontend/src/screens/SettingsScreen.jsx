@@ -5,6 +5,7 @@ import Segmented from '../components/Segmented'
 import VoicePicker from '../components/VoicePicker'
 import { commentaryOn, setCommentaryOn } from '../cinematic/commentary'
 import { finishCallsOn, setFinishCallsOn } from '../hooks/useFinishCall'
+import { highlightsOn, setHighlightsOn } from '../hooks/useHighlights'
 import { post } from '../config/api'
 import { load, store } from '../config/storage'
 import { WALK_LENGTHS, setWalkLength, walkLength } from '../config/walkons'
@@ -104,6 +105,7 @@ function StopServer() {
 export default function SettingsScreen({ config, onSaveConfig, hasLiveGame, broadcast, onBroadcast, onDemo }) {
   const [commentary, setCommentary] = useState(commentaryOn)
   const [walkOns, setWalkOns] = useState(walkLength)
+  const [highlights, setHighlights] = useState(highlightsOn)
   const [finish, setFinish] = useState(finishCallsOn)
   const [recording, setRecording] = useState(() => load('debugRecording', false))
 
@@ -120,6 +122,10 @@ export default function SettingsScreen({ config, onSaveConfig, hasLiveGame, broa
         <Row label="Walk-ons" hint="In the broadcast show. Three or more players always get short ones">
           <Segmented label="Walk-ons" value={walkOns} options={WALK_LENGTHS}
             onChange={(length) => { setWalkOns(length); setWalkLength(length) }} />
+        </Row>
+        <Row label="Match highlights" hint="The best visits again after a match, in the broadcast show">
+          <Segmented label="Match highlights" value={highlights} options={ON_OFF}
+            onChange={(on) => { setHighlights(on); setHighlightsOn(on) }} />
         </Row>
         <Row label="Drawing style" hint="How every character is drawn"><ArtStylePicker /></Row>
         <Row label="Caller voice"><VoicePicker /></Row>

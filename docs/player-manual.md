@@ -111,6 +111,14 @@ If the winning dart was a misread, press **Wrong dart? Undo it**.
 
 ![The result screen](manual/winner.webp)
 
+**Watch the highlights** shows the best visits of the match again: everybody's best, the
+180s, the legs won, and the winning visit last, with its final dart in slow motion. It works
+for every game, and there are never more than five. The broadcast view plays them by itself
+after the celebration. Press **Skip to the result** to leave them, or turn them off in
+[Settings](#settings). The button isn't there when the winning dart was all there was to see.
+
+![The highlights: Sam's 121 checkout, close up, in front of the crowd](manual/highlights.webp)
+
 ## When a dart is wrong
 
 Cameras sometimes misread a dart. You can fix any dart from the last two turns thrown by
@@ -513,6 +521,7 @@ the target and what The Gaffer says; the computer scores the darts and does the 
 | **Walk-ons** | *Full*, *Short* or *None*, in the broadcast view |
 | **Drawing style** | How characters are drawn |
 | **Caller voice** | Who calls the scores. **Test voice** lets you listen first. |
+| **Match highlights** | On or off: whether the broadcast view plays them after a match |
 | **Commentary** | The second voice in the broadcast view, on or off |
 | **Read out the finish** | Whether the caller tells you how to finish |
 | **Broadcast demo** | Plays a made-up final from start to finish |

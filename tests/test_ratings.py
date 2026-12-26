@@ -68,5 +68,14 @@ game.undo()
 throws.save(game)
 check("gone once the last dart is undone", (ratings.change(), ratings.table()), (None, []))
 
+game = detect.new_game(players=["Ann", {"name": "Bob", "start": 301, "double_out": False}], mode="X01", start_score=501,
+                       double_out=True, legs_to_win=1, sets_to_win=1)
+for hit in ["S1"] * 3 + ["T20"] * 3 + ["S1"] * 3 + ["T20", "T20", "S1"]:
+    game.record_hit(H(hit), None)
+throws.save(game)
+ratings.note(game)
+check("a real match with a head start changes nothing", (game.over, game.winner and game.winner.name, ratings.change(), ratings.table()),
+      (True, "Bob", None, []))
+
 print(f"\n{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

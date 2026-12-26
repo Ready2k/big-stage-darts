@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { RotateCcw, Undo2 } from 'lucide-react'
+import { Clapperboard, RotateCcw, Undo2 } from 'lucide-react'
 import Caricature from '../art/Caricature'
 import { getAvatar } from '../config/avatars'
 import { wearKit } from '../config/looks'
@@ -8,9 +8,9 @@ import { COACH_LOOK, COACH_NAME } from '../config/coach'
 import { load } from '../config/storage'
 import { cupKit, gameTitle, isCupTie, rematchPayload, shortLabel, signed, winStats } from '../gameInfo'
 
-// The end of a match, in both views. `onReplay` (broadcast only) replays the
-// winning dart.
-export default function Winner({ game, avatarMap, onNavigate, onReplay }) {
+// The end of a match, in both views. `onHighlights` shows the best moments again,
+// if there are any; `onReplay` (broadcast only) the winning dart.
+export default function Winner({ game, avatarMap, onNavigate, onHighlights, onReplay }) {
   const [state, setState] = useState('idle')   // idle | busy | failed
   const index = game.players.findIndex((p) => p.name === game.winner)
   const player = game.players[index]
@@ -85,6 +85,11 @@ export default function Winner({ game, avatarMap, onNavigate, onReplay }) {
             <button type="button" className="btn-quiet" onClick={() => onNavigate('play')}>Change game</button>
           )}
           <button type="button" className="btn-quiet" onClick={() => onNavigate('stats')}>See stats</button>
+          {onHighlights && (
+            <button type="button" className="btn-quiet inline-flex items-center gap-2" onClick={onHighlights}>
+              <Clapperboard className="w-5 h-5" /> Watch the highlights
+            </button>
+          )}
         </div>
         {state === 'failed' && <p role="status" className="font-semibold">The rematch didn’t start. Check the server is running.</p>}
         <div className="flex flex-wrap gap-x-6">
