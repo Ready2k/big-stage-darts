@@ -260,6 +260,18 @@ def session_for(name, records=None):
     return out
 
 
+def finished_session(name, records=None):
+    """The id of the session `name` finished last (all four drills), or None."""
+    steps, last = {}, None
+    for r in throws.load_all() if records is None else records:
+        p = r.get("practice")
+        if p and r["finished"] and r["players"][0]["name"].casefold() == name.casefold():
+            steps.setdefault(p["session"], set()).add(p["step"])
+            if len(steps[p["session"]]) == 4:
+                last = p["session"]
+    return last
+
+
 def begin(name, step=None):
     """Start a drill of today's session: number `step`, or the first one not done.
     Once all are done, a new session starts. The caller checks the board is free."""

@@ -422,8 +422,18 @@ lost night earns some. Points never go down, so you always get there in the end.
 - A match you end early doesn't count, and you can play it again.
 - In [the broadcast view](#the-broadcast-view), each venue is its own arena, from your front room to
   thousands of people.
-- **Ranking** shows where you stand among 64 computer players and everyone else on the tour here.
+- **A second chance**: finish all four drills of [a session with The Gaffer](#the-coach), and the
+  next match you lose is played again. You can hold one at a time, and it waits until you need it.
+- **Ranking** shows where you stand among 64 computer players and everyone else on the tour here,
+  and the **friendly ratings** below.
   **Career** has every night so far, your average at each, and your prizes.
+
+### Friendly ratings
+
+These are for matches between people. Everyone starts on 1000, and the winner takes points from
+the loser: many for beating someone rated above you, few for beating someone below. Every game
+counts, with two people or more. The computer doesn't, and nor do matches with a handicap. The
+result screen shows what a match did, and the table is under **Tour**, **Ranking**.
 
 ## Cups
 

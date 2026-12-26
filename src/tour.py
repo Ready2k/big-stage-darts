@@ -19,6 +19,7 @@ import threading
 import time
 from pathlib import Path
 
+import coach
 import detect
 import player_stats
 import throws
@@ -65,6 +66,10 @@ _FIRST = ["Big", "Lucky", "Little", "Slow", "Steady", "Mad", "Quiet", "Gentle", 
 _LAST = ["Trev", "Mo", "Brenda", "Olu", "Sue", "Stan", "Priya", "Ken"]
 LADDER = [{"id": i, "name": FOES[i][0], "points": p} for i, p in _KNOWN.items()] + [
     {"name": f"{_FIRST[i % 9]} {_LAST[i % 8]}", "points": round(2760 * (1 - i / 51) ** 2.1 / 5) * 5 + 5} for i in range(51)]
+
+# A full session with the coach earns a second chance: the next match lost is played
+# again. One at most, kept until it is needed. Only the session that was used up is
+# stored (`used`); whether there is a newer one follows from the darts in throws/.
 
 _lock = threading.RLock()
 _live = {"game": None, "name": None, "tag": None, "counts": False}     # the tour match on the board
@@ -133,6 +138,18 @@ def won(nights, venue):
     return any(n["venue"] == venue and n["wins"] == n["of"] for n in nights)
 
 
+def second_chance(career, records=None):
+    """The id of the coach session that lets the player replay a lost match, or None."""
+    session = coach.finished_session(career["name"], records)
+    return session if session != career.get("used") else None
+
+
+def has_chance(name):
+    """Whether this player can replay the next match they lose on the tour."""
+    with _lock:
+        return second_chance(_load().get(name.casefold()) or {"name": name}) is not None
+
+
 def _settled(career, average):
     """The career, with opponents set from `average` if it hasn't left home yet."""
     if not any(n["venue"] for n in [*career["nights"], career["night"] or {"venue": 0}]):
@@ -169,6 +186,8 @@ def says(career, average):
     if night:
         v = VENUES[night["venue"]]
         name = FOES[night["foes"][night["round"]][0]][0]
+        if night.get("again"):
+            return "One more go", f"I had a word with the officials. You earned this in practice, so {name} has to beat you twice."
         if not night["round"]:
             return f"{name} is waiting", f"You’re in the draw at {v['name']}. Play when you’re ready."
         return f"{name} next", f"You’re still in it at {v['name']}. Breathe, have some water, same throw."
@@ -187,7 +206,7 @@ def says(career, average):
         return "That’s the way", f"{took} And you win {prize[0].lower()}{prize[1:]}."
     if last["wins"]:
         return "So close", f"{took} You won {last['wins']} of {last['of']}. Next time you finish it."
-    return "We go again", f"No shame in it. {took} Do a session with me before the next one."
+    return "We go again", f"No shame in it. {took} Do a full session with me and you can replay the next one you lose."
 
 
 def view(name):
@@ -216,6 +235,7 @@ def view(name):
         title, text = says(career, average)
         return {**out, "start": career["start"], "points": career["points"], "at": at, "venues": venues,
                 "nights": career["nights"], "night": night and {"venue": night["venue"], "round": night["round"]},
+                "chance": second_chance(career) is not None,
                 "title": title, "text": text}
 
 
@@ -278,11 +298,16 @@ def match_over(game):
         me, night = game.players[0], career["night"]
         night["darts"] += me.total_darts
         night["points"] += round(me.three_dart_avg * me.total_darts / 3)
-        if game.winner is me:
-            night["round"] += 1
-        if game.winner is not me or night["round"] == len(night["foes"]):
+        beaten, session = game.winner is not me, second_chance(career)
+        night["round"] += not beaten
+        night["again"] = beaten and session is not None
+        if night["again"]:
+            career["used"] = session
+        elif beaten or night["round"] == len(night["foes"]):
             _end_night(career)
         _save(career)
+        # For the result screen.
+        _live["tag"] = {**_live["tag"], "says": says(career, 0), "again": night["again"]}
 
 
 def leave_night(name):

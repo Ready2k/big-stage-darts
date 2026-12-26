@@ -29,6 +29,9 @@ export function gameTitle(game) {
   return `${game.start_score}, ${checkIn}${game.double_out ? 'double out' : 'straight out'}${game.handicap ? ', handicap' : ''}${legs}`
 }
 
+// A change in points, with its sign.
+export const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : 'no change')
+
 // Whether this game is a tie in the cup, rather than a friendly played while a
 // cup happens to be in progress.
 export function isCupTie(game) {
