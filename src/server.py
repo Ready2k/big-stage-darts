@@ -24,6 +24,7 @@ import player_stats
 import ai
 import autodarts_adapter
 import coach
+import ratings
 import throws
 import tour
 import tournament
@@ -71,6 +72,8 @@ def current_state():
         s["tournament"] = t
     if tour.tag():
         s["tour"] = tour.tag()
+    if ratings.change():
+        s["ratings"] = ratings.change()
     return party.add_to_main_state(s)
 
 
@@ -151,6 +154,8 @@ async def _watch_game():
             if changed:
                 with detect.GAME_LOCK:
                     throws.save(detect.GAME)
+                if over_now and detect.GAME and not coach.practising():
+                    await run_in_threadpool(ratings.note, detect.GAME)
 
         except Exception as e:
             import traceback
@@ -625,7 +630,7 @@ def coach_players():
 @app.get("/api/coach")
 def coach_session(name: str):
     """Today's practice session for one player, built from their own darts."""
-    return coach.session_for(name)
+    return {**coach.session_for(name), "chance": tour.has_chance(name)}
 
 
 @app.post("/api/coach/start")
@@ -656,6 +661,12 @@ def _tour_player(name):
     if tour.is_computer(name):
         raise HTTPException(400, f"{name} is one of the computer players. Pick another name.")
     return name
+
+
+@app.get("/api/ratings")
+def ratings_table():
+    """Friendly ratings between people, best first."""
+    return ratings.table()
 
 
 @app.get("/api/tour")

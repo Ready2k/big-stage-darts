@@ -34,6 +34,9 @@ function Session({ name, avatarMap, blocked, onStart, onSwitch }) {
           <p className="heading">{COACH_NAME} says</p>
           <h1 className="title text-balance max-sm:text-[2.125rem]">{session.title}</h1>
           <p className="text-lg max-w-[62ch]">{session.text}</p>
+          {session.chance
+            ? <p className="font-semibold text-lg max-w-[62ch]">You have a second chance on the tour: lose a match there and you can play it again.</p>
+            : <p className="text-mute max-w-[62ch]">Finish all four drills and you earn a second chance on the tour.</p>}
           <button type="button" className="btn-go" disabled={busy || blocked} onClick={() => start()}>
             {session.done ? 'Start another session' : session.begun ? 'Carry on' : 'Start today’s session'}
           </button>

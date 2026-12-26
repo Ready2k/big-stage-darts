@@ -3,6 +3,7 @@ import Caricature from '../art/Caricature'
 import Avatar from '../components/Avatar'
 import Dialog from '../components/Dialog'
 import PlayerPicker from '../components/PlayerPicker'
+import Ratings from '../components/Ratings'
 import Segmented from '../components/Segmented'
 import TourRoad from '../components/TourRoad'
 import { post } from '../config/api'
@@ -103,7 +104,11 @@ function Road({ career, avatar, onCoach, ...venue }) {
         <TourRoad career={career} look={getAvatar(avatar).look} picked={picked} onPick={setPicked} />
         <Says className="max-lg:order-last" title={career.title} text={career.text} pose={career.nights.at(-1)?.wins === career.nights.at(-1)?.of && career.nights.length ? 'proud' : 'idle'}>
           <Progress career={career} />
-          <button type="button" className="btn mt-1" onClick={onCoach}>Practise with {COACH_NAME}</button>
+          <p className={career.chance ? 'font-semibold' : 'text-mute'}>
+            {career.chance ? 'You have a second chance: lose a match and you can play it again.'
+              : `Finish a session with ${COACH_NAME} and you can replay the next match you lose.`}
+          </p>
+          <button type="button" className="btn" onClick={onCoach}>Practise with {COACH_NAME}</button>
         </Says>
       </div>
       <Venue career={career} index={picked} {...venue} />
@@ -114,24 +119,27 @@ function Road({ career, avatar, onCoach, ...venue }) {
 function Ranking({ career, avatarMap }) {
   const rows = career.ranking
   return (
-    <section className="max-w-3xl">
-      <h1 className="title">Tour ranking</h1>
-      <p className="text-lg text-mute mt-2 mb-5">Points from tour nights, against {career.computers} computer players. Your points never go down.</p>
-      <ol>
-        {rows.map((r, i) => {
-          const face = r.person ? getAvatar(avatarMap[r.name]) : r.id ? getAvatar(tourId(r.id)) : rankedFace(r.name)
-          const gap = i > 0 && rows[i - 1].place !== r.place - 1
-          return (
-            <li key={r.place} className={`flex items-center gap-4 px-3 py-1.5 border-b border-line ${gap ? 'mt-6 border-t' : ''} ${r.person ? 'bg-sisal text-ink rounded-md' : ''}`}>
-              <span className="w-8 text-right font-score font-bold text-2xl tabular-nums">{r.place}</span>
-              <span className="block shrink-0 rounded-full overflow-hidden w-10 h-10" style={{ background: face.bg }}><Caricature look={face.look} framing="bust" className="w-full h-full" /></span>
-              <span className="flex-1 min-w-0 font-semibold text-lg truncate">{r.name}</span>
-              <span className="tabular-nums font-semibold">{r.points}</span>
-            </li>
-          )
-        })}
-      </ol>
-    </section>
+    <div className="grid gap-x-16 gap-y-12 lg:grid-cols-2">
+      <section>
+        <h1 className="title">Tour ranking</h1>
+        <p className="text-lg text-mute mt-2 mb-5">Points from tour nights, against {career.computers} computer players. Your points never go down.</p>
+        <ol>
+          {rows.map((r, i) => {
+            const face = r.person ? getAvatar(avatarMap[r.name]) : r.id ? getAvatar(tourId(r.id)) : rankedFace(r.name)
+            const gap = i > 0 && rows[i - 1].place !== r.place - 1
+            return (
+              <li key={r.place} className={`flex items-center gap-4 px-3 py-1.5 border-b border-line ${gap ? 'mt-6 border-t' : ''} ${r.person ? 'bg-sisal text-ink rounded-md' : ''}`}>
+                <span className="w-8 text-right font-score font-bold text-2xl tabular-nums">{r.place}</span>
+                <span className="block shrink-0 rounded-full overflow-hidden w-10 h-10" style={{ background: face.bg }}><Caricature look={face.look} framing="bust" className="w-full h-full" /></span>
+                <span className="flex-1 min-w-0 font-semibold text-lg truncate">{r.name}</span>
+                <span className="tabular-nums font-semibold">{r.points}</span>
+              </li>
+            )
+          })}
+        </ol>
+      </section>
+      <Ratings avatarMap={avatarMap} />
+    </div>
   )
 }
 
