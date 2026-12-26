@@ -36,3 +36,7 @@ export function rankedFace(name) {
       hair: pick(['crop', 'curl', 'long', 'bun', 'side', 'afro', 'quiff'], n), hairColour: pick(['#1d1a1a', '#8a5a33', '#b9bcc2'], n >> 2) },
   }
 }
+
+// What The Gaffer says to somebody who hasn't thrown enough darts yet.
+export const throwFirst = ({ needs }) =>
+  `I pick opponents who are right for you, so I need ${needs} more of your darts at 501. Play a leg on your own. If it ends sooner, play another.`

@@ -29,6 +29,10 @@ export default function PhoneCoach({ ask, name, party, game, mayStart, onGo }) {
     <div className="flex flex-col gap-6 flex-1">
       <h1 className="title text-[34px] text-balance">{session.title}</h1>
       <CoachSays text={session.text} />
+      <p className={session.chance ? 'font-semibold' : 'text-mute'}>
+        {session.chance ? 'You have a second chance on the tour: lose a match there and you can play it again.'
+          : 'Finish all four drills and you earn a second chance on the tour.'}
+      </p>
       <section>
         <h2 className="heading mb-4">{session.done ? 'How it went' : `Today’s session, about ${minutesLeft(session)} minutes`}</h2>
         <Drills session={session} busy={busy || !!why} onStart={start} className="flex flex-col gap-5" />

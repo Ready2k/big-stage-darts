@@ -40,6 +40,8 @@ import coach
 import detect
 import handicap
 import history
+import ratings
+import tour
 import venues
 from autodarts_adapter import notation_to_hit
 from files import replace_text
@@ -484,6 +486,20 @@ class Party:
         self.jibe = None
         self.starts += 1
 
+    async def tour_match(self, name, venue):
+        """Put the next match of this player's tour on the board."""
+        if not coach.board_is_free():
+            raise HTTPException(409, "A match is being played. Finish it first.")
+        detect.STATUS["paused"] = False
+        try:
+            await asyncio.to_thread(tour.play, name, venue)
+        except ValueError as e:
+            raise HTTPException(409, str(e))
+        self.phone_game = detect.GAME
+        self.last_start = None          # a tour match counts once
+        self.jibe = None
+        self.starts += 1
+
     def say(self, phone, text, cheer=False):
         if self.rules["jibes"] == "off":
             raise HTTPException(403, "Messages are switched off.")
@@ -529,6 +545,8 @@ class Party:
 
     def phone_state(self):
         game = detect.game_state()
+        if game:
+            game = {**game, **{k: v for k, v in (("tour", tour.tag()), ("ratings", ratings.change())) if v}}
         names = [p.name for p in self.phones] + [p["name"] for p in (game or {}).get("players", [])]
         return {"party": {**self._shared(), "decor": self.decor,
                           "rematch": self.last_start is not None and self.phone_game is not None and detect.GAME is self.phone_game},
@@ -804,7 +822,8 @@ async def stats(phone=Depends(_me)):
 @app.get("/api/practice")
 async def practice_session(phone=Depends(_me)):
     """This player's practice session for today."""
-    return await asyncio.to_thread(coach.session_for, phone.name)
+    session = await asyncio.to_thread(coach.session_for, phone.name)
+    return {**session, "chance": await asyncio.to_thread(tour.has_chance, phone.name)}
 
 
 @app.post("/api/practice/start")
@@ -822,6 +841,36 @@ async def practice_next(phone=Depends(_player)):
     if coach.practising() is None:
         raise HTTPException(409, "Nobody is practising.")
     party.phone_game = await asyncio.to_thread(coach.next_drill)
+    return {"ok": True}
+
+
+def _on_tour(phone=Depends(_me)):
+    if tour.is_computer(phone.name):
+        raise HTTPException(400, f"{phone.name} is one of the computer players on the tour. Join with another name to play it.")
+    return phone.name
+
+
+@app.get("/api/career")
+async def career(name=Depends(_on_tour)):
+    """This player's own career, as on the main screen."""
+    return await asyncio.to_thread(tour.view, name)
+
+
+@app.post("/api/career/play", dependencies=[Depends(_starter)])
+async def career_play(request: Request, name=Depends(_on_tour)):
+    venue = (await _body(request)).get("venue")
+    if venue is not None and (type(venue) is not int or not 0 <= venue < len(tour.VENUES)):
+        raise HTTPException(400, "unknown venue")
+    await party.tour_match(name, venue)
+    return {"ok": True}
+
+
+@app.post("/api/career/leave")
+async def career_leave(name=Depends(_on_tour)):
+    """Go home early from tonight's venue."""
+    if not coach.board_is_free():
+        raise HTTPException(409, "A match is being played. Finish it first.")
+    await asyncio.to_thread(tour.leave_night, name)
     return {"ok": True}
 
 
