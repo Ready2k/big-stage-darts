@@ -31,12 +31,16 @@ class Corrections:
 
     def _note_throw(self, hit, position):
         """List the dart about to be recorded in `throws`, which throws.py saves.
-        Dart n is throws[n - 1]; darts that were undone are dropped here."""
+        Dart n is throws[n - 1]; darts that were undone are dropped here. What
+        the game said about the dart before it goes with that one (highlights.py)."""
         del self.throws[self.dart_seq:]
+        if self.throws:
+            self.throws[-1]["said"] = self.message
         self.throws.append({
             "p": self.current, "visit": self.visit_no, "score": self.player.score,
             "set": sum(p.sets for p in self.players) + 1,
             "leg": sum(p.legs for p in self.players) + 1,
+            "made": self.player.total_points,
             "hit": hit, "position": position, "at": time.time(), "by": None})
 
     def mark_by_hand(self, how):

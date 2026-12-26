@@ -75,6 +75,7 @@ The AI picks mode-appropriate targets (checkout solver for X01, close-then-score
 - **Audio**: a caller who reads out scores and finishes, a commentator who backs
   the players (Kokoro or browser speech, plus optional
   `say` or `espeak` backend prompts), event sound effects, and X01 "180!" / ton calls.
+- **Match highlights**: after a match, the best visits and the winning dart again, close up, with the crowd and commentary.
 - Pick the scoreboard or the broadcast view for any game, and switch mid-match; a fully scripted demo final is available with no cameras needed.
 
 ### 📊 Stats & history

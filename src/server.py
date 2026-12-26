@@ -18,6 +18,7 @@ import detect
 # Install stdout+stderr → logs/ mirroring as early as possible so even
 # import-time output and crashes are captured. Idempotent.
 detect._setup_logging()
+import highlights
 import history
 import leaderboard
 import player_stats
@@ -590,6 +591,13 @@ async def shutdown(request: Request):
 def get_history(limit: int = 20):
     """Recently completed matches, most recent first (at most 500)."""
     return list(reversed(history.load_history(limit=min(max(limit, 1), 500))))
+
+
+@app.get("/api/highlights")
+def get_highlights():
+    """The best moments of the match that has just finished (highlights.py), or []."""
+    with detect.GAME_LOCK:
+        return [] if coach.practising() else highlights.pick(detect.GAME)
 
 
 @app.get("/api/leaderboard")

@@ -2,6 +2,7 @@ import { useEffect, useImperativeHandle, useMemo, useReducer, useRef, useState }
 import Caricature from '../art/Caricature'
 import { Arena } from './arena'
 import * as hall from './hall'
+import Reel from './Reel'
 import { aisleHalf } from './rooms'
 import './show.css'
 
@@ -128,7 +129,7 @@ export default function ShowStage({ players, scene, playing, ref }) {
   const world = { transform: `translate(${(w - W * fill) / 2}px, ${(h - H * fill) * 0.62}px) scale(${fill})` }
   const captions = { transform: `translate(${(w - W * fit) / 2}px, ${h - H * fit}px) scale(${fit})` }
   const canvas = { width: W * fill, height: H * fill, left: (w - W * fill) / 2, top: (h - H * fill) * 0.62 }
-  const { cast, giant, strap, bubble, versus, slate, stats, black, flash, podium } = scene
+  const { cast, giant, strap, bubble, versus, slate, stats, reel, black, flash, podium } = scene
   const who = strap && players[strap.who]
   return (
     <div ref={box} className="absolute inset-0 overflow-hidden" aria-hidden={!playing}>
@@ -146,6 +147,7 @@ export default function ShowStage({ players, scene, playing, ref }) {
           {bubble && <div className="show-bubble">{bubble}</div>}
           {versus && <Versus players={players} h2h={versus} />}
           {slate && <Slate players={players} slate={slate} />}
+          {reel && <Reel reel={reel} players={players} />}
           {stats && <dl className="show-stats">{stats.map(([label, value], i) => <div key={label} style={{ animationDelay: `${i * 0.35}s` }}><dd>{value}</dd><dt>{label}</dt></div>)}</dl>}
         </div>
       )}

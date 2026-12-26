@@ -1,12 +1,14 @@
 // The big moments of broadcast view: walk-ons, the face-off, winning a set and
-// winning the match. Each is a short script. Every step waits for the voice
+// winning the match, and the highlights after it. Each is a short script. Every step waits for the voice
 // before it, so nothing talks over anything else and no card leaves while its
 // line is still being read. ShowStage.jsx draws what this asks for.
 import { sound } from './audio'
 import * as hall from './hall'
+import { reelBoard, viewOf } from './reelView'
 import { ROOMS } from './rooms'
+import { GAME_SHOT, visitCall } from './scoreSpeech'
 import {
-  ENTRANCE_REMARKS, FINAL_WON, MATCH_WON, SET_REMARK, faceOffLine, nameLine, nextLine, nickLine, openLine, welcomeLine, wonLine,
+  ENTRANCE_REMARKS, FINAL_WON, MATCH_WON, REEL_LAST, REEL_OPEN, REEL_REMARKS, SET_REMARK, faceOffLine, nameLine, nextLine, nickLine, openLine, welcomeLine, wonLine,
 } from './showSpeech'
 import { commentaryOn } from './commentary'
 
@@ -38,7 +40,7 @@ const ENTRANCES = {
 }
 const SHORT_SECS = 6
 
-export const BLANK = { cast: [null, null], giant: null, strap: null, bubble: null, versus: null, slate: null, stats: null, black: false, flash: 0, podium: false }
+export const BLANK = { cast: [null, null], giant: null, strap: null, bubble: null, versus: null, slate: null, stats: null, reel: null, black: false, flash: 0, podium: false }
 const STOP = Symbol('stopped')
 
 // `ui(patch)` changes what React draws, `getArena()` is the canvas (arena.js) and
@@ -450,7 +452,84 @@ export function makeShow({ ui, getArena, getActors }) {
     hall.fade(3)
   }
 
-  const scenes = { walk, face, set, final }
+  // ── The highlights ────────────────────────────────────────────────────────
+  // `moments` come from src/highlights.py, in the order they happened. The darts
+  // go in one at a time, the caller gives the score again, and the mate has a
+  // word. The visit that won the match comes last, slowly.
+  async function reel(x, { players, moments, winner }) {
+    clear(x)
+    const { arena: a } = x
+    const said = {}
+    const remark = (kind) => {
+      const lines = REEL_REMARKS[kind] ?? REEL_REMARKS.best
+      return lines[(said[kind] = (said[kind] ?? -1) + 1) % lines.length]
+    }
+    const caller = (m) => (m.total == null ? m.win && GAME_SHOT : visitCall(m.total, { legWon: m.win || m.kind === 'finish' || m.kind === 'nine' }))
+    // Lines that aren't recorded for this voice take a while to make.
+    for (const l of [REEL_OPEN, ...moments.map(caller), REEL_LAST]) if (l) sound.prepare(l.text, l)
+    hall.ready('roar', 'cheer', 'applause', 'ooh')
+    a.screen = { text: 'HIGHLIGHTS', colour: '#e2b53c', ink: INK }
+    a.set({ dark: 0.5, snap: true, beams: { a: 0.14, colours: [players[winner].cardBg, CREAM], speed: 0.5 } })
+    a.feel('clap')
+    hall.murmur(0.5)
+    hall.waitFor(players[winner].theme, x.on)
+    const now = { n: 0, of: moments.length, moment: null, darts: [], view: viewOf([]), pose: 'idle', done: false }
+    const show = (patch) => { Object.assign(now, patch); x.show({ reel: { ...now } }) }
+    show({})
+    await x.wait(500)
+    await Promise.all([commentaryOn() ? x.say(REEL_OPEN) : null, x.wait(1900)])
+
+    for (const [n, m] of moments.entries()) {
+      const me = players[m.player], hot = me.cardBg, darts = reelBoard(m, me, n)
+      // The cut to the next one happens behind the stripe.
+      show({ wipe: n + 1, colour: hot })
+      sound.whoosh()
+      await x.wait(380)
+      show({ n: n + 1, moment: m, darts: [], view: viewOf([]), pose: 'aim', done: false })
+      a.tint = hot
+      a.set({ dark: m.win ? 0.7 : 0.5, beams: { a: m.win ? 0.05 : 0.14, colours: [hot, CREAM], speed: m.win ? 0.25 : 0.6 } })
+      a.feel(m.win ? 'hush' : 'chat')
+      hall.murmur(m.win ? 0.12 : 0.4)
+      if (m.win) { hall.fade(1.5); await Promise.all([commentaryOn() ? x.say(REEL_LAST, 200) : null, x.wait(1100)]) } else await x.wait(750)
+
+      for (const [i, d] of darts.entries()) {
+        const slow = m.win && i === darts.length - 1, here = darts.slice(0, i + 1)
+        if (slow) {   // creep up on where it lands, over two heartbeats
+          show({ pose: 'aim', view: viewOf([d], true) })
+          hall.heart()
+          await x.wait(1050)
+          hall.heart()
+          await x.wait(800)
+        }
+        show({ pose: 'throw', darts: here, ...(!slow && { view: viewOf(here) }) })
+        sound.whoosh()
+        await x.wait(slow ? 825 : 300)   // when it lands: see bb-dart-in in BroadcastBoard.jsx
+        sound.thud()
+        if (i < darts.length - 1) {
+          await x.wait(450)
+          show({ pose: 'aim' })
+          await x.wait(150)
+        } else await x.wait(slow ? 250 : 200)
+      }
+
+      const huge = m.win || m.kind === 'max' || m.kind === 'nine'
+      show({ done: true, pose: huge || m.kind === 'finish' ? 'celebrate' : 'proud' })
+      a.feel(huge ? 'cheer' : m.kind === 'best' ? 'clap' : 'cheer', { fan: m.player, hold: huge ? 3.2 : 1.8 })
+      x.shout(huge ? 'roar' : m.kind === 'best' ? 'applause' : 'cheer', huge ? 1 : 0.7)
+      if (huge) { hall.boom(0.6); a.cannon(m.win ? [...GOLD, hot] : [hot, CREAM], m.win ? 170 : 110) }
+      if (m.win) a.set({ dark: 0.25, beams: { a: 0.28, colours: ['#f6dd8a', hot], speed: 1 } })
+      const call = caller(m)
+      if (call) await x.say(call, 100)
+      if (commentaryOn() && !m.win) await x.say(remark(m.kind), 200)
+      await x.wait(m.win ? 2600 : call ? 700 : 1100)
+    }
+    x.shout('applause', 0.8)
+    a.feel('clap')
+    hall.fade(1.5)
+    await x.wait(1400)
+  }
+
+  const scenes = { walk, face, set, final, reel }
   return {
     // Plays a scene to its end. True if it got there, false if something else
     // took its place.
