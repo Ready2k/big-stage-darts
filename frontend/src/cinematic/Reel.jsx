@@ -9,7 +9,7 @@ export default function Reel({ reel: { n, of, moment, darts, view, pose, done, w
   const me = moment && players[moment.player]
   return (
     <div className="show-reel">
-      {me && <div className="reel-who" key={moment.player}><Caricature look={me.look} pose={pose} className="block w-full h-full overflow-visible" /></div>}
+      {me && <div className="reel-who" key={`who${moment.player}`}><Caricature look={me.look} pose={pose} className="block w-full h-full overflow-visible" /></div>}
       <div className="reel-frame" style={{ width: FRAME[0], height: FRAME[1] }}>
         <div className="reel-board" style={{
           width: BOARD, height: BOARD, marginLeft: -BOARD / 2, marginTop: -BOARD / 2,
@@ -22,12 +22,12 @@ export default function Reel({ reel: { n, of, moment, darts, view, pose, done, w
             <b className="reel-badge">Highlights</b>
             {of > 1 && <span className="reel-count">{Array.from({ length: of }, (_, i) => <i key={i} className={i < n ? 'on' : ''} />)}</span>}
             <span className="reel-darts">{moment.darts.map((d, i) => <b key={i} className={i < darts.length ? 'in' : ''}>{i < darts.length ? shortLabel(d.label) : ''}</b>)}</span>
-            {done && <strong className="reel-title" key={n} style={{ '--chars': moment.title.length }}>{moment.title}</strong>}
+            {done && <strong className="reel-title" key={`title${n}`} style={{ '--chars': moment.title.length }}>{moment.title}</strong>}
           </>
         ) : <div className="reel-card">Match highlights</div>}
         {wipe && <div className="reel-wipe" key={wipe} style={{ '--with': colour }} />}
       </div>
-      {me && <div className="show-strap" key={n}><i style={{ background: me.cardBg }} /><b>{me.name}</b>{moment.note && <span>{moment.note}</span>}</div>}
+      {me && <div className="show-strap" key={`strap${n}`}><i style={{ background: me.cardBg }} /><b>{me.name}</b>{moment.note && <span>{moment.note}</span>}</div>}
     </div>
   )
 }
