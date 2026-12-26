@@ -326,7 +326,7 @@ From your phone you can:
 - **Cheer or jibe.** Tap a ready-made line or write your own. It pops up on the main
   screen and is read aloud.
 - **Fix a dart**, if you are playing or you are the host.
-- **Practise with [the coach](#the-coach)**, **see your stats** and **change your player** at the bottom of the screen.
+- **Play [your tour](#the-tour)**, **practise with [the coach](#the-coach)**, **see your stats** and **change your player** at the bottom of the screen.
 - Start a **Rematch**, or pick another game, when it's over.
 
 ![A cheer from Alex on the main screen](manual/phone-message.webp)
@@ -405,6 +405,12 @@ lost night earns some. Points never go down, so you always get there in the end.
 - **Ranking** shows where you stand among 64 computer players and everyone else on the tour here,
   and the **friendly ratings** below.
   **Career** has every night so far, your average at each, and your prizes.
+
+**On your phone:** [join with your phone](#playing-with-phones), then choose **Tour** at the
+bottom. You see your own road, what The Gaffer says and who is next, and one press puts the match
+on the main screen. The ranking and your career are on the main screen only.
+
+![On the phone: who is next, the road, and the result](manual/phone-tour.webp)
 
 ### Friendly ratings
 

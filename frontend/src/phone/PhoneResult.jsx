@@ -1,14 +1,17 @@
 import Caricature from '../art/Caricature'
+import { CoachSays } from '../components/Drill'
 import { getAvatar } from '../config/avatars'
-import { gameTitle, winStats } from '../gameInfo'
+import { gameTitle, signed, winStats } from '../gameInfo'
 import Figures from './Figures'
 import { useAsk } from './useAsk'
 
-export default function PhoneResult({ ask, name, party, game, avatars, mayStart }) {
+export default function PhoneResult({ ask, name, party, game, avatars, mayStart, onTour }) {
   const { busy, error, send } = useAsk(ask)
   const me = game.players.find((p) => p.name === name)
   const shown = me ?? game.players.find((p) => p.name === game.winner) ?? game.players[0]
   const won = game.winner === shown.name
+  const myTour = !!me && game.tour?.player === name
+  const rating = me && game.ratings?.[name]
   const persona = getAvatar(avatars[shown.name])
   const beaten = game.players.filter((p) => p !== me)
   const title = !me ? `${game.winner} wins`
@@ -25,6 +28,9 @@ export default function PhoneResult({ ask, name, party, game, avatars, mayStart 
         <h1 className="title break-words">{title}</h1>
       </div>
       <Figures items={winStats(game, shown)} />
+      {rating && <p>Your friendly rating: <strong className="font-semibold">{rating[0]}</strong> ({signed(rating[1])})</p>}
+      {myTour && game.tour.says && <CoachSays text={`${game.tour.says[0]}. ${game.tour.says[1]}`} />}
+      {myTour && <button type="button" className="btn-go" onClick={onTour}>{game.tour.again ? 'Take your second chance' : 'Back to the tour'}</button>}
       {mayStart ? (
         <>
           {party.rematch && <button type="button" className="btn-go" disabled={busy} onClick={() => send('rematch')}>Rematch</button>}

@@ -305,6 +305,40 @@ check("next drill", ask("practice/next", token=alex).status_code == 200 and dete
 detect.new_game(players=["Sam", "Alex"])
 check("not during a match", ask("practice/start", token=alex).status_code == 409 and ask("practice/next", token=sam).status_code == 409)
 
+# ── the tour ──
+import throws
+import tour
+
+detect.end_game()
+check("the tour needs a token", ask("career", method="GET").status_code == 401
+      and ask("career/play").status_code == 401 and ask("career/leave").status_code == 401)
+tour.form = lambda name, records=None: (45.0, 100)
+view = ask("career", token=alex, method="GET").json()
+check("your own career", view["name"] == "Alex" and len(view["venues"]) == 4)
+party.rules["start"] = "host"
+check("only the host may start a tour match, if so set", ask("career/play", {"venue": 0}, token=alex).status_code == 403)
+party.rules["start"] = "anyone"
+check("nonsense and closed venues refused", ask("career/play", {"venue": 9}, token=alex).status_code == 400
+      and ask("career/play", {"venue": True}, token=alex).status_code == 400 and ask("career/play", {"venue": 3}, token=alex).status_code == 409)
+starts = party.starts
+check("a match starts", ask("career/play", {"venue": 0}, token=alex).status_code == 200 and detect.GAME.players[1].is_ai)
+state = party.phone_state()
+check("the main screen shows it and phones know where they are",
+      party.starts == starts + 1 and state["game"]["tour"]["venue"] == "home" and state["game"]["tour"]["player"] == "Alex")
+check("nobody starts or leaves during it", ask("career/play", token=kim).status_code == 409 and ask("career/leave", token=alex).status_code == 409)
+while not detect.GAME.over:
+    me = detect.GAME.player
+    detect.GAME.record_hit(notation_to_hit("Miss" if me.is_ai else {81: "T19", 24: "D12"}.get(me.score, "T20")), None)
+throws.save(detect.GAME)
+tour.match_over(detect.GAME)
+state = party.phone_state()
+check("the result brings The Gaffer's words, and no rematch", state["game"]["tour"]["says"] and not state["party"]["rematch"])
+check("the win counts", ask("career", token=alex, method="GET").json()["points"] == 40)
+check("the coach says whether a second chance is ready", ask("practice", token=alex, method="GET").json()["chance"] is False)
+check("going home without a night is harmless", ask("career/leave", token=alex).status_code == 200)
+detect.new_game(players=["Sam", "Alex"])
+check("an ordinary match isn't on the tour", "tour" not in party.phone_state()["game"])
+
 # ── leaving ──
 ask("leave", token=kim)
 check("leaving ends the token", ask("stats", token=kim, method="GET").status_code == 401)
