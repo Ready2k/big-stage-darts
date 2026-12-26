@@ -127,6 +127,13 @@ def infer_aim(dart, mode, rules, left, darts, opened, round_no):
 
 # ── From records to visits ──────────────────────────────────────────────────
 
+def rules_for(record, name):
+    """The rules as this player had them: a handicap can change how they finish."""
+    rules = record.get("rules") or {}
+    me = next((p for p in record["players"] if p["name"].casefold() == name.casefold()), {})
+    return {**rules, "double_out": me.get("double_out", rules.get("double_out", True))}
+
+
 def visits_of(record, name):
     """The visits `name` threw in a match, each {start, darts, points, bust,
     won}. Points and the rest are only right for X01."""
@@ -134,8 +141,8 @@ def visits_of(record, name):
            if p["name"].casefold() == name.casefold() and not p.get("is_ai")]
     if not who:
         return []
-    mode, rules = record["mode"], record.get("rules") or {}
-    double_out, check_in = rules.get("double_out", True), rules.get("check_in", "straight")
+    mode, rules = record["mode"], rules_for(record, name)
+    double_out, check_in = rules["double_out"], rules.get("check_in", "straight")
     grouped = {}
     for d in record["darts"]:
         if d["p"] in who:
@@ -422,7 +429,7 @@ def stats(name, matches=None, records_=None):
     darts = [d for v in all_visits for d in v["darts"]]
     x01 = [(r["started"], visits) for r, visits in mine if r["mode"] == "X01"]
     x01_visits = [v for _, visits in x01 for v in visits]
-    x01_out = [v for r, visits in mine if r["mode"] == "X01" and r["rules"].get("double_out", True)
+    x01_out = [v for r, visits in mine if r["mode"] == "X01" and rules_for(r, name)["double_out"]
                for v in visits]
     misses = misses_of(darts)
     thrown = sum(len(v["darts"]) for v in x01_visits)

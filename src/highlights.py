@@ -51,7 +51,8 @@ def _s(n, word):
 
 
 def _x01(v, start, thrown):
-    """`start` is what the player began this leg on, `thrown` the darts used in it so far."""
+    """`start` is what the player began this leg on (None in a match with a handicap,
+    where nine darts are no perfect leg), `thrown` the darts used in it so far."""
     if v["won"]:
         if start == 501 and thrown == 9:
             return 500, "nine", "Nine darter"
@@ -139,7 +140,7 @@ def pick(game):
     visits, start, thrown = _visits(game), {}, {}
     for v in visits:
         key = (v["p"], v["set"], v["leg"])
-        start.setdefault(key, v["score"])      # with a head start it differs per player
+        start.setdefault(key, None if getattr(game, "handicap", False) else v["score"])
         thrown[key] = thrown.get(key, 0) + len(v["darts"])
         v["worth"], v["kind"], v["title"] = _x01(v, start[key], thrown[key]) if mode == "X01" else _other(mode, v)
 

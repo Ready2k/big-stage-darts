@@ -199,7 +199,7 @@ def new_session(name, records=None):
     """What the coach page shows, with four drills chosen for this player."""
     mine = ps.recent(name, RECENT, records)
     darts = [d for _, visits in mine for v in visits for d in v["darts"]]
-    x01 = [v for r, visits in mine if r["mode"] == "X01" and r["rules"].get("double_out", True) for v in visits]
+    x01 = [v for r, visits in mine if r["mode"] == "X01" and ps.rules_for(r, name)["double_out"] for v in visits]
     past = past_drills(mine)
     misses = ps.misses_of(darts)
     session = {"id": secrets.token_hex(4), "name": name, "day": time.strftime("%Y-%m-%d"),
@@ -258,6 +258,18 @@ def session_for(name, records=None):
         out["text"] = ("Now I know how you throw. The next session is built for you." if session["measuring"] else
                        f"You beat your usual in {beat} of {compared} drills. Whatever moved, we build on; whatever didn’t, we change.")
     return out
+
+
+def finished_session(name, records=None):
+    """The id of the session `name` finished last (all four drills), or None."""
+    steps, last = {}, None
+    for r in throws.load_all() if records is None else records:
+        p = r.get("practice")
+        if p and r["finished"] and r["players"][0]["name"].casefold() == name.casefold():
+            steps.setdefault(p["session"], set()).add(p["step"])
+            if len(steps[p["session"]]) == 4:
+                last = p["session"]
+    return last
 
 
 def begin(name, step=None):

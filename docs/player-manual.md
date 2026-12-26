@@ -51,6 +51,7 @@ The app remembers your last game, so next time you may only need to press **Star
 |---|---|
 | **Start on** (301, 501, 701) | *Any*: score from your first dart. *Double*: nothing counts until you hit a double. *Master*: a double or a treble gets you going. |
 | **Finish on** (301, 501, 701) | *Double*: your last dart must be a double or the bullseye. *Any*: any dart that lands you on exactly zero. |
+| **Handicap** (301, 501, 701) | *Even it up* gives weaker players a head start. See [Handicaps](#handicaps). |
 | **Match** | *One game*, *Best of 3* (first to win 2) or *Best of 5* (first to win 3). It works for every game, and players take turns to start. Each of those games is called a leg. |
 | **Sets** | Shown when a match has more than one leg. *No sets*, *Best of 3* or *Best of 5*: win enough legs to take a set, and enough sets to win the match. |
 | **Rounds** (Shanghai, Count Up) | How long the game lasts. |
@@ -199,7 +200,8 @@ the thin inner ring, and the **bull** is the middle.
 | [501 and 701](#301-501-and-701) | The classic match, as on television | Hard |
 | [Bob's 27](#bobs-27) | Practising doubles, even alone | Hard |
 
-For an easier 301, 501 or 701, set **Finish on** to *Any*.
+For an easier 301, 501 or 701, set **Finish on** to *Any*. When one of you is much better
+than the other, use a [handicap](#handicaps).
 
 ### 301, 501 and 701
 
@@ -209,6 +211,26 @@ double 25.
 
 Go below zero, or leave 1 when you need a double, and you are **bust**: your turn ends and
 your score goes back to where that turn started.
+
+### Handicaps
+
+Set **Handicap** to *Even it up* and a beginner can give a good player a proper game of 301,
+501 or 701. The best player starts on the full score and the others start on less, so that
+everyone has about the same chance of winning.
+
+![Sam starts on 501, and Alex on 300 with any finish](manual/handicap.webp)
+
+- What you start on is under your name before you press **Start**, and it is the same in every
+  leg.
+- When the gap is big, the weaker player may also **finish on any dart**, because finding a
+  double is what takes a beginner longest. It then says *any finish*.
+- It comes from the darts you have thrown here in 301, 501 and 701, the latest ones first, so
+  it follows you as you get better. Until you have thrown a few legs here, pick how good you
+  are from the list instead.
+- The computer can take part too. It is judged by its level.
+- **Rematch** keeps the same head starts. Start a new game to have them worked out again.
+
+Cups and the tour are always played without.
 
 ### Cricket
 
@@ -313,7 +335,7 @@ Everyone can join from their own phone. There is nothing to install.
 2. Join the same Wi-Fi with your phone and point its camera at the code.
 3. Type your name and press **Join**. The first phone to join is the **host**.
 4. On any phone, pick who is playing and the game, then press **Start**. With nobody to
-   play against, you get the computer.
+   play against, you get the computer. **Handicap** is below the list of games.
 
 ![On the phone: joining, picking a game, and your score during a match](manual/phone-play.webp)
 
@@ -408,8 +430,18 @@ lost night earns some. Points never go down, so you always get there in the end.
 - A match you end early doesn't count, and you can play it again.
 - In [the broadcast view](#the-broadcast-view), each venue is its own arena, from your front room to
   thousands of people.
-- **Ranking** shows where you stand among 64 computer players and everyone else on the tour here.
+- **A second chance**: finish all four drills of [a session with The Gaffer](#the-coach), and the
+  next match you lose is played again. You can hold one at a time, and it waits until you need it.
+- **Ranking** shows where you stand among 64 computer players and everyone else on the tour here,
+  and the **friendly ratings** below.
   **Career** has every night so far, your average at each, and your prizes.
+
+### Friendly ratings
+
+These are for matches between people. Everyone starts on 1000, and the winner takes points from
+the loser: many for beating someone rated above you, few for beating someone below. Every game
+counts, with two people or more. The computer doesn't, and nor do matches with a handicap. The
+result screen shows what a match did, and the table is under **Tour**, **Ranking**.
 
 ## Cups
 

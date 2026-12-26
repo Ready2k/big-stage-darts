@@ -53,6 +53,10 @@ check("undoing the winner ends the show", highlights.pick(g), [])
 
 g = play(X01Game(["Ann", "Bo"]), "T20 T20 T20", "S1 S1 S1", "T20 T20 T20", "S1 S1 S1", "T20 T19 D12")
 check("nine darts", titles(g), ["180", "180", "Nine darter"])
+g = play(X01Game([{"name": "Ann", "start": 501}, "Bo"], start_score=701), "T20 T20 T20", "S1 S1 S1", "T20 T20 T20", "S1 S1 S1", "T20 T19 D12")
+check("nine darts with a head start are no nine darter", titles(g), ["180", "180", "141 checkout"])
+g = play(X01Game(["Ann", {"name": "Bo", "start": 301, "double_out": False}]), "T20 T20 T20", "T20 T20 T20", "S20 S20 S20", "T20 S20 S1", "S1 S1 S1", "S20 S20")
+check("a head start and any finish", (titles(g), highlights.pick(g)[1]["note"]), (["180", "180", "20 to finish"], "From 301 down to 121"))
 g = X01Game(["Ann", "Bo"], start_score=101, legs_to_win=2, sets_to_win=2)
 while not g.over:
     play(g, "T20 S1 D20" if g.current == 0 else "S5 S1 S1")

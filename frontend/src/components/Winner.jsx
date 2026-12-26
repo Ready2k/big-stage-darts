@@ -4,8 +4,9 @@ import Caricature from '../art/Caricature'
 import { getAvatar } from '../config/avatars'
 import { wearKit } from '../config/looks'
 import { post } from '../config/api'
+import { COACH_LOOK, COACH_NAME } from '../config/coach'
 import { load } from '../config/storage'
-import { cupKit, gameTitle, isCupTie, rematchPayload, shortLabel, winStats } from '../gameInfo'
+import { cupKit, gameTitle, isCupTie, rematchPayload, shortLabel, signed, winStats } from '../gameInfo'
 
 // The end of a match, in both views. `onHighlights` shows the best moments again,
 // if there are any; `onReplay` (broadcast only) the winning dart.
@@ -62,10 +63,23 @@ export default function Winner({ game, avatarMap, onNavigate, onHighlights, onRe
           </ul>
         )}
 
+        {game.ratings && (
+          <p className="text-lg">
+            Friendly ratings: {game.players.filter((p) => game.ratings[p.name]).map((p) => `${p.name} ${game.ratings[p.name][0]} (${signed(game.ratings[p.name][1])})`).join(', ')}
+          </p>
+        )}
+
+        {game.tour?.says && (
+          <div className="flex items-center gap-4 max-w-2xl">
+            <Caricature look={COACH_LOOK} pose="idle" framing="bust" className="w-16 h-16 shrink-0" />
+            <p className="text-lg"><b>{COACH_NAME}: {game.tour.says[0]}.</b> {game.tour.says[1]}</p>
+          </div>
+        )}
+
         <div className="flex flex-wrap items-stretch gap-3">
           {cupTie
             ? <button type="button" className="btn-go" onClick={() => onNavigate('cups')}>Back to the cup</button>
-            : game.tour ? <button type="button" className="btn-go" onClick={() => onNavigate('tour')}>Back to the tour</button>
+            : game.tour ? <button type="button" className="btn-go" onClick={() => onNavigate('tour')}>{game.tour.again ? 'Take your second chance' : 'Back to the tour'}</button>
             : <button type="button" className="btn-go" disabled={state === 'busy'} onClick={rematch}>Rematch</button>}
           {!settled && (
             <button type="button" className="btn-quiet" onClick={() => onNavigate('play')}>Change game</button>

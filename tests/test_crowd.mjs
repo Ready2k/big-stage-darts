@@ -15,7 +15,7 @@ const check = (name, ok) => { console.log(`  ${ok ? 'OK  ' : 'FAIL'}  ${name}`);
 const D = (points, label = `Single ${points}`) => ({ points, label })
 const game = (seq, more = {}) => ({
   mode: 'X01', dart_seq: seq, current: 0, turn: [], display_turn: [], double_out: true, message: '', legs_to_win: 2, sets_to_win: 1,
-  players: [{ name: 'Sam', score: 301, legs: 0, sets: 0 }, { name: 'Alex', score: 301, legs: 0, sets: 0 }], ...more,
+  players: [{ name: 'Sam', score: 301, double_out: true, legs: 0, sets: 0 }, { name: 'Alex', score: 301, double_out: true, legs: 0, sets: 0 }], ...more,
 })
 const visit = (darts, more) => crowdReaction(game(3), game(4, { display_turn: darts, current: 1, last_thrower: 0, ...more }))
 const T20 = D(60, 'Triple 20')

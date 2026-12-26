@@ -18,6 +18,7 @@ import detect
 # Install stdout+stderr → logs/ mirroring as early as possible so even
 # import-time output and crashes are captured. Idempotent.
 detect._setup_logging()
+import handicap
 import highlights
 import history
 import leaderboard
@@ -25,6 +26,7 @@ import player_stats
 import ai
 import autodarts_adapter
 import coach
+import ratings
 import throws
 import tour
 import tournament
@@ -72,6 +74,8 @@ def current_state():
         s["tournament"] = t
     if tour.tag():
         s["tour"] = tour.tag()
+    if ratings.change():
+        s["ratings"] = ratings.change()
     return party.add_to_main_state(s)
 
 
@@ -152,6 +156,8 @@ async def _watch_game():
             if changed:
                 with detect.GAME_LOCK:
                     throws.save(detect.GAME)
+                if over_now and detect.GAME and not coach.practising():
+                    await run_in_threadpool(ratings.note, detect.GAME)
 
         except Exception as e:
             import traceback
@@ -383,7 +389,8 @@ def get_game():
 
 @app.post("/api/game/new")
 async def new_game(request: Request):
-    """Start a new game. Body: players[], start_score, double_in, double_out, legs_to_win, sets_to_win,
+    """Start a new game. Body: players[] (names, or {name, is_ai, ai_level}, and for a head start in X01
+    `start` and `double_out`; see /api/handicap), start_score, double_in, double_out, legs_to_win, sets_to_win,
     venue (see venues.py)."""
     cfg = await request.json()
     players_raw = cfg.get("players")
@@ -414,6 +421,23 @@ async def new_game(request: Request):
         venue=cfg.get("venue"),
     )
     return detect.game_state()
+
+
+@app.post("/api/handicap")
+async def handicap_starts(request: Request):
+    """What everyone should start 301, 501 or 701 on for an even match. Body:
+    {players: [{name, is_ai, ai_level, plays}], start_score, double_out, check_in}.
+    Returns handicap.head_starts()."""
+    data = await _json_object(request)
+    players, start = data.get("players"), data.get("start_score")
+    if type(start) is not int or not 101 <= start <= 1001:
+        raise HTTPException(400, "start_score must be a whole number from 101 to 1001")
+    if not isinstance(players, list) or not 1 <= len(players) <= 6 or not all(
+            isinstance(p, dict) and isinstance(p.get("name"), str) and isinstance(p.get("plays"), (str, type(None)))
+            and isinstance(p.get("ai_level"), (str, type(None))) for p in players):
+        raise HTTPException(400, "players must be a list of one to six players")
+    return await run_in_threadpool(
+        handicap.head_starts, players, start, data.get("double_out") is not False, data.get("check_in"))
 
 
 @app.post("/api/game/killer/spin")
@@ -633,7 +657,7 @@ def coach_players():
 @app.get("/api/coach")
 def coach_session(name: str):
     """Today's practice session for one player, built from their own darts."""
-    return coach.session_for(name)
+    return {**coach.session_for(name), "chance": tour.has_chance(name)}
 
 
 @app.post("/api/coach/start")
@@ -664,6 +688,12 @@ def _tour_player(name):
     if tour.is_computer(name):
         raise HTTPException(400, f"{name} is one of the computer players. Pick another name.")
     return name
+
+
+@app.get("/api/ratings")
+def ratings_table():
+    """Friendly ratings between people, best first."""
+    return ratings.table()
 
 
 @app.get("/api/tour")

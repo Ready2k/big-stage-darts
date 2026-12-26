@@ -1,11 +1,38 @@
+import { useEffect, useState } from 'react'
 import Avatar from '../components/Avatar'
 import Segmented from '../components/Segmented'
-import { GAMES, LENGTHS, SETS } from '../config/games'
+import { GAMES, HOW_GOOD, HOW_GOOD_DEFAULT, LENGTHS, SETS, startText, X01 } from '../config/games'
 import { NEMESIS_NAME } from '../config/avatars'
 import { VENUES } from '../config/venues'
 import { useAsk } from './useAsk'
 
-const X01 = ['301', '501', '701']
+// What each player starts on, with a question about anyone we haven't seen enough of.
+function HeadStarts({ ask, name, setup, change }) {
+  const [heads, setHeads] = useState([])
+  const wanted = JSON.stringify([setup.mode, setup.players, setup.computer, setup.level, setup.double_out, setup.plays])
+  useEffect(() => {
+    let current = true
+    ask('starts').then(({ data }) => { if (current && data) setHeads(data) })
+    return () => { current = false }
+  }, [ask, wanted])
+  if (!heads.length) return null
+  return (
+    <div className="col-span-2 flex flex-col gap-2 rounded-md bg-panel p-3">
+      {heads.map((h) => (
+        <div key={h.name} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span><strong className="font-semibold">{h.name === name ? 'You' : h.name}</strong><span className="block text-mute whitespace-nowrap">{startText(h, setup.double_out)}</span></span>
+          {!h.known && (
+            <select value={setup.plays[h.name] ?? HOW_GOOD_DEFAULT} aria-label={`How good is ${h.name}?`}
+              onChange={(e) => change({ plays: { [h.name]: e.target.value } })} className="field flex-1 min-w-0">
+              {HOW_GOOD.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
+            </select>
+          )}
+        </div>
+      ))}
+      <p className="text-mute">Worked out from everyone’s own darts, so anyone can win.</p>
+    </div>
+  )
+}
 
 function Chip({ on, avatar, onClick, children }) {
   return (
@@ -78,6 +105,9 @@ export default function PhoneLobby({ ask, name, party, avatars, mayStart }) {
           <>
             <span className="text-mute">Finish on</span>
             <Segmented label="Finish on" value={setup.double_out} onChange={(v) => change({ double_out: v })} options={[[false, 'Any'], [true, 'Double']]} />
+            <span className="text-mute">Handicap</span>
+            <Segmented label="Handicap" value={setup.handicap} onChange={(v) => change({ handicap: v })} options={[[false, 'Off'], [true, 'Even it up']]} />
+            {setup.handicap && !problem && <HeadStarts ask={ask} name={name} setup={setup} change={change} />}
           </>
         )}
         <span className="text-mute">{setup.best_of > 1 && setup.sets > 1 ? 'Each set' : 'Match'}</span>
