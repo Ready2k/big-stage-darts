@@ -6,6 +6,7 @@ Run:  python3 tests/test_game.py
 import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 
+import ai
 import dartboard
 import checkout
 from game import X01Game
@@ -202,6 +203,20 @@ gg.record_score(1, "SINGLE", 1, 1, "1")
 gg.record_score(1, "SINGLE", 1, 1, "1")
 gg.record_score(1, "SINGLE", 1, 1, "1")
 check("enter_review no-op on a full 3-dart turn", gg.enter_review() is None)
+
+
+# ── the break between legs ─────────────────────────────────────────────────
+
+print("the break between legs")
+g = X01Game(["A", "B"], start_score=40, double_out=True, legs_to_win=2)
+check("none at the start", not ai.between_legs(g))
+g.record_hit(dartboard.score_detail(0, 166))
+check("the computer waits after a leg", g.players[0].legs == 1 and ai.between_legs(g))
+g.record_hit(dartboard.score_detail(0, 120))
+check("a dart ends the break", not ai.between_legs(g))
+g.undo()
+g.undo()
+check("so does undoing the winning dart", not ai.between_legs(g))
 
 
 # ── serialisation ───────────────────────────────────────────────────────────

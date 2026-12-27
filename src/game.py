@@ -10,6 +10,7 @@ Designed to be driven by detect.py and serialised to JSON for the web UI.
 """
 
 import copy
+import time
 
 import checkout as checkout_mod
 from corrections import Corrections
@@ -375,6 +376,7 @@ class X01Game(Corrections):
             self.message = f"{p.name} wins the set"
         else:
             self.message = f"{p.name} wins the leg"
+        self.leg_won_at = time.monotonic()
 
         self._start_new_leg()
         return self._event(hit, bust=False, turn_over=True,

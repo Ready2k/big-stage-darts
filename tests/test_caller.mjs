@@ -7,7 +7,7 @@ import { faceOffLine, nextLine, showLines, wonLine } from '../frontend/src/cinem
 import { commentatorLines } from '../frontend/src/cinematic/commentary.js'
 import { shapeVoice } from '../frontend/src/cinematic/shapeVoice.js'
 import { supportFor } from '../frontend/src/cinematic/support.js'
-import { DELIVERY, KOKORO_VOICES, voiceFor } from '../frontend/src/cinematic/voices.js'
+import { DELIVERY, KOKORO_VOICES, asSpoken, voiceFor } from '../frontend/src/cinematic/voices.js'
 
 let failed = 0
 const check = (name, ok) => { console.log(`  ${ok ? 'OK  ' : 'FAIL'}  ${name}`); if (!ok) failed++ }
@@ -17,6 +17,7 @@ check('singles and bulls', routeCall(['17', 'Bull', 'DBull']).text === 'Single s
 check('numbers', numberWords(170) === 'one hundred and seventy' && numberWords(97) === 'ninety-seven' && numberWords(301) === 'three hundred and one')
 check('requires', requireCall(40).text === 'You require forty.')
 check('nothing scored', visitCall(0).text === 'No score!' && visitCall(60, { bust: true }).text === 'No score!')
+check('oche rhymes with hockey', asSpoken('Oche! To the oche, not the ocher.') === 'Ockey! To the ockey, not the ocher.')
 check('energy follows the score', ['low', 'plain', 'lift', 'big', 'roar'].join() === [26, 60, 100, 140, 180].map((n) => visitCall(n).delivery).join())
 check('commentator is someone else', KOKORO_VOICES.every((v) => v.mate !== v.id && voiceFor('mate', v.id) === v.mate))
 check('the coach is neither of them', KOKORO_VOICES.every((v) => ![v.id, v.mate].includes(voiceFor('coach', v.id))))
@@ -54,7 +55,7 @@ check('silence is safe', shapeVoice(new Float32Array(5000), 24000, { hold: 2 }).
 const routes = JSON.parse(execFileSync('python3', ['-c', `
 import json, sys; sys.path.insert(0, "src"); import checkout
 print(json.dumps(sorted({tuple(r) for o in (True, False) for s in range(1, 181) for d in (1, 2, 3) if (r := checkout.suggest(s, d, o))})))`]))
-const wanted = [...callerLines(routes), ...showLines(), ...commentatorLines()].map((l) => `${DELIVERY[l.delivery].speed}|${l.text}`)
+const wanted = [...callerLines(routes), ...showLines(), ...commentatorLines()].map((l) => `${DELIVERY[l.delivery].speed}|${asSpoken(l.text)}`)
 for (const { id } of KOKORO_VOICES.filter((v) => v.pack)) {
   const index = JSON.parse(readFileSync(`frontend/public/voices/${id}.json`))
   const missing = [...new Set(wanted)].filter((w) => !index[w])

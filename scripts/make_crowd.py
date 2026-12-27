@@ -26,7 +26,10 @@ OUT = FRONTEND / "public" / "hall"
 VOICES = ("am_adam am_echo am_eric am_fenrir am_liam am_michael am_onyx am_puck bm_daniel bm_fable bm_george "
           "bm_lewis bf_alice bf_emma bf_isabella bf_lily af_bella af_heart af_nova af_sarah").split()
 SHOUTS = {"yeah": ("Yeeeaaah!", .75), "woo": ("Woooooo!", .7), "come": ("Come on!", .85),
-          "aww": ("Awwwww!", .62), "hey": ("Hey!", .9), "ooh": ("Oooooh!", .65)}
+          "hey": ("Hey!", .9)}
+# A groan is one vowel, held by groan(). Never spell it out: "Oooooh!" is read as
+# "oo-oo-oh" and "Awwwww!" as "aw-oo-oo-wuh", and a crowd of that is gibberish.
+VOWELS = {"ooh": "ˈoʊ!", "aww": "ˈɔː!"}
 CHATTER = [
     "I'm telling you, he had that double in the bag, and then he bottled it.",
     "Whose round is it? It's not mine, I got the last lot in.",
@@ -59,8 +62,11 @@ def speak_all(model):
         for k in range(3):
             lines[f"chat{k}", i] = voice, CHATTER[(i * 3 + k * 5) % len(CHATTER)], 1 + .06 * ((i + k) % 3)
     # espeak isn't safe to share between threads, so this part goes first.
-    ids = {key: [DEFAULT_VOCAB[c] for c in phonemes(text, "en-gb" if voice[0] == "b" else "en-us") if c in DEFAULT_VOCAB]
-           for key, (voice, text, _) in lines.items()}
+    said = {key: phonemes(text, "en-gb" if voice[0] == "b" else "en-us") for key, (voice, text, _) in lines.items()}
+    for i, voice in enumerate(VOICES):
+        for name, sound in VOWELS.items():
+            lines[name, i], said[name, i] = (voice, name, .6), sound
+    ids = {key: [DEFAULT_VOCAB[c] for c in text if c in DEFAULT_VOCAB] for key, text in said.items()}
 
     def make(key):
         voice, _, speed = lines[key]
@@ -69,7 +75,8 @@ def speak_all(model):
         return key, trim(audio.ravel()).astype(np.float64)
 
     with ThreadPoolExecutor(4) as pool:
-        return dict(pool.map(make, lines))
+        clips = dict(pool.map(make, lines))
+    return {key: groan(x) if key[0] in VOWELS else x for key, x in clips.items()}
 
 
 # ── Making a noise ───────────────────────────────────────────────────────────
@@ -83,6 +90,35 @@ def faster(x, by):
 
 def even(x):
     return x / (np.sqrt(np.mean(x ** 2)) + 1e-9) * .1
+
+
+def groan(x, secs=1.3):
+    """The clearest bit of a vowel, held for `secs` while the pitch sinks: "Ohhhh".
+    One wave of the voice at a time is laid down again, closer together or further
+    apart, so it stays the same vowel all the way through."""
+    size, best = int(.05 * RATE), (0, 0, 0)
+    open_mouth = band(x, 450, 1200)   # not the hum at either end
+    for at in range(0, len(x) - size, size // 5):
+        piece = x[at:at + size] - np.mean(x[at:at + size])
+        same = np.correlate(piece, piece, "full")[size - 1:] / (np.sum(piece ** 2) + 1e-9)
+        wave = RATE // 380 + int(np.argmax(same[RATE // 380:RATE // 75]))
+        best = max(best, (same[wave] * np.sqrt(np.mean(open_mouth[at:at + size] ** 2)), at, wave))
+    _, at, wave = best
+    # The top of each wave around there.
+    tops = [at + int(np.argmax(x[at:at + wave]))]
+    while len(tops) < 7 and tops[-1] + 2.5 * wave < len(x):
+        near = tops[-1] + int(wave * .85)
+        tops.append(near + int(np.argmax(x[near:near + int(wave * .3)])))
+    waves = [x[t - wave:t + wave] * np.hanning(2 * wave) for t in tops if t >= wave]
+    n = int(secs * RATE)
+    out, at, i = np.zeros(n + 2 * wave), 0.0, 0
+    while at < n:
+        out[int(at):int(at) + 2 * wave] += waves[i]
+        i = int(np.clip(i + rng.integers(-1, 2), 0, len(waves) - 1))
+        u = at / n
+        at += wave / ((1.12 - .42 * u ** 1.3) * (1 + .012 * np.sin(2 * np.pi * 5 * at / RATE) + rng.normal(0, .008)))
+    t = np.arange(n) / RATE
+    return out[:n] * np.minimum(1, t / .07) * np.minimum(1, (secs - t) / .55)
 
 
 def pan():

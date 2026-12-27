@@ -22,6 +22,8 @@ import { callsFinish, useFinishCall } from '../hooks/useFinishCall'
 import { useCrowd } from '../hooks/useCrowd'
 import { highlightsOn, useHighlights } from '../hooks/useHighlights'
 import { useIntroStage } from '../hooks/useIntroStage'
+import { useLegBreak } from '../hooks/useLegBreak'
+import LegBreak from '../components/LegBreak'
 import { useSupport } from '../hooks/useSupport'
 import { NEMESIS_NAME } from '../config/avatars'
 import { venueOf } from '../config/venues'
@@ -466,7 +468,10 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   }, [celebration, phase, venue, show])
   useEffect(() => () => show.stop(), [show])
   useCrowd(game, live && !winScene, getArena)
-  useFinishCall(game, live)
+  // Nobody is called up to throw until everybody has heard who won the leg.
+  const legBreak = useLegBreak(game)
+  const calling = live && !legBreak
+  useFinishCall(game, calling)
 
   // The crowd can only chant a name it has rehearsed: a few voices saying it,
   // made while the player is throwing for the set.
@@ -512,7 +517,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   }, [handsFree, phase, dartIn])
 
   // Phones can press "Let's play" and "Start game" too.
-  useIntroStage(phase === 'match' ? (celebration === 'set' ? 'show' : null) : phase === 'spin' ? 'spin' : 'cards', game?.party?.go, advance, sig,
+  useIntroStage(phase === 'match' ? (celebration === 'set' || legBreak ? 'show' : null) : phase === 'spin' ? 'spin' : 'cards', game?.party?.go, advance, sig,
     phase === 'walkon' ? players[walkonIdx]?.name : null)
 
   // ── Big-call overlay on visit completion (180 / game shot) ────────────────
@@ -652,8 +657,10 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
       setTimer.current = setTimeout(() => setCelebrating(seq), call ? 3000 : 0)
     }
     if (call?.leg) {
-      sound.say(wonLine('leg', call.leg).text, { ...wonLine('leg', call.leg), priority: true })
-      sound.say(nameLine(thrower).text, { ...nameLine(thrower), priority: true })
+      // A moment later, because App.jsx has yet to queue "Game shot!".
+      setTimeout(() => {
+        for (const l of [wonLine('leg', call.leg), nameLine(thrower)]) sound.say(l.text, { ...l, priority: true })
+      }, 100)
     }
 
     if (call) {
@@ -793,7 +800,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   // active player needs ("{player} needs 1"); within a turn, play a success cue
   // the instant their progress advances (e.g. ATC idx ↑, Shanghai score ↑). ───
   useEffect(() => {
-    if (!live || !game || game.over) {
+    if (!calling || !game || game.over) {
       prevTurnRef.current = null
       prevProgressRef.current = null
       clearTimeout(turnIntroTimer.current)
@@ -835,7 +842,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
       sound.kerching()   // they hit what they needed
     }
     prevProgressRef.current = prog
-  }, [game, live])
+  }, [game, calling])
 
   // ── Lead-change call (X01) ────────────────────────────────────────────────
   // Track who's nearest a finish (lowest score, allowing for head starts). When the leader changes mid-
@@ -1011,6 +1018,8 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
 
           {input.correcting ? (
             <CorrectBar input={input} players={players} className="z-30 self-center justify-center mx-4 mb-1.5 px-4 py-2 rounded-lg bg-panel" />
+          ) : legBreak ? (
+            <p role="status" className="cin-hint self-center"><LegBreak key={game.dart_seq} game={game} /></p>
           ) : game.checkout && activeIdx >= 0 && (
             <p role="status" className="cin-hint self-center">{`Finish  ${checkoutText(game)}`}</p>
           )}

@@ -5,7 +5,7 @@
 import { audioContext as ac } from './context'
 import * as hall from './hall'
 import { shapeVoice } from './shapeVoice'
-import { DELIVERY, KOKORO_VOICES, voiceFor } from './voices'
+import { DELIVERY, KOKORO_VOICES, asSpoken, voiceFor } from './voices'
 
 let noiseBuf = null
 let enabled = true
@@ -520,7 +520,7 @@ function _items(text, { rate = 1, ttl = 3000, priority = false, who = 'caller', 
   const how = DELIVERY[delivery] ?? DELIVERY.plain
   const now = Date.now()
   return parseSSML(text).map((seg) => ({
-    text: seg.text, who, delivery, tag, ttl, t: now, drop: !priority,
+    text: asSpoken(seg.text), who, delivery, tag, ttl, t: now, drop: !priority,
     speed: rate * how.speed * seg.rate,
     bend: seg.pitch,
     volume: seg.volume,
@@ -800,6 +800,9 @@ export const sound = {
     _speechQ.push(..._items(text, opts))
     _drainSpeech()
   },
+
+  // Whether somebody is speaking, or about to.
+  get busy() { return _speaking || _speechQ.length > 0 },
 
   // Take back lines that haven't been spoken yet.
   unsay(tag) {

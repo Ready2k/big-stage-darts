@@ -6,6 +6,7 @@ import Avatar from '../components/Avatar'
 import CameraDialog from '../components/CameraDialog'
 import CorrectBar from '../components/CorrectBar'
 import Dialog from '../components/Dialog'
+import LegBreak from '../components/LegBreak'
 import ModeBoard from '../components/ModeBoard'
 import StreamViewer from '../components/StreamViewer'
 import Winner from '../components/Winner'
@@ -18,6 +19,7 @@ import { useBoardInput } from '../hooks/useBoardInput'
 import { useFinishCall } from '../hooks/useFinishCall'
 import { useHighlights } from '../hooks/useHighlights'
 import { useIntroStage } from '../hooks/useIntroStage'
+import { useLegBreak } from '../hooks/useLegBreak'
 import { useReaction } from '../hooks/useReaction'
 import { post } from '../config/api'
 import { allSpun, boardTargets, checkoutText, cupKit, dartsPulled, gameTitle, hasModeBoard, homeScreen, panelScore, panelSub, shortLabel, lastThrower } from '../gameInfo'
@@ -109,13 +111,14 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
   const [dialog, setDialog] = useState(null)   // 'end' | 'cameras' | 'highlights' | null
   const input = useBoardInput(game, config)
   const reaction = useReaction(game)
-  useFinishCall(game)
+  const legBreak = useLegBreak(game)
+  useFinishCall(game, !legBreak)
 
   // Killer with phones: everyone draws a number first, in this view too.
   const [drawn, setDrawn] = useState(() => allSpun(game))
   if (game.over && drawn) setDrawn(false)        // a rematch draws again
   const spinning = !!game.party && game.mode === 'Killer' && !game.over && !game.dart_seq && !drawn
-  useIntroStage(spinning ? 'spin' : null, game.party?.go, () => setDrawn(true))
+  useIntroStage(spinning ? 'spin' : legBreak ? 'show' : null, game.party?.go, () => setDrawn(true))
 
   const moments = useHighlights(game)
   if (game.over) {
@@ -208,7 +211,7 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
       <footer className="flex items-center gap-3 rounded-lg bg-panel p-2 pl-4 min-h-16">
         {input.correcting ? <CorrectBar input={input} players={players} className="flex-1" /> : (
           <p role="status" className="flex-1 font-score font-semibold text-2xl sm:text-3xl leading-tight">
-            {game.paused ? 'Paused' : statusLine({ game, config, input })}
+            {game.paused ? 'Paused' : legBreak ? <LegBreak key={game.dart_seq} game={game} /> : statusLine({ game, config, input })}
           </p>
         )}
         {/* Our own detection only runs once its stream is opened, so the

@@ -17,6 +17,7 @@ VISITS_SHOWN = 2      # how many visits by people can be corrected from the UI
 
 
 class Corrections:
+    leg_won_at = None   # time.monotonic() when the last leg was won: ai.py waits a while after it
 
     def _push_undo(self, hit=None, position=None, confidence=None):
         """Remember the state before a dart, or before ending a short visit

@@ -289,6 +289,18 @@ def execute_ai_throw(game, level):
     hit = dartboard.score_detail(x, y)
     game.record_hit(hit, (x, y))
 
+# Seconds between legs. The screens show a dart about a second after it lands and
+# count from there (LEG_BREAK in hooks/useLegBreak.js).
+LEG_BREAK = 11
+
+
+def between_legs(game):
+    """A leg has just been won: time to hear the call and fetch the darts. It ends
+    early when somebody throws, or when the winning dart is undone."""
+    return (game.leg_won_at is not None and time.monotonic() - game.leg_won_at < LEG_BREAK
+            and "wins the" in game.message)
+
+
 def _must_wait():
     return time.monotonic() < detect.STATUS.get("ai_waits_until", 0)
 
@@ -315,6 +327,10 @@ async def ai_loop():
             with detect.GAME_LOCK:
                 game = detect.GAME
                 if not game or game.over:
+                    continue
+
+                if between_legs(game):
+                    stepped_up = False
                     continue
 
                 # Reset the step-up pause whenever the active player changes
@@ -360,7 +376,7 @@ async def ai_loop():
                 # Check state again after sleep in case game was reset,
                 # or human undid a dart, or match ended.
                 game = detect.GAME
-                if not game or game.over or _must_wait():
+                if not game or game.over or _must_wait() or between_legs(game):
                     continue
                 if not game.player.is_ai:
                     continue

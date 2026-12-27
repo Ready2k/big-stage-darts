@@ -17,6 +17,7 @@ all the turn / visit / undo / review / serialisation plumbing is shared in
 
 import copy
 import random
+import time
 
 import checkout
 from corrections import Corrections
@@ -208,6 +209,7 @@ class BaseGame(Corrections):
         self.round_no = 1
         self._init_players()
         self.message = f"{p.name} wins the {'set' if set_won else 'leg'}"
+        self.leg_won_at = time.monotonic()
 
     def _close_visit(self):
         self.visit_no += 1
