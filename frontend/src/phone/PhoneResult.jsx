@@ -2,6 +2,7 @@ import Caricature from '../art/Caricature'
 import { CoachSays } from '../components/Drill'
 import { getAvatar } from '../config/avatars'
 import { gameTitle, howItEnded, newWalkOns, signed, winStats } from '../gameInfo'
+import { cellarVerdict, pubWinners } from '../pub/rules'
 import Figures from './Figures'
 import { useAsk } from './useAsk'
 
@@ -9,12 +10,13 @@ export default function PhoneResult({ ask, name, party, game, avatars, mayStart,
   const { busy, error, send } = useAsk(ask)
   const me = game.players.find((p) => p.name === name)
   const shown = me ?? game.players.find((p) => p.name === game.winner) ?? game.players[0]
-  const won = game.winner === shown.name
+  const verdict = cellarVerdict(game)
+  const won = verdict ? pubWinners(game).includes(shown) : game.winner === shown.name
   const myTour = !!me && game.tour?.player === name
   const rating = me && game.ratings?.[name]
   const persona = getAvatar(avatars[shown.name])
   const beaten = game.players.filter((p) => p !== me)
-  const title = game.drawn ? 'It’s a draw' : !me ? `${game.winner} wins`
+  const title = verdict ? verdict[0] : game.drawn ? 'It’s a draw' : !me ? `${game.winner} wins`
     : !won ? `${game.winner} beat you`
       : beaten.length === 1 ? `You beat ${beaten[0].name}` : 'You win'
 

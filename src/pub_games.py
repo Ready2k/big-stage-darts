@@ -147,7 +147,11 @@ class PubGame(BaseGame):
 
     def to_dict(self):
         return {**super().to_dict(), "pub": True, "table": self._table(), "moment": self.moment,
-                "phones": self.phones, "choices": len(self.moves)}
+                "phones": self.phones, "choices": len(self.moves), "rules": self.rules()}
+
+    def rules(self):
+        """What create() needs for the same game again."""
+        return {}
 
 
 # ── Crazy Golf ───────────────────────────────────────────────────────────────
@@ -250,6 +254,9 @@ class GolfGame(PubGame):
         self.rounds = max(1, min(len(HOLES), rounds or len(HOLES)))
         self.cups = {k: v for k, v in (cups or {}).items() if v in CUPS}
         super().__init__(player_names, **kw)
+
+    def rules(self):
+        return {"rounds": self.rounds, "cups": {p.name: p.state["cup"] for p in self.players}}
 
     @property
     def hole(self):
@@ -416,6 +423,9 @@ class CellarGame(PubGame):
     def _init_players(self):
         self.found, self.noise, self.tries = 0, 0, []
         self.outcome, self.votes, self.verdict = None, {}, None
+
+    def rules(self):
+        return {"sleeper": self.sleeper, "inside": self.inside}
 
     def _deal(self):
         r = random.Random(f"{self.seed}/code")
@@ -692,7 +702,7 @@ class BarrelGame(PubGame):
         self.moment.update(end=end, out=out)
         words = {
             "smashed": f"{hit.label}! Beer everywhere. That was {_listed(did['smashed'] or ['?'])}’s.",
-            "cracked": f"Knock, knock… {n} sounds full! {_listed(did['cracked'] or ['?'])}’s barrel is leaking.",
+            "cracked": f"Knock, knock… {n} sounds full! {_listed(did['cracked'] or ['?'])}’s {'barrels are' if len(did['cracked']) > 1 else 'barrel is'} leaking.",
             "patched": f"{p.name} finds the leak in {n} and patches it up.",
             "own": f"{n} is {p.name}’s own barrel. No harm done, but now everyone knows where it is.",
             "drip": f"Nothing in {n}, but listen… something’s dripping next door.",
@@ -815,13 +825,16 @@ class FlockGame(PubGame):
     _undo_also = PubGame._undo_also + ("sheep", "posts", "next_id", "rounds")
 
     def __init__(self, player_names, rounds=8, **kw):
-        self.rounds = rounds or 8
+        self.rounds = self.asked = rounds or 8
         super().__init__(player_names, **kw)
 
     def _init_players(self):
         self.sheep, self.posts, self.next_id = [], [], 0
         for p in self.players:
             p.state = {"best": 0, "penned": 0}
+
+    def rules(self):
+        return {"rounds": self.asked}       # a tie adds rounds
 
     def _deal(self):
         self._let_in(FLOCK)

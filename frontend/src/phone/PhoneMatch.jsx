@@ -6,6 +6,7 @@ import ModeBoard from '../components/ModeBoard'
 import { checkoutText, gameTitle, hasModeBoard, lastThrower, limitSoon, panelScore, panelSub, shortLabel } from '../gameInfo'
 import DartPicker from './DartPicker'
 import FixDart from './FixDart'
+import PhonePub from './PhonePub'
 import Segmented from '../components/Segmented'
 import { useAsk } from './useAsk'
 
@@ -25,7 +26,7 @@ const LINES = {
   },
 }
 
-const subLine = (game, p) => panelSub(game, p) ?? (p.darts ? `Average ${p.avg.toFixed(1)}` : 'No average yet')
+const subLine = (game, p) => panelSub(game, p) ?? (game.pub ? '' : null) ?? (p.darts ? `Average ${p.avg.toFixed(1)}` : 'No average yet')
 
 function Legs({ game, player }) {
   if (game.legs_to_win <= 1) return null
@@ -92,9 +93,9 @@ export default function PhoneMatch({ ask, name, party, game, avatars, mayControl
     <div className="flex flex-col gap-4 flex-1">
       <p className="text-mute font-semibold -mb-2">{gameTitle(game)}</p>
       {me && (
-        <section aria-label="Your score" className={`rounded-lg px-5 py-4 ${current === index ? 'bg-sisal text-ink' : 'bg-panel'}`}>
-          <h1 className="font-semibold text-lg">{game.paused ? 'Paused' : game.asking ? 'Nobody has finished' : current === index ? 'Your throw' : `${thrower.name} is throwing`}</h1>
-          <p className="font-score font-bold text-[clamp(96px,34vw,150px)] leading-[0.9] tabular-nums">{panelScore(game, me)}</p>
+        <section aria-label="Your score" className={`rounded-lg px-5 ${game.pub ? 'py-3 grid grid-cols-[1fr_auto] items-center gap-x-4' : 'py-4'} ${current === index ? 'bg-sisal text-ink' : 'bg-panel'}`}>
+          <h1 className="font-semibold text-lg">{game.paused ? 'Paused' : game.table?.voting ? 'He’s up!' : game.asking ? 'Nobody has finished' : current === index ? 'Your throw' : `${thrower.name} is throwing`}</h1>
+          {panelScore(game, me) !== '' && <p className={`font-score font-bold leading-[0.9] tabular-nums ${game.pub ? 'text-7xl col-start-2 row-start-1 row-span-2' : 'text-[clamp(96px,34vw,150px)]'}`}>{panelScore(game, me)}</p>}
           <p className="flex flex-wrap justify-between gap-x-4"><span>{subLine(game, me)}</span><Legs game={game} player={me} /></p>
           {limitSoon(game) && <p className="font-semibold mt-1">{limitSoon(game)}</p>}
           {finish && <p className="font-score font-bold text-2xl mt-1">Finish: {finish}</p>}
@@ -102,7 +103,8 @@ export default function PhoneMatch({ ask, name, party, game, avatars, mayControl
       )}
       {!me && <h1 className="title">{thrower.name} is throwing</h1>}
 
-      {game.asking && (
+      {game.pub && <PhonePub ask={ask} name={name} party={party} game={game} />}
+      {game.asking && !game.pub && (
         <section className="flex flex-col gap-2">
           <h2 className="font-score font-bold text-2xl">{mayControl ? 'How do you want to settle it?' : 'The players are choosing how to settle it'}</h2>
           {mayControl && <LimitChoices game={game} busy={busy} send={(choice) => send('settle', { choice })} />}

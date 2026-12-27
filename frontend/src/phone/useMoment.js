@@ -4,9 +4,21 @@ import { isDraw, reactionTo, step } from '../gameInfo'
 const WAIT = 1200    // ms: lets the dart land on the main screen first
 const LASTS = 2600   // ms
 
+// The main screen has to roll the ball or close the pen first.
+const PUB_WAIT = 3200
+function pubMoment(prev, game) {
+  if (step(game) <= step(prev)) return null
+  const { end, who, times, holed, strokes } = game.moment
+  const found = game.over && !prev.over ? { kind: 'pubOver', name: game.winner ?? undefined, over: true }
+    : holed && strokes === 1 ? { kind: 'ace' } : end === 'dog' ? { kind: 'dog' } : end === 'woken' ? { kind: 'woken' }
+      : end === 'pen' && times > 1 ? { kind: 'pen' } : end === 'ram' ? { kind: 'ram' } : null
+  return found && { name: end === 'woken' ? undefined : game.players[who]?.name, ...found, wait: PUB_WAIT }
+}
+
 function momentIn(prev, game) {
   if (!prev?.players || !game?.players || game.practice) return null
   if (isDraw(game) && step(game) > step(prev)) return { kind: game.over ? 'draw' : 'legDraw', over: game.over }
+  if (game.pub) return pubMoment(prev, game)
   if (game.over) return prev.over || game.winner == null ? null : { kind: game.decided?.by ?? 'win', name: game.winner, over: true }
   const r = reactionTo(prev, game)
   const kind = r?.pose === 'celebrate' ? game.decided?.by ?? (/wins the set/.test(game.message || '') ? 'set' : 'leg')
@@ -28,7 +40,7 @@ export function useMoment(game) {
   }
   useEffect(() => {
     if (!next) return undefined
-    const timer = setTimeout(() => setNext(next.showing ? null : { ...next, showing: true }), next.showing ? LASTS : WAIT)
+    const timer = setTimeout(() => setNext(next.showing ? null : { ...next, showing: true }), next.showing ? LASTS : next.wait ?? WAIT)
     return () => clearTimeout(timer)
   }, [next])
   return { moment: next?.showing ? next : null, winning: !!next?.over }

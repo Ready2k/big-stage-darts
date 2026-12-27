@@ -4,6 +4,7 @@ import Segmented from '../components/Segmented'
 import { GAMES, HOW_GOOD, HOW_GOOD_DEFAULT, LENGTHS, SETS, startText, X01 } from '../config/games'
 import { NEMESIS_NAME } from '../config/avatars'
 import { VENUES } from '../config/venues'
+import { CUPS, HOLES, PITCH, SLEEPERS, isPub } from '../pub/rules'
 import { useAsk } from './useAsk'
 
 // What each player starts on, with a question about anyone we haven't seen enough of.
@@ -63,7 +64,7 @@ export default function PhoneLobby({ ask, name, party, avatars, mayStart }) {
   })
   const count = setup.players.length + (setup.computer ? 1 : 0)
   const problem = !setup.players.length ? 'Pick who is playing.'
-    : count < 2 ? 'Pick someone to play against.'
+    : count < 2 && !(isPub(setup.mode) && setup.mode !== 'Barrel Hunt') ? 'Pick someone to play against.'
       : setup.mode === 'Scram' && count !== 2 ? 'Scram needs exactly two players.' : null
 
   return (
@@ -110,6 +111,36 @@ export default function PhoneLobby({ ask, name, party, avatars, mayStart }) {
             {setup.handicap && !problem && <HeadStarts ask={ask} name={name} setup={setup} change={change} />}
           </>
         )}
+        {isPub(setup.mode) && <p className="col-span-2 text-mute">{PITCH[setup.mode]}</p>}
+        {setup.mode === 'Crazy Golf' && (
+          <>
+            <span className="text-mute">Holes</span>
+            <Segmented label="Holes" value={setup.holes} onChange={(v) => change({ holes: v })} options={HOLES} />
+            {setup.players.map((p) => (
+              <label key={p} className="contents">
+                <span className="text-mute truncate max-w-32">{p === name ? 'Your cup' : `${p}’s cup`}</span>
+                <select value={setup.cups[p] ?? 'pint'} onChange={(e) => change({ cups: { [p]: e.target.value } })} className="field w-full">
+                  {CUPS.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
+                </select>
+              </label>
+            ))}
+          </>
+        )}
+        {setup.mode === 'The Cellar Job' && (
+          <>
+            <span className="text-mute">Landlord</span>
+            <select value={setup.sleeper} aria-label="How the landlord sleeps" onChange={(e) => change({ sleeper: e.target.value })} className="field w-full">
+              {SLEEPERS.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
+            </select>
+            {setup.players.length >= 3 && (
+              <>
+                <span className="text-mute">Inside man</span>
+                <Segmented label="Inside man" value={setup.inside} onChange={(v) => change({ inside: v })} options={[[true, 'One of you'], [false, 'Nobody']]} />
+              </>
+            )}
+          </>
+        )}
+        {!isPub(setup.mode) && <>
         <span className="text-mute">{setup.best_of > 1 && setup.sets > 1 ? 'Each set' : 'Match'}</span>
         <Segmented label="Match length" value={setup.best_of} onChange={(v) => change({ best_of: v })} options={LENGTHS} className="[&>button]:px-2" />
         {setup.best_of > 1 && (
@@ -118,6 +149,7 @@ export default function PhoneLobby({ ask, name, party, avatars, mayStart }) {
             <Segmented label="Sets" value={setup.sets} onChange={(v) => change({ sets: v })} options={SETS} className="[&>button]:px-2" />
           </>
         )}
+        </>}
         <span className="text-mute">Arena</span>
         <select value={setup.venue} aria-label="Arena" onChange={(e) => change({ venue: e.target.value })} className="field w-full">
           {VENUES.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}

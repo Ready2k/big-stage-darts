@@ -4,6 +4,9 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync, statSync } from 'node:fs'
 import { callerLines, numberWords, requireCall, routeCall, visitCall } from '../frontend/src/cinematic/scoreSpeech.js'
 import { faceOffLine, nextLine, showLines, wonLine } from '../frontend/src/cinematic/showSpeech.js'
+import { PUB, pubCalls } from '../frontend/src/cinematic/pubSpeech.js'
+import { GAMES } from '../frontend/src/config/games.js'
+import { HOW_TO, PITCH, isPub } from '../frontend/src/pub/rules.js'
 import { commentatorLines } from '../frontend/src/cinematic/commentary.js'
 import { shapeVoice } from '../frontend/src/cinematic/shapeVoice.js'
 import { supportFor } from '../frontend/src/cinematic/support.js'
@@ -29,6 +32,19 @@ check('the face-off knows the record', new Set([{ never_met: true }, { a_wins: 2
 {
   const recorded = new Set(showLines().map((l) => l.text))
   check('every leg and set can be called', Array.from({ length: 30 }, (_, i) => i + 1).every((n) => recorded.has(wonLine('leg', n).text) && recorded.has(wonLine('set', n).text)))
+}
+
+// The party games: what is said about each thing a dart can do.
+{
+  const g = (mode, moment, table = {}, extra = {}) => pubCalls({ mode, moment, table, round: 1, current: 0, turn: [], ...extra })
+  const said = (...a) => g(...a).map((l) => l.text).join(' ')
+  check('golf counts against par', said('Crazy Golf', { end: 'in', strokes: 2, under: -1, done: true, holed: true }) === PUB.birdie.text)
+  check('a hole in one', said('Crazy Golf', { end: 'in', strokes: 1, under: -1, done: true, holed: true }) === PUB.ace.text)
+  check('the safe says which way', said('The Cellar Job', { end: 'hot', turn: -1 }, { noise: 1, wakes: 24 }) === `${PUB.hot.text} ${PUB.anticlockwise.text}`)
+  check('an open safe is not a turn', said('The Cellar Job', { end: 'open', turn: 0 }, { noise: 1, wakes: 24 }) === PUB.click.text)
+  check('a tight pen', said('Woolly Jumpers', { end: 'pen', times: 3 }, { rounds: 8 }) === PUB.tight.text)
+  check('a missed barrel', said('Barrel Hunt', { end: 'miss' }) === PUB.rats.text && !said('Barrel Hunt', { end: 'rolled' }))
+  check('every party game has rules', GAMES.find(([s]) => s === 'Party games')[1].every(([id]) => isPub(id) && HOW_TO[id] && PITCH[id]))
 }
 
 const visit = (points, extra = {}) => ({
