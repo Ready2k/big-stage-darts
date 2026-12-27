@@ -7,7 +7,8 @@ front room's end in _home and the pub's in _club (cinematic/hall.js picks).
 
 Needs what make_caller_pack.py needs, plus scipy, and the same model:
 
-    python3 scripts/make_crowd.py kokoro-v1.0.onnx
+    python3 scripts/make_crowd.py kokoro-v1.0.onnx            # everything
+    python3 scripts/make_crowd.py kokoro-v1.0.onnx murmur     # only those starting with this
 """
 import subprocess
 import sys
@@ -40,6 +41,7 @@ CHATTER = [
     "Where did you get that hat? I want one of those.",
     "Honestly, I reckon it goes all the way tonight, last leg, last dart.",
 ]
+ONLY = sys.argv[2] if len(sys.argv) == 3 else ""
 rng = np.random.default_rng(7)
 
 
@@ -106,6 +108,35 @@ def glass():
     return sum(np.sin(2 * np.pi * f * t) for f in (2650, 3020, 5400)) * np.exp(-t * 18) * .018
 
 
+def babble(lines, secs):
+    """Somebody talking for `secs` without saying anything: their lines cut into
+    pieces about a syllable long and put back in any order. The murmur plays in a
+    loop for hours, and a sentence you can follow is one you notice coming back."""
+    pieces = []
+    for line in lines:
+        at = 0
+        while at < len(line):
+            n = int(rng.uniform(.1, .19) * RATE)
+            pieces.append(line[at:at + n])
+            at += n
+    pieces = [p for p in pieces if len(p) > .08 * RATE and np.sqrt(np.mean(p ** 2)) > .02]
+    blend = int(.02 * RATE)
+    out = np.zeros(int(secs * RATE) + RATE)
+    at, last = int(rng.uniform(0, 2) * RATE), None
+    while at < secs * RATE:
+        for _ in range(rng.integers(6, 22)):   # a remark, then a breath or somebody else's turn
+            pick = rng.choice([i for i in range(len(pieces)) if i != last])
+            last = pick
+            piece = faster(pieces[pick], rng.uniform(.95, 1.06))
+            piece[:blend] *= np.linspace(0, 1, blend)
+            piece[-blend:] *= np.linspace(1, 0, blend)
+            room_left = max(0, len(out) - at)
+            out[at:at + len(piece)] += piece[:room_left]
+            at += len(piece) - blend
+        at += int(rng.uniform(.4, 3) * RATE)
+    return out[:int(secs * RATE)]
+
+
 def throats(secs, loudness):
     """Hundreds of people too far off to tell apart: noise through the vowel "ah"."""
     n = int(secs * RATE)
@@ -155,6 +186,8 @@ class Mix:
 
 
 def save(name, x, kbps=64):
+    if not name.startswith(ONLY):
+        return
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(RATE), "-ac", "2", "-i", "-",
                     "-b:a", f"{kbps}k", str(OUT / f"{name}.mp3")], input=x.T.astype(np.float32).tobytes(), check=True)
     print(f"{name:15} {x.shape[1] / RATE:5.1f} s, level {np.sqrt(np.mean(x ** 2)):.3f}, peak {abs(x).max():.2f}")
@@ -204,13 +237,13 @@ def big_hall(voices):
                 side[:int(2.2 * RATE)] += throats(2.2, lambda t: np.minimum(1, t / .15) * np.exp(-t * 1.6)) * .25
         save(name, mix.finish(echo, wet, level))
 
-    mix = Mix(18, loop=True)
+    mix = Mix(40, loop=True)
     for i in range(len(VOICES)):
-        for k in [0, 1, 2] * 2:
-            talk = faster(voices[f"chat{k}", i], rng.uniform(.92, 1.1))
-            mix.add(rng.uniform(0, 18), even(band(talk, 160, rng.uniform(1500, 3400), 1)), rng.uniform(.2, .75), pan())
-    for _ in range(9):
-        mix.add(rng.uniform(0, 18), glass(), 1, pan())
+        for _ in range(2):
+            talk = faster(babble([voices[f"chat{k}", i] for k in range(3)], 40), rng.uniform(.92, 1.1))
+            mix.add(rng.uniform(0, 40), even(band(talk, 160, rng.uniform(1000, 2200), 1)), rng.uniform(.2, .75), pan())
+    for _ in range(20):
+        mix.add(rng.uniform(0, 40), glass(), 1, pan())
     for side in mix.sides:
         side += even(band(rng.standard_normal(mix.n), 180, 700, 1)) * .35
     save("murmur", mix.finish(echo, .6, .09), 72)
@@ -252,16 +285,16 @@ def small_room(voices, end, people, echo, wet):
             mix.add(abs(rng.normal(*late)), shout(name, i, up), rng.uniform(.35, .7), pan())
         save(f"{name}{end}", mix.finish(echo, wet, level))
 
-    mix = Mix(14, loop=True)
-    for i in crowd[:12 if big else 3]:
-        for k in [0, 1, 2] * (2 if big else 1):
-            talk = faster(voices[f"chat{k}", i], rng.uniform(.95, 1.06))
-            mix.add(rng.uniform(0, 14), even(band(talk, 160, 3600, 1)), rng.uniform(.25, .7), pan())
+    mix = Mix(50, loop=True)
+    for i in crowd[:12 if big else 5]:
+        talk = faster(babble([voices[f"chat{k}", i] for k in range(3)], 50), rng.uniform(.95, 1.06))
+        # Muffled, as if from the next room: in a small crowd nobody hides anybody.
+        mix.add(rng.uniform(0, 50), even(band(talk, 160, rng.uniform(900, 1500), 2)), rng.uniform(.25, .7), pan())
     save(f"murmur{end}", mix.finish(echo, wet, .075 if big else .05))
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or not Path(sys.argv[1]).is_file():
+    if len(sys.argv) not in (2, 3) or not Path(sys.argv[1]).is_file():
         sys.exit(__doc__)
     OUT.mkdir(exist_ok=True)
     spoken = speak_all(sys.argv[1])
