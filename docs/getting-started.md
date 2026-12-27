@@ -89,10 +89,13 @@ pip install -r requirements.txt
 ```
 
 The first start takes a little longer, because it fetches the parts of the screen. If it
-can't find your cameras, or you don't have any yet, type `q` and then `y` to carry on.
+can't find your cameras, type `q`, and then `b` to carry on for the real board anyway. No
+board yet? Type `y` instead for Demo Mode, an arcade game where you throw with the mouse or
+on a phone. `./start.sh --demo` goes straight there.
 
 When it says **Big Stage Darts is running!**, open <http://localhost:5173>. Pick a game,
-type a name and press **Start**. Without cameras, click the board to score a dart.
+type a name and press **Start**. Without cameras, click the board to score a dart, or in
+Demo Mode [throw one](player-manual.md#arcade-mode).
 
 **Next time**, open Terminal in the `big-stage-darts` folder and run:
 

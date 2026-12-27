@@ -3,6 +3,7 @@ rem Start Big Stage Darts on Windows: double-click this file, or run it in a
 rem terminal. The first time, it sets up everything it needs. The work itself is
 rem in scripts\start_windows.py; this file only finds Python.
 rem   --production   serve an optimised build of the screen
+rem   --demo         arcade mode: throw with the mouse or a phone, no board needed
 rem   --no-browser   don't open the page
 setlocal
 title Big Stage Darts

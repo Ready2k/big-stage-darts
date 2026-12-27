@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { setArtStyle } from '../config/artStyle'
 import { setGuests } from '../config/avatars'
-import { learnGear } from '../config/gear'
+import { gearFor, learnGear } from '../config/gear'
 import { load, store } from '../config/storage'
 
 const KEY = 'phoneSession'
@@ -30,6 +30,7 @@ export function usePhone() {
         try { data = JSON.parse(e.data) } catch { return }
         // Shared look of the main screen, set before anything is drawn with it.
         setGuests(data.characters)
+        gearFor(data.party.arcade)
         learnGear(data.party.decor.gear)
         setArtStyle(data.party.decor.art)
         setOnline(true)

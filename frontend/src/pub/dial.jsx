@@ -40,7 +40,7 @@ export function Dial({ skin, darts = [], onPick, label, children }) {
       {darts.map((d) => (
         <g key={d.id} transform={`translate(${d.x} ${-d.y})`} opacity={d.picked === false ? 0.35 : 1} pointerEvents="none">
           {d.picked && <circle r="13" fill="none" stroke="#f2e6c6" strokeWidth="3" />}
-          <g transform={`rotate(${d.rot})`}><g className="pub-dart"><g transform={`scale(.8) translate(0 ${-DART_TIP_Y})`}><DartShape look={d.look} /></g></g></g>
+          <g transform={`rotate(${d.rot})`}><g className={d.still ? undefined : 'pub-dart'}><g transform={`scale(.8) translate(0 ${-DART_TIP_Y})`}><DartShape look={d.look} /></g></g></g>
         </g>
       ))}
     </svg>

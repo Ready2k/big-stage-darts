@@ -1,7 +1,10 @@
 // Shared geometry for the broadcast board: board-mm ↔ SVG pixel space.
+import { isOwn } from '../arcade/aim.js'
+
 export const SIZE = 500
 export const C = SIZE / 2
 export const SCALE = 1.2 // px per mm — double ring (170mm) lands at r=204px
+export const BOARD_HALF = C / SCALE // mm from the bull to the edge of the drawing
 
 // Board-mm → percentage position inside the SVG (for zoom transform origins).
 export function mmToPct([x, y]) {
@@ -14,10 +17,11 @@ export const dartTilt = (i) => ROTS[i % ROTS.length]
 // Game-state darts → what BroadcastBoard draws. Darts without a position
 // (scored by keyboard or an older game) are left off the board. `look` draws the
 // thrower's own darts; without it they are plain ones in `color`. `picked` is
-// set on every dart while one is being corrected, and true for that one.
+// set on every dart while one is being corrected, and true for that one. `still`
+// is for darts that needn't fly in, because they were thrown on this screen.
 export function toBoardDarts(turn, color = '#f2e6c6', look) {
   return (turn || []).filter((d) => d.pos).map((d, i) => ({
     id: `d${i}-${Math.round(d.pos[0])}-${Math.round(d.pos[1])}`,
-    x: d.pos[0], y: d.pos[1], rot: dartTilt(i), color, look, picked: d.picked,
+    x: d.pos[0], y: d.pos[1], rot: dartTilt(i), color, look, picked: d.picked, still: isOwn(d.pos),
   }))
 }

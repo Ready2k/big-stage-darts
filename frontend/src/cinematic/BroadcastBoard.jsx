@@ -43,13 +43,13 @@ function Dart({ d }) {
   const y = C - d.y * SCALE
   const dur = (d.slow ? 1500 : 560) + 'ms'
   return (
-    <g transform={`translate(${x} ${y})`} style={{ '--dur': dur }} opacity={d.picked === false ? 0.35 : 1}>
+    <g transform={`translate(${x} ${y})`} style={{ '--dur': d.still ? '1ms' : dur }} opacity={d.picked === false ? 0.35 : 1}>
       <ellipse cx="3" cy="2.5" rx="8" ry="3" fill="rgba(0,0,0,0.45)" className="bb-shadow-in" />
       {d.picked && <circle r="15" fill="none" stroke="#f2e6c6" strokeWidth="3.5" className="bb-winglow" />}
       {d.win && <circle r="15" fill="none" stroke={d.color} strokeWidth="2.5" className="bb-winglow" />}
-      <circle r="11" fill="none" stroke={d.color} strokeWidth="2" className="bb-impact" />
+      <circle r="11" fill="none" stroke={d.color} strokeWidth="2" className="bb-impact" style={{ '--dur': dur }} />
       <g transform={`rotate(${d.rot})`}>
-        <g className="bb-dart-enter" style={{ transformBox: 'fill-box', transformOrigin: '50% 100%' }}>
+        <g className={d.still ? undefined : 'bb-dart-enter'} style={{ transformBox: 'fill-box', transformOrigin: '50% 100%' }}>
           {d.look ? <g transform={`translate(0 ${-DART_TIP_Y})`}><DartShape look={d.look} /></g> : (
             <>
               <line x1="0" y1="0" x2="0" y2="-15" stroke="#d6dae0" strokeWidth="1.8" />

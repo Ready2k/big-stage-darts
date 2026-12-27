@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { isOwn } from './arcade/aim'
 import { useGame } from './hooks/useGame'
 import { useDecor } from './hooks/useDecor'
 import { useLimitCalls } from './hooks/useLimitCalls'
@@ -9,6 +10,7 @@ import { API_URL, post } from './config/api'
 import { withGuests } from './config/avatars'
 import { load, store } from './config/storage'
 import { TOUR_AVATARS } from './config/tour'
+import { gearFor } from './config/gear'
 import GearToast from './components/GearToast'
 import JibeBubble from './components/JibeBubble'
 import ReviewDialog from './components/ReviewDialog'
@@ -134,6 +136,7 @@ function App() {
         triggerThrow({
           dartResult: newDart,
           mode: 'detected',
+          landed: isOwn(newDart.pos),
           onScored: () => {
             setAnimatingTurn(null)
             setDisplayedGame(capturedGame)
@@ -189,6 +192,9 @@ function App() {
     setAvatarMap(next)
   }
   const goToMatch = () => { setStaleGame(game?.dart_seq ? game : null); setScreen('match') }
+
+  const arcade = !!game?.arcade
+  useEffect(() => { if (game) gearFor(arcade) }, [game, arcade])
 
   const live = hasGame(game)
   const party = game?.party
@@ -259,6 +265,7 @@ function App() {
             <div className="max-w-[120rem] mx-auto px-4 sm:px-8 flex flex-wrap items-center gap-x-6 gap-y-1 py-2">
               <span className="flex items-center gap-3 font-score font-bold text-3xl">
                 <img src={icon} alt="" className="size-10" />Big Stage Darts
+                {arcade && <span className="rounded-md bg-treble text-white text-xl px-2.5 py-0.5">Arcade</span>}
               </span>
               <nav aria-label="Main" className="flex gap-1 max-sm:order-last max-sm:w-full">
                 {NAV.map(([id, label]) => (

@@ -90,6 +90,7 @@ The AI picks mode-appropriate targets (checkout solver for X01, close-then-score
   `say` or `espeak` backend prompts), event sound effects, and X01 "180!" / ton calls.
 - **Match highlights**: after a match, the best visits and the winning dart again, close up, with the crowd and commentary.
 - **Handicaps** for 301, 501 and 701: head starts worked out from everyone's own darts, so a beginner can give a good player an even match.
+- **Arcade mode** (`./start.sh --demo`): no board needed. Throw with the mouse, or on your phone, in any of the games. Kept apart from your real results.
 - Pick the scoreboard or the broadcast view for any game, and switch mid-match; a fully scripted demo final is available with no cameras needed.
 
 ### 📊 Stats & history
@@ -133,6 +134,8 @@ This checks the cameras, then starts the FastAPI backend and the Vite frontend:
 
 - **Frontend UI**: `http://localhost:5173` ← open this
 - **Backend API**: `http://localhost:8000`
+
+No board nearby? `./start.sh --demo` starts arcade mode, where you throw on the screen.
 
 Stop everything with `Ctrl+C` or `./stop.sh`.
 

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ArrowLeft, Undo2 } from 'lucide-react'
+import HandHere from '../arcade/HandHere'
 import AutodartsStatus from '../components/AutodartsStatus'
 import Avatar from '../components/Avatar'
 import CorrectBar from '../components/CorrectBar'
@@ -10,6 +11,7 @@ import StreamViewer from '../components/StreamViewer'
 import { post } from '../config/api'
 import { useBoardInput } from '../hooks/useBoardInput'
 import { useCoachVoice } from '../hooks/useCoachVoice'
+import { FULL } from '../boardMm'
 import { dartsPulled } from '../gameInfo'
 import { targetText } from '../stats'
 
@@ -43,8 +45,9 @@ export default function Practice({ game, config, avatarMap, throwing, onNavigate
       </header>
 
       <main className="flex-1 min-h-0 lg:[container-type:size] grid lg:grid-cols-[auto_minmax(0,1fr)] gap-6 lg:gap-12 items-center lg:px-6">
-        <div className={`w-full max-w-[35rem] mx-auto lg:max-w-none lg:w-[min(52cqw,100cqh)] ${input.correcting ? 'rounded-full ring-4 ring-treble' : ''}`}>
+        <div className={`relative w-full max-w-[35rem] mx-auto lg:max-w-none lg:w-[min(52cqw,100cqh)] ${input.correcting ? 'rounded-full ring-4 ring-treble' : ''}`}>
           <DrillBoard practice={practice} darts={darts} onPick={input.onPick} />
+          <HandHere input={input} game={game} avatarMap={avatarMap} half={FULL} />
         </div>
         <div className="flex flex-col gap-5 lg:gap-7 short:gap-4 max-w-2xl">
           <div>

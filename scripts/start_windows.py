@@ -125,7 +125,7 @@ def run(node, production):
             fail("Big Stage Darts could not start. The reason should be a few lines up.")
         print(f"""
 ===========================================================
-Big Stage Darts is running!
+Big Stage Darts is running{" in Demo Mode (arcade)" if os.environ.get("DARTS_DEMO") == "1" else ""}!
 Open this in your browser: {PAGE}
 Phones: choose "Play with phones" on that page. If Windows
         asks whether Python may use the network, choose Allow.
@@ -157,6 +157,8 @@ def main():
         print("Stopped." if stop() else "Nothing running.")
         return
     signal.signal(signal.SIGBREAK, signal.default_int_handler)
+    if "--demo" in sys.argv:                # arcade mode: throw on the screen, no board needed
+        os.environ["DARTS_DEMO"] = "1"
     os.environ["PYTHONUTF8"] = "1"          # logs and output hold more than cp1252 can
     production = "--production" in sys.argv or os.environ.get("DARTS_FRONTEND_MODE") == "production"
 

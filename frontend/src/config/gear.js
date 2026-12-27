@@ -22,17 +22,26 @@ const GEAR = [
   })),
 ]
 
-const KEY = 'earnedGear'
+// Arcade mode is easier, so what is earned there only counts there.
+let key = 'earnedGear'
 const idOf = (gear) => `${gear.part}:${gear.option}`
 const listeners = new Set()
-let earned = load(KEY, [])
-if (!Array.isArray(earned)) earned = []
+const kept = () => { const ids = load(key, []); return Array.isArray(ids) ? ids : [] }
+let earned = kept()
+
+export function gearFor(arcade) {
+  const wanted = arcade ? 'arcadeGear' : 'earnedGear'
+  if (key === wanted) return
+  key = wanted
+  earned = kept()
+  listeners.forEach((tell) => tell())
+}
 
 export function learnGear(ids) {
   const fresh = ids.filter((id) => !earned.includes(id))
   if (!fresh.length) return
   earned = [...earned, ...fresh]
-  store(KEY, earned)
+  store(key, earned)
   listeners.forEach((tell) => tell())
 }
 

@@ -19,6 +19,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+import arcade
 import dartboard
 import game
 import games
@@ -157,6 +158,8 @@ _last_camera_check_time = 0.0
 
 def are_cameras_present():
     global _cameras_present_cache, _last_camera_check_time
+    if arcade.ON:
+        return False        # don't switch a webcam on just to look
     import time
     # Do not repeatedly reopen USB devices just to answer the settings/status
     # poll while the detection worker already owns and is reading them.
@@ -191,6 +194,8 @@ def game_state():
     with GAME_LOCK:
         d = GAME.to_dict() if GAME else None
         venue = getattr(GAME, "venue", None)
+        if d is not None and arcade.ON:
+            d["arcade"] = arcade.state(GAME)
     if d is not None:
         if venue:
             d["venue"] = venue

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { HAND_NAMES, handLevel, setHandLevel } from '../arcade/aim'
 import ArtStylePicker from '../components/ArtStylePicker'
 import CameraDialog from '../components/CameraDialog'
 import Segmented from '../components/Segmented'
@@ -80,6 +81,19 @@ function Scoring({ config, onSave }) {
   )
 }
 
+function Arcade() {
+  const [hand, setHand] = useState(handLevel)
+  return (
+    <Section title="Arcade mode">
+      <Row label="Your hand" hint="How steady it is on this screen. Each phone has its own">
+        <Segmented label="Your hand" value={hand} options={HAND_NAMES} onChange={(level) => { setHand(level); setHandLevel(level) }} />
+      </Row>
+      <p className="text-mute">Move to aim, hold the button or the space bar to steady your hand, and let go to throw. Hold too long and your arm gets tired.</p>
+      <p className="text-mute">Results, stats, cups and the tour are kept apart from your real ones. To play on the real board, stop the server and start it again without demo mode.</p>
+    </Section>
+  )
+}
+
 function StopServer() {
   const [state, setState] = useState('idle')   // idle | confirm | stopping | refused
   const stop = async () => {
@@ -143,7 +157,7 @@ export default function SettingsScreen({ config, onSaveConfig, hasLiveGame, broa
       </Section>
 
       <div className="flex flex-col gap-5">
-      <Scoring config={config} onSave={onSaveConfig} />
+      {config.source === 'arcade' ? <Arcade /> : <Scoring config={config} onSave={onSaveConfig} />}
 
       <Section title="Fixing problems">
         <Row label="Record matches for debugging" hint="Saves every camera frame, so it fills the disk quickly">

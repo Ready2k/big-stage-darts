@@ -54,3 +54,6 @@ frontend/dist-phone/
 
 # Every dart thrown, by player: never commit (the repository is public)
 /throws/
+
+# Arcade mode (./start.sh --demo) saves here, apart from real matches
+/arcade/

@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.concurrency import run_in_threadpool
 from starlette.datastructures import MutableHeaders
 
+import arcade       # first: in arcade mode everything is saved somewhere else
 import check_cameras
 import align
 import detect
@@ -62,6 +63,9 @@ AUTODARTS_URL = os.environ.get(
     "AUTODARTS_URL", _file_cfg.get("autodarts_url", "ws://localhost:3180/api/events")
 )
 
+if arcade.ON:
+    DETECTION_SOURCE = "arcade"     # nothing watches a board
+
 # Module-level handle so /api/config can cancel/restart the task without a restart.
 _autodarts_task = None
 
@@ -72,6 +76,8 @@ def current_state():
     t = tournament.state()
     if t is not None:
         s["tournament"] = t
+    if arcade.ON:
+        s.setdefault("arcade", {})
     if tour.tag():
         s["tour"] = tour.tag()
     if tour.opened():
@@ -330,6 +336,8 @@ async def set_config_endpoint(request: Request):
     (no restart): starts/cancels the autodarts WS task and stops our detect worker
     when switching to autodarts. Persisted to server_config.json."""
     global DETECTION_SOURCE, AUTODARTS_URL, _autodarts_task
+    if arcade.ON:
+        raise HTTPException(409, "Arcade mode doesn’t use a board.")
     data = await _json_object(request)
     new_source = str(data.get("source", DETECTION_SOURCE)).lower()
     new_url = str(data.get("autodarts_url", AUTODARTS_URL)).strip()
@@ -887,6 +895,19 @@ async def simulate_hit(request: Request):
                 detect.GAME.mark_by_hand("clicked")
             
     return {"ok": True, "label": hit.label, "game": detect.game_state()}
+
+@app.post("/api/arcade/throw")
+async def arcade_throw(request: Request):
+    """Arcade mode: a dart thrown with the hand on this screen, for whoever's turn
+    it is. Body: {x_mm, y_mm, seq}; see arcade.throw()."""
+    place = arcade.place(await _json_object(request))
+    if place is None:
+        raise HTTPException(400, "not a throw")
+    with detect.GAME_LOCK:
+        done = not detect.STATUS.get("paused") and arcade.throw(detect.GAME, *place)
+    if not done:
+        raise HTTPException(409, "That dart can’t be thrown now.")
+    return {"ok": True}
 
 @app.post("/api/event/detect")
 async def detect_event(request: Request):

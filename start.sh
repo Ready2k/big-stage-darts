@@ -3,29 +3,37 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FRONTEND_MODE="dev"
-if [[ "${1:-}" == "--production" || "${DARTS_FRONTEND_MODE:-}" == "production" ]]; then
-    FRONTEND_MODE="production"
-fi
+[[ "${DARTS_FRONTEND_MODE:-}" == "production" ]] && FRONTEND_MODE="production"
+DEMO="${DARTS_DEMO:-0}"
+for arg in "$@"; do
+    case "$arg" in
+        --production) FRONTEND_MODE="production" ;;
+        --demo) DEMO=1 ;;     # arcade mode: throw on the screen, no board needed
+        *) echo "Unknown option: $arg. Use --demo or --production."; exit 1 ;;
+    esac
+done
 
 echo "Checking for old processes..."
 "$SCRIPT_DIR/stop.sh"
 
-echo "Checking darts cameras..."
-if ! "$SCRIPT_DIR/scripts/check_cameras.sh"; then
+if [[ "$DEMO" == "1" ]]; then
+    echo "Demo Mode: no cameras needed."
+elif echo "Checking darts cameras..." && ! "$SCRIPT_DIR/scripts/check_cameras.sh"; then
     echo ""
     echo "⚠️  Camera check failed — not all 3 darts cameras are connected."
     if [ -t 0 ]; then
-        read -r -p "Would you like to continue and start in Demo Mode? [y/N] " ans
-        if [[ "$ans" =~ ^[Yy]$ ]]; then
-            echo "Starting in Demo Mode..."
-        else
-            echo "Aborting startup."
-            exit 1
-        fi
+        echo "Demo Mode is the arcade game: you throw with the mouse or on a phone."
+        read -r -p "Start in Demo Mode? [y = yes, b = play on the real board anyway, N = stop] " ans
+        case "$ans" in
+            [Yy]) DEMO=1; echo "Starting in Demo Mode..." ;;
+            [Bb]) echo "Starting for the real board..." ;;
+            *) echo "Aborting startup."; exit 1 ;;
+        esac
     else
-        echo "Non-interactive shell: continuing in Demo Mode..."
+        echo "Non-interactive shell: continuing for the real board. Use --demo for Demo Mode."
     fi
 fi
+export DARTS_DEMO="$DEMO"
 
 # An update can bring new packages.
 if [[ "$SCRIPT_DIR/frontend/package-lock.json" -nt "$SCRIPT_DIR/frontend/node_modules/.package-lock.json" ]]; then
@@ -59,7 +67,12 @@ FRONTEND_PID=$!
 
 echo ""
 echo "==========================================================="
-echo "Big Stage Darts is running!"
+if [[ "$DEMO" == "1" ]]; then
+    echo "Big Stage Darts is running in Demo Mode (arcade)!"
+    echo "Results are kept in the arcade folder, apart from your real ones."
+else
+    echo "Big Stage Darts is running!"
+fi
 echo "Backend:  http://localhost:8000"
 echo "Frontend: http://localhost:5173 (Open this in your browser)"
 echo "Phones:   choose \"Play with phones\" on that page. If macOS asks whether"

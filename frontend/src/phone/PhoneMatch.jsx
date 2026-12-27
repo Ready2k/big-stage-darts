@@ -6,6 +6,7 @@ import { checkoutText, gameTitle, hasModeBoard, lastThrower, limitSoon, panelSco
 import DartPicker from './DartPicker'
 import FixDart from './FixDart'
 import PhonePub from './PhonePub'
+import PhoneThrow from './PhoneThrow'
 import PhoneRules from './PhoneRules'
 import PhoneTurn from './PhoneTurn'
 import PhoneEnd from './PhoneEnd'
@@ -90,10 +91,20 @@ export default function PhoneMatch({ ask, name, party, game, avatars, mayControl
   const finish = current === index && checkoutText(game)
   const { review } = game
 
+  const title = <div className="flex items-center justify-between gap-3 -mb-1"><h1 className="text-mute font-semibold">{gameTitle(game)}</h1><PhoneRules game={game} className="shrink-0" /></div>
+
   return (
     <div className="flex flex-col gap-4 flex-1">
-      <div className="flex items-center justify-between gap-3 -mb-1"><h1 className="text-mute font-semibold">{gameTitle(game)}</h1><PhoneRules game={game} className="shrink-0" /></div>
+      {!game.arcade && title}
       <PhoneTurn game={game} name={name} avatars={avatars} />
+      {game.arcade && !game.asking && !game.table?.voting && (
+        <>
+          {me && !game.pub && <p className="flex flex-wrap items-baseline gap-x-3 font-score font-bold text-2xl leading-none -my-1"><span className="text-4xl tabular-nums">{panelScore(game, me)}</span><span>{finish ? `Finish: ${finish}` : subLine(game, me)}</span></p>}
+          <PhoneThrow ask={ask} name={name} game={game} avatars={avatars} />
+        </>
+      )}
+      {/* In arcade mode the board and the finger under it need the height. */}
+      {game.arcade && title}
       {me && (panelScore(game, me) !== '' || subLine(game, me)) && (
         <section aria-label="Your score" className={`rounded-lg px-5 ${game.pub ? 'py-3 grid grid-cols-[1fr_auto] items-center gap-x-4' : 'py-4'} bg-panel`}>
           <h2 className="font-semibold text-lg">You</h2>

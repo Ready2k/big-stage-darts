@@ -254,8 +254,10 @@ export function legNews(game) {
 }
 
 // True once Autodarts says the last visit's darts are out of the board. A
-// computer player's darts were never in it, so they stay on show.
+// computer player's darts were never in it, so they stay on show. In arcade mode
+// nobody's were, and the server clears them all after a moment.
 export function dartsPulled(game) {
+  if (game.arcade) return !!game.arcade.pulled && !game.over
   const ad = game.autodarts
   if (!ad?.connected || ad.awaiting_takeout || game.over || game.turn?.length) return false
   return /finished|reset/i.test(ad.event || '') && !game.players[lastThrower(game)]?.is_ai

@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { ArrowLeft, Camera, Pause, Play, Undo2 } from 'lucide-react'
+import HandHere from '../arcade/HandHere'
 import AutodartsStatus from '../components/AutodartsStatus'
 import Avatar from '../components/Avatar'
 import CameraDialog from '../components/CameraDialog'
@@ -24,7 +25,7 @@ import { useBoardInput } from '../hooks/useBoardInput'
 import { useIntroStage } from '../hooks/useIntroStage'
 import PubBoard from '../pub/PubBoard'
 import PubSide from '../pub/PubSide'
-import { COLOURS } from '../pub/geometry'
+import { COLOURS, DIAL_HALF } from '../pub/geometry'
 import { INSIDE_MAN, PITCH, WITH_PHONES, holeText, howTo } from '../pub/rules'
 import { useAct } from '../pub/useAct'
 import { useCall } from '../pub/useCall'
@@ -212,8 +213,9 @@ export default function PubMatch({ game, config, avatarMap, throwing, broadcast,
         </ol>
         <div className="flex flex-col items-center gap-1 max-lg:order-1 lg:h-full min-h-0 justify-center">
           {game.mode === 'Crazy Golf' && <h2 className="heading">{holeText((act?.from ?? game).table)}<span className="ml-3 text-[#ffd98a]">Par {(act?.from ?? game).table.hole.par}</span></h2>}
-          <div className={`w-full aspect-square rounded-full max-w-[min(92vw,38rem)] lg:max-w-none ${game.mode === 'Crazy Golf' ? 'lg:w-[min(50cqw,100cqh-2.5rem)]' : 'lg:w-[min(50cqw,100cqh)]'} ${input.correcting ? 'ring-4 ring-treble' : ''}`}>
+          <div className={`relative w-full aspect-square rounded-full max-w-[min(92vw,38rem)] lg:max-w-none ${game.mode === 'Crazy Golf' ? 'lg:w-[min(50cqw,100cqh-2.5rem)]' : 'lg:w-[min(50cqw,100cqh)]'} ${input.correcting ? 'ring-4 ring-treble' : ''}`}>
             <PubBoard game={moving && game.mode === 'Crazy Golf' ? before : game} act={act} call={dog.call} darts={dog.call ? [] : toBoardDarts(onBoard.darts, undefined, look)} onPick={act ? null : dog.call ? dog.pick : input.onPick} />
+            {!dog.call && <HandHere input={input} game={game} avatarMap={avatarMap} half={DIAL_HALF} wait={!!act || card} />}
           </div>
         </div>
         <aside className="max-lg:order-3 lg:max-h-full min-h-0 lg:overflow-y-auto text-lg flex flex-col gap-5 justify-center rounded-lg bg-baize/85 p-4"><PubSide game={before} /></aside>
