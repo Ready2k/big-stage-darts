@@ -1,0 +1,59 @@
+# The iPhone app
+
+[Arcade mode](player-manual.md#arcade-mode) as an app, with the whole game on the phone. It
+needs no computer and no internet once it is installed: every game, the computer player, the
+tour and the coach all work on a train.
+
+It isn't in the App Store. You put it on your own iPhone from a Mac.
+
+## What you need
+
+- An iPhone with iOS 17 or later.
+- A Mac with [Xcode](https://apps.apple.com/app/xcode/id497799835), which is free in the Mac
+  App Store and big, so start the download early. Open it once and let it install the parts
+  for iOS.
+- [Node.js](https://nodejs.org), which the Mac has already if `./start.sh` works there.
+- An Apple account. The free one will do.
+
+## Put it on your iPhone
+
+1. In the folder of the game, run `./ios.sh`. It packs the game and opens Xcode. The first
+   time it downloads about 3 MB of extra parts.
+2. In Xcode, choose **Settings > Accounts** and add your Apple account.
+3. Click **BigStageDarts** at the top of the list on the left, then **Signing &
+   Capabilities**, and pick your name as the **Team**. If Xcode says the bundle identifier is
+   taken, change it to something of your own, such as `com.yourname.darts`.
+4. Connect the iPhone with a cable, unlock it and tap **Trust**. Then pick it at the top of
+   the Xcode window, where it says which device to use.
+5. Press the play button. The first time, the iPhone asks for two things:
+   - **Settings > Privacy & Security > Developer Mode**: switch it on. The phone restarts.
+   - **Settings > General > VPN & Device Management**: tap your account and trust it.
+
+With a free Apple account the app stops opening after 7 days. Connect the phone and press the
+play button again to renew it. Don't delete the app first: that deletes your saved games.
+
+After any change to the game, run `./ios.sh` and press play again.
+
+## TestFlight, to share it
+
+TestFlight needs Apple's [developer membership](https://developer.apple.com/programs/), $99 a
+year. Then the app no longer stops after 7 days, though each TestFlight version ends after 90.
+
+1. Join, and wait for Apple's confirmation. In Xcode, pick the new team under **Signing &
+   Capabilities**.
+2. Go to [App Store Connect](https://appstoreconnect.apple.com), then **Apps > + > New App**.
+   Pick the bundle identifier from Xcode.
+3. In Xcode, pick **Any iOS Device** at the top, then **Product > Archive**. When it's done,
+   press **Distribute App** and choose TestFlight.
+4. In App Store Connect, open **TestFlight** and add yourself as an internal tester. Install
+   Apple's TestFlight app on the iPhone and the game shows up there.
+
+Raise **Build** under the **General** tab in Xcode before each new upload.
+
+## What is different from the computer
+
+- It is silent: no caller and no crowd. The phone taps your hand when a dart leaves it.
+- It is one person against the computer. Nobody else can join.
+- There are no walk-ons, cups or detailed statistics.
+- What you win on the phone stays on the phone. Nothing is copied to or from the computer.
+- Closing the app in the middle of a match ends the match. A tour match can be played again.

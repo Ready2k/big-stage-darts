@@ -22,6 +22,8 @@ jobs:
       - name: Pack the game
         run: npm ci && npm run build:ios
         working-directory: frontend
+      - name: Try the packed game
+        run: node tests/test_iphone_game.mjs
       - name: Build the app
         run: |
           xcodebuild -version
