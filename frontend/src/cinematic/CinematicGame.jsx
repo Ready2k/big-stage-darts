@@ -36,6 +36,7 @@ import AutodartsStatus from '../components/AutodartsStatus'
 import JibeSwitch from '../components/JibeSwitch'
 import ModeBoard from '../components/ModeBoard'
 import Winner from '../components/Winner'
+import EndGame from '../components/EndGame'
 import CorrectBar from '../components/CorrectBar'
 import { useBoardInput } from '../hooks/useBoardInput'
 import { useReaction } from '../hooks/useReaction'
@@ -985,6 +986,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
           {muted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
         </button>
         <button type="button" onClick={onExit} className="btn">Scoreboard view</button>
+        {!game.over && <EndGame game={game} onNavigate={onNavigate} />}
       </div>
 
       {/* Paused overlay */}
@@ -992,6 +994,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
         <div className="absolute inset-0 z-[60] flex flex-col items-center justify-center gap-6 bg-pit/85">
           <p className="font-score font-bold text-8xl leading-none">Paused</p>
           <button type="button" onClick={togglePause} className="btn-go"><Play className="w-5 h-5" /> Resume</button>
+          <EndGame game={game} onNavigate={onNavigate} />
         </div>
       )}
 
@@ -1010,7 +1013,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
 
       {/* Match stage */}
       {phase === 'match' && (
-        <div className={`absolute inset-0 z-10 flex flex-col pt-16 max-sm:pt-32 ${celebration ? 'invisible' : ''}`}>
+        <div className={`absolute inset-0 z-10 flex flex-col pt-16 max-sm:pt-48 ${celebration ? 'invisible' : ''}`}>
           <div className="cin-stage flex-1 relative flex items-center justify-center min-h-0">
             <div className="cin-board-glow" />
             <div className="cin-zoom cin-board">
