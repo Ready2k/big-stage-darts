@@ -180,6 +180,54 @@ HOLES = [
 ]
 
 
+BAR = 14            # the ball's middle stays this far from the line of a bar: half of each
+
+
+def bump(wall, x, y, vx, vy):
+    """How far a ball at (x, y) going (vx, vy) rolls until it touches a bar, and
+    which way that pushes it back, or None. A ball that lies against one can only
+    leave it, never go through."""
+    x1, y1, x2, y2 = wall
+    long = math.hypot(x2 - x1, y2 - y1)
+    ux, uy = (x2 - x1) / long, (y2 - y1) / long
+
+    def push(px, py):       # away from the nearest place on the bar, and how far off that is
+        k = max(0.0, min(long, (px - x1) * ux + (py - y1) * uy))
+        dx, dy = px - x1 - ux * k, py - y1 - uy * k
+        d = math.hypot(dx, dy)
+        return (dx / d, dy / d, d) if d > 1e-9 else (-uy, ux, 0.0)
+
+    nx, ny, d = push(x, y)
+    if d <= BAR + 1e-6:
+        return (0.0, nx, ny) if vx * nx + vy * ny < -1e-9 else None
+    hits = []
+    across = vx * -uy + vy * ux
+    if abs(across) > 1e-9:          # the long sides
+        off = (x - x1) * -uy + (y - y1) * ux
+        t = (math.copysign(BAR, off) - off) / across
+        if t > 0 and 0 <= (x + vx * t - x1) * ux + (y + vy * t - y1) * uy <= long:
+            hits.append(t)
+    for ex, ey in ((x1, y1), (x2, y2)):     # the round ends
+        along = (ex - x) * vx + (ey - y) * vy
+        miss = math.hypot(ex - x - vx * along, ey - y - vy * along)
+        if along > 0 and miss < BAR:
+            hits.append(along - math.sqrt(BAR * BAR - miss * miss))
+    if not hits:
+        return None
+    t = min(hits)
+    return (t, *push(x + vx * t, y + vy * t)[:2])
+
+
+def in_the_way(hole, x, y):
+    """Whether there is a bar between a ball and the cup."""
+    cx, cy = hole["cup"]
+    far = math.hypot(cx - x, cy - y)
+    if far < 1e-6:
+        return False
+    hits = [bump(w, x, y, (cx - x) / far, (cy - y) / far) for w in hole["walls"]]
+    return any(h and h[0] < far for h in hits)
+
+
 def roll(hole, dog, start, to, size="pint"):
     """Roll the ball from `start` towards `to`. Returns (path, how it ended):
     in, mat, rest, beer or dog."""
@@ -188,20 +236,15 @@ def roll(hole, dog, start, to, size="pint"):
     left = math.hypot(to[0] - x, to[1] - y)
     if left < 0.5:
         return path, "rest"
-    vx, vy, skip = (to[0] - x) / left, (to[1] - y) / left, None
+    vx, vy = (to[0] - x) / left, (to[1] - y) / left
     for _ in range(6):
         if left <= 0.5:
             break
         far, what, wall = left, "rest", None
-        for i, (x1, y1, x2, y2) in enumerate(hole["walls"]):
-            wx, wy = x2 - x1, y2 - y1
-            d = vx * wy - vy * wx
-            if i == skip or abs(d) < 1e-6:
-                continue
-            t = ((x1 - x) * wy - (y1 - y) * wx) / d
-            u = ((x1 - x) * vy - (y1 - y) * vx) / d
-            if 0 < t < far and -0.03 <= u <= 1.03:
-                far, what, wall = t, "wall", i
+        for bar in hole["walls"]:
+            hit = bump(bar, x, y, vx, vy)
+            if hit and hit[0] < far:
+                far, what, wall = hit[0], "wall", hit[1:]
         for ox, oy, r, name in [(*b, "beer") for b in hole["beer"]] + ([(*dog, DOG, "dog")] if dog else []):
             along = (ox - x) * vx + (oy - y) * vy
             off = math.hypot(ox - x - vx * along, oy - y - vy * along)
@@ -211,22 +254,22 @@ def roll(hole, dog, start, to, size="pint"):
                     far, what, wall = t, name, None
         near = max(0.0, min((cx - x) * vx + (cy - y) * vy, far))
         if math.hypot(cx - x - vx * near, cy - y - vy * near) < cup and left - near < FIRM:
-            return path + [hole["cup"]], "in"
+            # By way of where it passes the cup: straight there could cut a corner.
+            return path + ([(x + vx * near, y + vy * near)] if near > 0.5 else []) + [hole["cup"]], "in"
         x, y, left = x + vx * far, y + vy * far, left - far
         path.append((x, y))
         if what in ("beer", "dog"):
             return path, what
         if wall is None:
             break
-        x1, y1, x2, y2 = hole["walls"][wall]
-        n = math.hypot(x2 - x1, y2 - y1)
-        nx, ny = -(y2 - y1) / n, (x2 - x1) / n
+        nx, ny = wall
         dot = vx * nx + vy * ny
-        vx, vy, left, skip = vx - 2 * dot * nx, vy - 2 * dot * ny, left * 0.6, wall
+        vx, vy, left = vx - 2 * dot * nx, vy - 2 * dot * ny, left * 0.6
         out = math.hypot(x + vx * left, y + vy * left) - 164
         if out > 0:
             left = max(0.0, left - out * 1.5)
-    return path, "mat" if math.hypot(x - cx, y - cy) < mat else "rest"
+    on_mat = math.hypot(x - cx, y - cy) < mat and not in_the_way(hole, x, y)
+    return path, "mat" if on_mat else "rest"
 
 
 def stroke(hole, dog, ball, dart, size):

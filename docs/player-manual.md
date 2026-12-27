@@ -355,7 +355,8 @@ cup in as few strokes as you can, over 3, 6 or 9 holes. The fewest strokes wins.
 
 - Roll **over the cup** and the ball drops in, unless it is going far too fast. Stop on the
   **beer mat** and you tap in, for one more stroke.
-- The ball **bounces** off the wooden bars.
+- The ball **bounces** off the wooden bars. With a bar between the ball and the cup there is no
+  tapping in, even on the beer mat.
 - **Spilled beer** stops it: the stroke counts, and you play again from where you were. So
   does a dart off the board.
 - **Wake the dog** and it runs off with your ball, round the board and back to the tee. Then

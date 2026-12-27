@@ -59,7 +59,7 @@ check("the woken dog lies down somewhere else", g.moment["dog_from"] != g.moment
 check("the dog takes it back to the tee", (g.moment["end"], g.players[1].state["ball"]), ("dog", [-120, -70]))
 hole = pub.HOLES[0]
 path, end = pub.roll(hole, None, (-60, -60), (-60, 60))
-check("a wall turns the ball back", (end, path[1][1], path[-1][1] < 0), ("rest", 0, True))
+check("a wall turns the ball back", (end, path[1][1], path[-1][1] < 0), ("rest", -pub.BAR, True))
 check("far too hard, it jumps the cup", pub.roll(hole, None, (0, 40), (0, 165))[1] != "in")
 g = make("Crazy Golf", ["Ann"], rounds=1)
 for _ in range(6):
@@ -89,6 +89,33 @@ check("nothing left to undo", g.undo(), False)
 g = make("Crazy Golf")
 on(g, *["Miss"] * 6)
 check("without phones the dog wanders by itself", g.dog != pub.HOLES[0]["dog"] and g.dog_moved == [-1])
+
+
+
+def through(a, b, wall):
+    c, d = wall[:2], wall[2:]
+    turn = lambda q, r, t: (r[0] - q[0]) * (t[1] - q[1]) - (r[1] - q[1]) * (t[0] - q[0])
+    return turn(a, b, c) * turn(a, b, d) < 0 and turn(c, d, a) * turn(c, d, b) < 0
+
+
+front = pub.HOLES[0]
+lie = pub.stroke(front, None, (60, -80), (60, 0), "pint")[0]
+check("a ball lying against a bar can't be rolled through it", pub.stroke(front, None, lie, (60, 90), "pint")[0][1] < 0)
+corridor = pub.HOLES[7]
+check("nor tapped in from the other side of one", pub.stroke(corridor, None, (0, 40), (6, 120), "bucket")[4], "rest")
+r, cheats = random.Random(1), 0
+for hole in pub.HOLES:
+    for i in range(1500):
+        ball, size = hole["tee"], list(pub.CUPS)[i % 3]
+        for _ in range(5):
+            x1, y1, x2, y2 = r.choice(hole["walls"])
+            u = r.random()
+            aim = (x1 + (x2 - x1) * u, y1 + (y2 - y1) * u) if r.random() < 0.4 else hole["cup"]
+            ball, _, done, path, _ = pub.stroke(hole, None, tuple(ball), (r.gauss(aim[0], 15), r.gauss(aim[1], 15)), size)
+            cheats += any(through(a, b, w) for a, b in zip(path, path[1:]) for w in hole["walls"])
+            if done:
+                break
+check("nothing gets through a bar on any hole", cheats, 0)
 
 print("The Cellar Job")
 crew = ["Ann", "Bo", "Cy"]
