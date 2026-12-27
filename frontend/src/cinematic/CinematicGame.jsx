@@ -24,6 +24,7 @@ import { highlightsOn, useHighlights } from '../hooks/useHighlights'
 import { useIntroStage } from '../hooks/useIntroStage'
 import { useLegBreak } from '../hooks/useLegBreak'
 import LegBreak from '../components/LegBreak'
+import LimitCard from '../components/LimitCard'
 import { useSupport } from '../hooks/useSupport'
 import { NEMESIS_NAME } from '../config/avatars'
 import { venueOf } from '../config/venues'
@@ -38,7 +39,10 @@ import Winner from '../components/Winner'
 import CorrectBar from '../components/CorrectBar'
 import { useBoardInput } from '../hooks/useBoardInput'
 import { useReaction } from '../hooks/useReaction'
-import { analyzeCheckoutAttempt, boardTargets, checkoutText, dartsPulled, drawSoon, gameTitle, hasModeBoard, isDraw, lastThrower, leftToGo, panelScore, panelSub, winStats } from '../gameInfo'
+import { analyzeCheckoutAttempt, boardTargets, bullText, checkoutText, dartsPulled, gameTitle, hasModeBoard, isDraw, lastThrower, leftToGo, legWinner, limitSoon, panelScore, panelSub, step, winStats } from '../gameInfo'
+
+// How a leg was won without a finish.
+const SETTLED = { bull: 'Nearest!', lowest: 'Lowest!' }
 
 const RULES_DWELL = 9000   // ms the rules stay up when nobody is there to press the button
 
@@ -184,7 +188,7 @@ function rulesFor(game) {
           `First player to reach exactly zero${game?.handicap ? '' : ` from ${game?.start_score ?? 501}`}.`,
           `${ci}${game?.double_out ? ', and you must finish on a double.' : '.'}`,
           'Three darts a visit — go bust and the visit is wiped.',
-          ...(game?.draw_after ? [`Nobody finished after ${game.draw_after * 3} darts each? It’s a draw.`] : []),
+          ...(game?.darts_limit ? [`Nobody finished in ${game.darts_limit} darts each? You choose how to settle it.`] : []),
           ...(game?.handicap ? [`Head starts: ${game.players.map((p) =>
             `${p.name} ${p.start}${game.double_out && !p.double_out ? ' (any finish)' : ''}`).join(', ')}.`] : []),
         ],
@@ -277,7 +281,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   const [muted, setMuted] = useState(!sound.enabled)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [phase, setPhase] = useState('match') // 'walkon' | 'h2h' | 'rules' | 'spin' | 'match'
-  const [celebrating, setCelebrating] = useState(null)  // the dart_seq that won a set, while that is shown
+  const [celebrating, setCelebrating] = useState(null)  // the step() that won a set, while that is shown
   const [walkonIdx, setWalkonIdx] = useState(0)
   const [bigCall, setBigCall] = useState(null)
   const [winScene, setWinScene] = useState(null)       // { winnerIdx, pos, step: 'replay' | 'final' | 'reel' | 'result' } once per game-over
@@ -289,7 +293,8 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   const setTimer = useRef(null)
   const intro = useRef(0)            // goes up when the introductions are cut short
   const chantRef = useRef(null)      // the winner's name in a few voices, once somebody is close to a set
-  const prevSeqRef = useRef(game?.dart_seq ?? 0)
+  const prevSeqRef = useRef(step(game))
+  const choicesRef = useRef(game?.choices ?? 0)
   const bigCallTimer = useRef(null)
   const prevKillerRef = useRef(null)
   const prevCricketRef = useRef(null)
@@ -439,13 +444,13 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
 
   // ── What the arena shows ──────────────────────────────────────────────────
   // A set is celebrated until it has been, or until the next dart or an undo.
-  if (celebrating != null && celebrating !== game?.dart_seq) setCelebrating(null)
+  if (celebrating != null && celebrating !== step(game)) setCelebrating(null)
   const moments = useHighlights(game)
   const celebration = ['final', 'reel'].includes(winScene?.step) ? winScene.step
     : phase === 'match' && celebrating != null && !throwing && !game.over ? 'set' : null
   const live = phase === 'match' && !celebration
   const playScene = useEffectEvent(() => {
-    const winner = celebration !== 'set' ? winScene.winnerIdx : lastThrower(game)
+    const winner = celebration !== 'set' ? winScene.winnerIdx : legWinner(game)
     const p = players[winner]
     if (celebration === 'set') {
       return show.play('set', { venue, players: cinPlayers, winner, sets: players.map((q) => q.sets ?? 0), chant: chantRef.current })
@@ -474,7 +479,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   useCrowd(game, live && !winScene, getArena)
   // Nobody is called up to throw until everybody has heard who won the leg.
   const legBreak = useLegBreak(game)
-  const calling = live && !legBreak
+  const calling = live && !legBreak && !game?.asking && !game?.bull
   useFinishCall(game, calling)
 
   // The crowd can only chant a name it has rehearsed: a few voices saying it,
@@ -533,7 +538,9 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
     const wasOnCheckout = wasOnCheckoutRef.current
     wasOnCheckoutRef.current = !!game.checkout && !game.over
 
-    const seq = game.dart_seq ?? 0
+    const seq = step(game)
+    const chosen = (game.choices ?? 0) > choicesRef.current
+    choicesRef.current = game.choices ?? 0
     const prev = prevSeqRef.current
     prevSeqRef.current = seq
     if (seq <= prev) return // undo / reset / no change
@@ -546,7 +553,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
     if (!visitOver && !game.over) return
 
     const total = disp.reduce((s, d) => s + (d.points || 0), 0)
-    const thrower = players[lastThrower(game)]?.name
+    const thrower = players[legWinner(game)]?.name
     const msg = game.message || ''
 
     // Checkout miss: the player was on a finish before this visit completed but
@@ -581,7 +588,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
     const lf = game.last_finish
     const legWon = /wins the (leg|set)/i.test(msg) || game.over
     let feat = null
-    if (x01 && lf && legWon && (lf.seq ?? -1) === seq) {
+    if (x01 && lf && legWon && (lf.seq ?? -1) === game.dart_seq && !game.decided) {
       if (lf.leg_darts === 9 && !game.handicap) {
         feat = { text: 'NINE DARTER', sub: 'PERFECT LEG', feat: true }
         priorityLine = true; line = `<speak><prosody rate="slow" pitch="+3st">Nine darter!</prosody> <break time="300ms"/> <emphasis level="strong">${lf.player}</emphasis> — <prosody pitch="+2st">a perfect leg!</prosody></speak>`
@@ -595,14 +602,16 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
       call = feat
     }
     // App.jsx has the caller say it.
-    else if (isDraw(game)) call = { text: game.drawn ? 'It’s a draw' : 'Leg drawn', sub: `${game.draw_after * 3} darts each`, leg: true, draw: true }
+    else if (isDraw(game)) call = { text: game.drawn ? 'It’s a draw' : 'Leg drawn', sub: `${game.darts_limit} darts each`, leg: true, draw: true }
+    // The last visit has had its own call.
+    else if (chosen && !legWon) call = game.bull ? { text: 'For the bull', sub: 'Nearest wins' } : { text: '9 more darts', sub: 'Each' }
     else if (game.over) {
-      call = { ...th.win }
+      call = game.decided ? { text: SETTLED[game.decided.by], sub: `${game.winner} wins` } : { ...th.win }
       line = pickLine('win', { name: game.winner || 'The winner' })
     }
     else if (/wins the leg/i.test(msg)) {
       const n = game.players.reduce((sum, p) => sum + (p.legs ?? 0), game.legs_drawn ?? 0)
-      call = { text: 'Game shot', sub: `${nth(n).replace(/^./, (c) => c.toUpperCase())} leg, ${thrower}`, leg: n }
+      call = { text: SETTLED[game.decided?.by] ?? 'Game shot', sub: `${nth(n).replace(/^./, (c) => c.toUpperCase())} leg, ${thrower}`, leg: n }
     }
     else if (/SHANGHAI/i.test(msg)) call = { text: 'SHANGHAI', sub: 'INSTANT WIN' }
     // Halve It: the chop landed — big red call with the surviving total.
@@ -701,7 +710,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
       }
       return
     }
-    const sigOver = `${game.winner}#${game.dart_seq ?? 0}`
+    const sigOver = `${game.winner}#${step(game)}`
     if (winFiredRef.current === sigOver) return
     winFiredRef.current = sigOver
 
@@ -714,8 +723,9 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
     if (wIdx < 0) return
     // Winning-dart board position: prefer the explicit last_dart_pos; else the
     // last dart in the just-finished visit that carries a board coord.
-    let pos = game.last_dart_pos || null
-    if (!pos) {
+    // Nothing to replay when it wasn't won with a finish.
+    let pos = game.decided ? null : game.last_dart_pos || null
+    if (!pos && !game.decided) {
       const disp = game.display_turn || []
       for (let i = disp.length - 1; i >= 0; i--) {
         if (disp[i]?.pos) { pos = disp[i].pos; break }
@@ -919,7 +929,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   // Between visits, keep the finished visit on the board until its darts are
   // pulled. While a dart is being corrected, show the visit it was in.
   const visit = throwing ?? game.turn ?? []
-  const onBoard = input.visit ?? (visit.length ? { player: game.current, darts: visit }
+  const onBoard = input.visit ?? (game.bull ? { player: lastThrower(game), darts: [...game.bull.darts, ...(throwing ?? [])] } : visit.length ? { player: game.current, darts: visit }
     : { player: lastThrower(game), darts: dartsPulled(game) ? [] : game.display_turn })
   const darts = toBoardDarts(onBoard.darts, activeColor, cinPlayers[onBoard.player]?.look)
 
@@ -1030,10 +1040,10 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
           {input.correcting ? (
             <CorrectBar input={input} players={players} className="z-30 self-center justify-center mx-4 mb-1.5 px-4 py-2 rounded-lg bg-panel" />
           ) : legBreak ? (
-            <p role="status" className="cin-hint self-center"><LegBreak key={game.dart_seq} game={game} /></p>
-          ) : activeIdx >= 0 && (game.checkout || drawSoon(game)) && (
+            <p role="status" className="cin-hint self-center"><LegBreak key={step(game)} game={game} /></p>
+          ) : activeIdx >= 0 && (game.checkout || game.bull || limitSoon(game)) && (
             <p role="status" className="cin-hint self-center">
-              {[game.checkout && `Finish  ${checkoutText(game)}`, drawSoon(game)].filter(Boolean).join('. ')}
+              {game.bull ? bullText(game) : [game.checkout && `Finish  ${checkoutText(game)}`, limitSoon(game)].filter(Boolean).join('. ')}
             </p>
           )}
 
@@ -1051,6 +1061,8 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
           {game.mode === 'Halve It' && <div className="px-4 pb-4 z-30"><ModeBoard game={game} /></div>}
         </div>
       )}
+
+      {live && game.asking && !paused && !input.correcting && <LimitCard game={game} />}
 
       {/* Big calls (themed win / elimination / big score) */}
       {bigCall && (

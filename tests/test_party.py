@@ -72,7 +72,7 @@ check("too many wrong codes locks joining, even with the right one", join("Eve")
 party._wrong.clear()
 
 # ── what a phone can't reach ──
-for path in ("leave", "setup", "start", "go", "spin", "rematch", "lobby", "end", "fix", "review", "jibe", "character"):
+for path in ("leave", "setup", "start", "go", "spin", "rematch", "lobby", "end", "fix", "settle", "review", "jibe", "character"):
     check(f"{path} needs a token", ask(path).status_code == 401 and ask(path, token="x").status_code == 401)
 check("stats needs a token", ask("stats", method="GET").status_code == 401)
 main_routes = {r.path for r in server.app.routes if r.path.startswith("/api/")}
@@ -278,6 +278,18 @@ check("and the computer may throw", not detect.STATUS["ai_waits_until"])
 party.set_intro("spin")
 detect.GAME.record_hit(notation_to_hit("S3"))
 check("a dart ends it", party.intro_stage() is None and ask("spin", token=sam).status_code == 409)
+ask("end", token=sam)
+
+# ── nobody has finished in 60 darts each ──
+detect.new_game(players=["Sam", "Alex"], mode="X01", legs_to_win=1, sets_to_win=1)
+check("nothing to settle yet", ask("settle", {"choice": "draw"}, sam).status_code == 409)
+for _ in range(120):
+    detect.GAME.record_hit(notation_to_hit("S1"), None)
+check("phones are asked", party.phone_state()["game"]["asking"] == {"lowest": None})
+check("a watcher can't choose", ask("settle", {"choice": "draw"}, kim).status_code == 403)
+check("nonsense refused", all(ask("settle", {"choice": c}, sam).status_code == 409 for c in ("x", None, ["bull"], "lowest")))
+check("a player chooses", ask("settle", {"choice": "more"}, alex).status_code == 200 and detect.GAME.visits_left == 3)
+check("only once", ask("settle", {"choice": "draw"}, sam).status_code == 409 and not detect.GAME.over)
 ask("end", token=sam)
 
 # ── how somebody walks on is part of their character ──

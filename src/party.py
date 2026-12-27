@@ -760,6 +760,18 @@ async def fix(request: Request, phone=Depends(_player)):
     return {"ok": True}
 
 
+@app.post("/api/settle")
+async def settle(request: Request, phone=Depends(_player)):
+    """How to settle a leg nobody has finished: see /api/game/settle."""
+    choice = (await _body(request)).get("choice")
+    with detect.GAME_LOCK:
+        done = getattr(detect.GAME, "asking", False) and detect.GAME.settle(choice)
+    if not done:
+        raise HTTPException(409, "That has already been answered.")
+    detect.dbg.event("settle", source="phone", choice=choice)
+    return {"ok": True}
+
+
 @app.post("/api/review")
 async def review(request: Request, phone=Depends(_player)):
     """Answer "did we miss a dart?": add it, or {"none": true} to carry on."""

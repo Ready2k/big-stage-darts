@@ -12,7 +12,7 @@ export function useBoardInput(game, config) {
   // Undone, or two visits ago by now: stop, rather than correct another dart.
   const visit = canCorrect ? visits.find((v) => v.darts.some((d) => d.seq === seq)) : undefined
   const correcting = !!visit
-  const humanToThrow = !!game && !game.over && !game.paused && !game.review && !game.players?.[game.current]?.is_ai
+  const humanToThrow = !!game && !game.over && !game.paused && !game.review && !game.asking && !game.players?.[game.current]?.is_ai
 
   const correct = (body) => {
     setSeq(null)

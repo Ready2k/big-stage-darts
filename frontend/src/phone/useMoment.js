@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react'
-import { isDraw, reactionTo } from '../gameInfo'
+import { isDraw, reactionTo, step } from '../gameInfo'
 
 const WAIT = 1200    // ms: lets the dart land on the main screen first
 const LASTS = 2600   // ms
 
 function momentIn(prev, game) {
   if (!prev?.players || !game?.players || game.practice) return null
-  if (isDraw(game) && (game.dart_seq ?? 0) > (prev.dart_seq ?? 0)) return { kind: game.over ? 'draw' : 'legDraw' }
-  if (game.over) return prev.over || game.winner == null ? null : { kind: 'win', name: game.winner }
+  if (isDraw(game) && step(game) > step(prev)) return { kind: game.over ? 'draw' : 'legDraw', over: game.over }
+  if (game.over) return prev.over || game.winner == null ? null : { kind: game.decided?.by ?? 'win', name: game.winner, over: true }
   const r = reactionTo(prev, game)
-  const kind = r?.pose === 'celebrate' ? (/wins the set/.test(game.message || '') ? 'set' : 'leg')
+  const kind = r?.pose === 'celebrate' ? game.decided?.by ?? (/wins the set/.test(game.message || '') ? 'set' : 'leg')
     : { proud: '180', wince: 'bust' }[r?.pose]
   return kind ? { kind, name: game.players[r.index].name } : null
 }
@@ -24,12 +24,12 @@ export function useMoment(game) {
     setSeen(game)
     const found = momentIn(seen, game)
     if (found) setNext({ ...found, showing: false })
-    else if (next && (game?.dart_seq ?? 0) < (seen?.dart_seq ?? 0)) setNext(null)
+    else if (next && step(game) < step(seen)) setNext(null)
   }
   useEffect(() => {
     if (!next) return undefined
     const timer = setTimeout(() => setNext(next.showing ? null : { ...next, showing: true }), next.showing ? LASTS : WAIT)
     return () => clearTimeout(timer)
   }, [next])
-  return { moment: next?.showing ? next : null, winning: ['win', 'draw'].includes(next?.kind) }
+  return { moment: next?.showing ? next : null, winning: !!next?.over }
 }

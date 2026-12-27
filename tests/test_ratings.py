@@ -82,12 +82,13 @@ check("a real match with a head start changes nothing", (game.over, game.winner 
 game = detect.new_game(players=["Ann", "Bob"], mode="X01", start_score=501, double_out=True, legs_to_win=1, sets_to_win=1)
 for hit in ["S1"] * 120:
     game.record_hit(H(hit), None)
+game.settle("draw")
 throws.save(game)
 ratings.note(game)
 check("nor does a draw", (game.drawn, ratings.change(), ratings.table()), (True, None, []))
 history.save_match(game)
 check("which the leaderboard counts as one", [(p["won"], p["lost"], p["drawn"]) for p in leaderboard.get_leaderboard()], [(0, 0, 1)] * 2)
-check("a match that needs a winner has no limit", detect.new_game(players=["Ann", "Bob"], draw=False).draw_after, None)
+check("a match that needs a winner has no limit", detect.new_game(players=["Ann", "Bob"], limit=False).visit_limit, None)
 
 print(f"\n{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

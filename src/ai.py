@@ -153,6 +153,8 @@ def decide_target_label(game):
     turn, picking a sensible strategy for whichever game mode is in play."""
     mode = getattr(game, "mode", "X01")
     p = game.player
+    if getattr(game, "bull", None):     # nearest wins
+        return "DBull"
 
     # ── Cricket: close your own numbers (high value first), then score on
     # numbers an opponent still has open. ────────────────────────────────────
@@ -326,7 +328,7 @@ async def ai_loop():
 
             with detect.GAME_LOCK:
                 game = detect.GAME
-                if not game or game.over:
+                if not game or game.over or getattr(game, "asking", False):
                     continue
 
                 if between_legs(game):
@@ -376,7 +378,7 @@ async def ai_loop():
                 # Check state again after sleep in case game was reset,
                 # or human undid a dart, or match ended.
                 game = detect.GAME
-                if not game or game.over or _must_wait() or between_legs(game):
+                if not game or game.over or getattr(game, "asking", False) or _must_wait() or between_legs(game):
                     continue
                 if not game.player.is_ai:
                     continue

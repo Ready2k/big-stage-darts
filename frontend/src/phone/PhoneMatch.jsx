@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import Avatar from '../components/Avatar'
 import Dialog from '../components/Dialog'
+import LimitChoices from '../components/LimitChoices'
 import ModeBoard from '../components/ModeBoard'
-import { checkoutText, drawSoon, gameTitle, hasModeBoard, lastThrower, panelScore, panelSub, shortLabel } from '../gameInfo'
+import { checkoutText, gameTitle, hasModeBoard, lastThrower, limitSoon, panelScore, panelSub, shortLabel } from '../gameInfo'
 import DartPicker from './DartPicker'
 import FixDart from './FixDart'
 import Segmented from '../components/Segmented'
@@ -92,14 +93,22 @@ export default function PhoneMatch({ ask, name, party, game, avatars, mayControl
       <p className="text-mute font-semibold -mb-2">{gameTitle(game)}</p>
       {me && (
         <section aria-label="Your score" className={`rounded-lg px-5 py-4 ${current === index ? 'bg-sisal text-ink' : 'bg-panel'}`}>
-          <h1 className="font-semibold text-lg">{game.paused ? 'Paused' : current === index ? 'Your throw' : `${thrower.name} is throwing`}</h1>
+          <h1 className="font-semibold text-lg">{game.paused ? 'Paused' : game.asking ? 'Nobody has finished' : current === index ? 'Your throw' : `${thrower.name} is throwing`}</h1>
           <p className="font-score font-bold text-[clamp(96px,34vw,150px)] leading-[0.9] tabular-nums">{panelScore(game, me)}</p>
           <p className="flex flex-wrap justify-between gap-x-4"><span>{subLine(game, me)}</span><Legs game={game} player={me} /></p>
-          {drawSoon(game) && <p className="font-semibold mt-1">{drawSoon(game)}</p>}
+          {limitSoon(game) && <p className="font-semibold mt-1">{limitSoon(game)}</p>}
           {finish && <p className="font-score font-bold text-2xl mt-1">Finish: {finish}</p>}
         </section>
       )}
       {!me && <h1 className="title">{thrower.name} is throwing</h1>}
+
+      {game.asking && (
+        <section className="flex flex-col gap-2">
+          <h2 className="font-score font-bold text-2xl">{mayControl ? 'How do you want to settle it?' : 'The players are choosing how to settle it'}</h2>
+          {mayControl && <LimitChoices game={game} busy={busy} send={(choice) => send('settle', { choice })} />}
+          {error && <p role="alert" className="font-semibold">{error}</p>}
+        </section>
+      )}
 
       <ul className="flex flex-col gap-2">
         {others.map((p) => (

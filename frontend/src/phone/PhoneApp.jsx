@@ -17,6 +17,7 @@ import { usePhone } from './usePhone'
 
 const TABS = ['Game', 'Tour', 'Coach', 'Stats', 'My player']
 const SHOUTS = { 180: ['180!', 'proud'], bust: ['Bust!', 'wince'], leg: ['Game shot!', 'celebrate'], set: ['Game shot, and the set!', 'celebrate'], win: ['Game shot!', 'celebrate'],
+  bull: ['Nearest wins!', 'celebrate'], lowest: ['Lowest wins!', 'celebrate'],
   draw: ['It’s a draw!', 'idle'], legDraw: ['Leg drawn!', 'idle'] }
 
 // `me` is shown when a moment is nobody's.

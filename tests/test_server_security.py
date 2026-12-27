@@ -120,5 +120,22 @@ check("a match is played in the arena picked", played_in(venue="home") == "home"
 check("the next one isn't, unless it says so", played_in() == "large")
 check("an unknown arena is the default", played_in(venue="moon") == "large" and played_in(venue=["home"]) == "large")
 
+# ── settling a leg nobody finished ──
+import dartboard
+
+def settle(choice):
+    r = local.post("/api/game/settle", headers=UI, json={"choice": choice})
+    return r.status_code == 200 and r.json()["ok"]
+
+detect.new_game(players=["Sam", "Alex"], mode="X01", legs_to_win=1, sets_to_win=1)
+check("nothing to settle", not settle("draw"))
+for i in range(120):
+    detect.GAME.record_hit(dartboard.score_detail(0, 0 if i == 0 else 200), None)
+seq = detect.GAME.dart_seq
+local.post("/api/debug/simulate_hit", headers=UI, json={"x_mm": 0, "y_mm": 0})
+check("a click doesn't throw while asking", detect.GAME.asking and detect.GAME.dart_seq == seq)
+check("nonsense refused", not settle("x") and not settle(["draw"]) and not settle(None))
+check("the lowest score wins", settle("lowest") and detect.GAME.winner.name == "Sam")
+
 print(f"\n{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

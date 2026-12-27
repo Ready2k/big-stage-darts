@@ -45,6 +45,15 @@ export const MATCH_WON = big('And the match!')
 export const FINAL_WON = big('And the title!')
 export const GAME_DRAWN = big('And the game... is a draw!')
 export const LEG_DRAWN = big('And that leg... is a draw!')
+// Nobody has finished in 60 darts each (hooks/useLimitCalls.js).
+export const LIMIT = {
+  asking: big('That’s the limit, and nobody has finished! How do you want to settle it?'),
+  bull: big('Nearest the bull wins. One dart each!'),
+  more: big('Nine more darts each!'),
+  level: big('Level! Throw again.'),
+  nearest: big('And that is the nearest!'),
+  lowest: big('The lowest score takes it!'),
+}
 export const SET_REMARK = mate('Oh, that was special. The set is in the bag!', 'excited')
 
 // The highlights after a match: how they start, a remark for each kind of moment
@@ -65,5 +74,5 @@ export const showLines = () => [
   ...Object.values(ARENA_LINES).flat().map(big), big(ONE_OF_MANY),
   ...Object.values(ENTRANCE_REMARKS), ...Object.values(FACE_OFF),
   ...[...NTH, LAST].flatMap((n) => [big(`And the ${n} leg...`), big(`And the ${n} set...`)]),
-  MATCH_WON, FINAL_WON, GAME_DRAWN, LEG_DRAWN, SET_REMARK, REEL_OPEN, REEL_LAST, ...Object.values(REEL_REMARKS).flat(),
+  MATCH_WON, FINAL_WON, GAME_DRAWN, LEG_DRAWN, ...Object.values(LIMIT), SET_REMARK, REEL_OPEN, REEL_LAST, ...Object.values(REEL_REMARKS).flat(),
 ]

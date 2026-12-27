@@ -118,9 +118,16 @@ def rebuild(record):
     game = make(record["mode"], record["players"], record["rules"])
     if record["mode"] == "Killer":
         game.assign_numbers([p["number"] for p in record["players"]])
-    for d in record["darts"]:
+    darts, bull = list(record["darts"]), list(record.get("bull", []))
+    choices = list(record.get("choices", []))
+    while darts or bull or choices:
+        if choices and choices[0]["after"] == game.dart_seq:
+            end_visits(game, choices[0]["visit"])
+            game.settle(choices.pop(0)["choice"])
+            continue
+        d = (bull if getattr(game, "bull", None) else darts).pop(0)
         end_visits(game, d["visit"])
-        game.record_hit(H(notation(d["hit"])))
+        game.record_hit(H(notation(d["hit"])), (d["x"], d["y"]) if "x" in d else None)
     end_visits(game, record["visits"])
     return game
 
@@ -132,7 +139,7 @@ for mode in MODES:
     wrong = 0
     for _ in range(40):
         rules = {"start_score": rng.choice([101, 301]), "check_in": rng.choice(["straight", "double"]),
-                 "legs_to_win": rng.choice([1, 2]), "draw_after": rng.choice([None, 3])} if mode == "X01" else {}
+                 "legs_to_win": rng.choice([1, 2]), "visit_limit": rng.choice([None, 3])} if mode == "X01" else {}
         bo = {"name": "Bo", "start": 60, "double_out": False} if rng.random() < 0.5 else "Bo"    # a handicap, in X01
         g = make(mode, ["Ann", bo], rules)
         if mode == "Killer":
@@ -150,6 +157,8 @@ for mode in MODES:
             elif act < 0.17:
                 g.enter_review()
                 g.confirm_review()
+            elif getattr(g, "asking", False):
+                g.settle(rng.choice(["bull", "lowest", "more", "draw"]))
             else:
                 g.record_hit(H(rng.choice(LABELS)))
         if not g.dart_seq:
@@ -159,7 +168,7 @@ for mode in MODES:
         same = ([(p.name, p.score, p.legs, p.sets) for p in g.players], g.over) == \
                ([(p.name, p.score, p.legs, p.sets) for p in again.players], again.over)
         same = same and getattr(g, "drawn", None) == getattr(again, "drawn", None)
-        wrong += not (same and len(r["darts"]) == g.dart_seq)
+        wrong += not (same and len(r["darts"]) + len(r.get("bull", [])) == g.dart_seq)
     check(mode, wrong, 0)
 
 print(f"\n{passed} passed, {failed} failed")

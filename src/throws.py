@@ -18,6 +18,9 @@ A dart is {p, set, leg, visit, score, hit, t} plus, when known, {x, y, by}:
          only roughly right: good for what was hit, not for accuracy.
 In a match with a handicap each player also has `start` and `double_out`, which
 win over the rules' `start_score` and `double_out`.
+When a leg of X01 reached its limit, `choices` has the players' answers ({after,
+visit, choice}: see game.py) and `bull` the darts thrown for the bull, which are kept out
+of `darts` because they say nothing about scoring. `after` counts both kinds.
 Everything else can be worked out by playing the darts through the engine again.
 """
 
@@ -32,7 +35,7 @@ THROWS_DIR = Path("throws")
 
 # What create_game() or X01Game() needs to set the same match up again.
 _RULES = ("start_score", "check_in", "double_out", "legs_to_win", "sets_to_win",
-          "rounds", "lives0", "arm_mode", "target_score", "draw_after")
+          "rounds", "lives0", "arm_mode", "target_score", "visit_limit")
 
 _saved = {"game": None, "id": None, "rules": None, "text": None}
 
@@ -51,7 +54,7 @@ def record_of(game, rules=None):
     """The match so far as a JSON-ready dict. Needs at least one dart."""
     darts = game.throws[:game.dart_seq]     # undone darts stay in the list until replaced
     start = game.throws[0]["at"]
-    out = []
+    out, bull = [], []
     for d in darts:
         row = {k: d[k] for k in ("p", "set", "leg", "visit", "score")}
         row["hit"] = short_label(d["hit"])
@@ -64,7 +67,7 @@ def record_of(game, rules=None):
                 row["ax"], row["ay"] = spot
         if d["by"]:
             row["by"] = d["by"]
-        out.append(row)
+        (bull if d.get("bull") else out).append(row)
     players = []
     for p in game.players:
         row = {"name": p.name, "is_ai": p.is_ai, "ai_level": p.ai_level, **game.handicap_of(p)}
@@ -82,6 +85,8 @@ def record_of(game, rules=None):
         "visits": game.visit_no,      # how many have ended; the last can end short
         "darts": out,
     }
+    if getattr(game, "choices", None):
+        record["choices"], record["bull"] = game.choices, bull
     if hasattr(game, "practice_record"):
         record["practice"] = game.practice_record()
     return record

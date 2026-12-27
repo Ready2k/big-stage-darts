@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { reactionTo } from '../gameInfo'
+import { reactionTo, step } from '../gameInfo'
 
 const LASTS = 2600   // ms
 
@@ -10,7 +10,7 @@ export function useReaction(game) {
   const [reaction, setReaction] = useState(null)
   if (game !== seen) {
     setSeen(game)
-    if (game?.dart_seq !== seen?.dart_seq) setReaction(reactionTo(seen, game))
+    if (step(game) !== step(seen)) setReaction(reactionTo(seen, game))
   }
   useEffect(() => {
     if (!reaction) return undefined
