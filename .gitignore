@@ -57,3 +57,8 @@ frontend/dist-phone/
 
 # Arcade mode (./start.sh --demo) saves here, apart from real matches
 /arcade/
+
+# The iPhone app: made by ./ios.sh
+/ios/web/
+/ios/build/
+xcuserdata/

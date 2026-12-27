@@ -43,8 +43,11 @@ const anyCharacter = () => {
   return draftOf(starters[Math.floor(Math.random() * starters.length)])
 }
 
-export default function PhoneApp() {
-  const { session, setSession, state, online, ask } = usePhone()
+// The iPhone app shows these pages too, with the game running on the phone itself
+// (src/ios). It brings its own `useLink` to that game and its own first page; there,
+// `party.alone` is true.
+export default function PhoneApp({ useLink = usePhone, Welcome = Join }) {
+  const { session, setSession, state, online, ask } = useLink()
   const [tab, setTab] = useState('Game')
   const game = state?.game
   const { moment, winning } = useMoment(game)
@@ -64,7 +67,7 @@ export default function PhoneApp() {
     ask('character', anyCharacter())
   }, [nameless, ask])
 
-  if (!session) return <Join ask={ask} onJoined={setSession} />
+  if (!session) return <Welcome ask={ask} onJoined={setSession} />
   if (!state) {
     return (
       <main className="min-h-dvh grid place-items-center p-6 text-center">

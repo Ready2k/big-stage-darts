@@ -1,0 +1,40 @@
+# Nobody can touch a simulated iPhone, so the app plays a match by itself there.
+name: iPhone app
+
+on:
+  push:
+    branches: [claude/project-thread-xq4qf9]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  iphone:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: Pack the game
+        run: npm ci && npm run build:ios
+        working-directory: frontend
+      - name: Build the app
+        run: |
+          xcodebuild -version
+          xcodebuild -project ios/BigStageDarts.xcodeproj -scheme BigStageDarts -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build -quiet build
+      - name: Build it for a real iPhone too
+        run: |
+          xcodebuild -project ios/BigStageDarts.xcodeproj -scheme BigStageDarts -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath ios/build -quiet CODE_SIGNING_ALLOWED=NO build
+      - name: Play a match on a simulated iPhone
+        run: bash tests/test_iphone.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone
+          path: ios/build/shots

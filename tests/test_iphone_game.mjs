@@ -1,0 +1,85 @@
+// The iPhone app's game, without a phone: the packed Python, asked what its pages ask.
+// Pack it first: cd frontend && npm run build:ios. Run: node tests/test_iphone_game.mjs
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const WEB = path.join(path.dirname(path.dirname(fileURLToPath(import.meta.url))), 'ios', 'web')
+const { loadPyodide } = await import(path.join(WEB, 'pyodide', 'pyodide.mjs'))
+const sources = JSON.parse(fs.readFileSync(path.join(WEB, 'game.json')))
+const nap = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+let passed = 0, failed = 0
+const check = (name, ok) => {
+  console.log(`  ${ok ? 'OK ' : 'FAIL'} ${name}`)
+  if (ok) passed++
+  else failed++
+}
+
+// As in engine.worker.js, from the saved files of an earlier run.
+async function open(saved) {
+  const py = await loadPyodide({ packageCacheDir: path.join(WEB, 'pyodide') + '/', stdout: () => {}, stderr: (t) => console.log('   ', t) })
+  await py.loadPackage('numpy', { checkIntegrity: false, messageCallback: () => {} })
+  const write = (name, text) => { py.FS.mkdirTree(path.dirname(name)); py.FS.writeFile(name, text) }
+  for (const [name, text] of Object.entries(sources)) write(`/game/${name}`, text)
+  py.FS.mkdirTree('/data')
+  for (const [name, text] of Object.entries(saved)) write(`/data/${name}`, text)
+  py.runPython('import os, sys; os.chdir("/data"); sys.path[:0] = ["/game/app/stand_ins", "/game/app", "/game/src"]')
+  const game = py.pyimport('phone_game')
+  const phone = { state: null, files: { ...saved } }
+  game.start((s) => { phone.state = JSON.parse(s) }, (name, text) => { phone.files[name] = text })
+  phone.ask = async (what, body) => JSON.parse(await game.ask(what, body && JSON.stringify(body)))
+  phone.until = async (test) => {
+    for (let i = 0; i < 300; i++) { if (phone.state && test(phone.state)) return true; await nap(50) }
+    return false
+  }
+  phone.routes = py.runPython('import party; [p for (m, p) in party.app.routes if m == "GET"]').toJs()
+  return phone
+}
+
+let phone = await open({})
+check('someone joins without a code', (await phone.ask('join', { name: 'Sam' })).data?.name === 'Sam')
+check('and is told they are on their own', await phone.until((s) => s.party.alone && s.party.people[0]?.online))
+for (const route of phone.routes.filter((r) => r.startsWith('/api/'))) {
+  check(`${route} answers`, 'data' in await phone.ask(route.slice(5)))
+}
+check('a mistake is explained', (await phone.ask('setup', { mode: 'Chess' })).error === 'unknown mode')
+
+const games = ['301', '501', '701', 'Cricket', 'Killer', 'Shanghai', 'Around the Clock', 'Count Up', 'Halve It', 'Gotcha',
+  'Baseball', "Bob's 27", 'Scram', 'Crazy Golf', 'The Cellar Job', 'Barrel Hunt', 'Woolly Jumpers']
+for (const mode of games) {
+  await phone.ask('setup', { mode })
+  const { error } = await phone.ask('start', {})
+  let ok = !error && await phone.until((s) => s.party.intro === 'cards')
+  await phone.ask('go', { stage: 'cards' })
+  if (mode === 'Killer') {
+    ok &&= await phone.until((s) => s.party.intro === 'spin' && s.game.players[1].state.spun)
+    await phone.ask('spin', {})
+    ok &&= !(await phone.ask('go', { stage: 'spin' })).error
+  }
+  ok &&= !(await phone.ask('throw', { x_mm: 0, y_mm: 103, seq: 0 })).error
+  ok &&= await phone.until((s) => s.game?.dart_seq === 1)
+  await phone.ask('end', {})
+  await phone.until((s) => !s.game)
+  check(`${mode}: rules, then a dart`, ok)
+}
+
+// The leg alone that the tour asks for first, up to its sixth dart.
+const { needs } = (await phone.ask('career')).data
+check('the tour starts', !(await phone.ask('career/play', { venue: null })).error)
+await phone.until((s) => s.game?.tour)
+for (let seq = 0; seq < 6; seq++) {
+  await phone.until((s) => s.game.dart_seq === seq && (s.game.turn.length || s.game.arcade.pulled))
+  await phone.ask('throw', { x_mm: 0, y_mm: 103, seq })
+}
+await phone.until((s) => s.game.dart_seq === 6)
+await nap(1200)
+check('darts are saved', Object.entries(phone.files).some(([name, text]) => name.startsWith('arcade/throws/') && text.includes('"x":')))
+
+const { files } = phone
+phone = await open(files)
+await phone.ask('join', { name: 'Sam' })
+check('and still count after a restart', (await phone.ask('career')).data.needs === needs - 6)
+
+console.log(`\n${passed} passed, ${failed} failed`)
+process.exit(failed ? 1 : 0)

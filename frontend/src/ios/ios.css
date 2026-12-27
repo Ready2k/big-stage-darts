@@ -1,0 +1,3 @@
+/* An app, not a web page: holding a finger down aims, it doesn't pick text. */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+input, textarea { -webkit-user-select: text; user-select: text; }

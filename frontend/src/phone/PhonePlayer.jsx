@@ -47,7 +47,7 @@ export default function PhonePlayer({ ask, name, party, avatars, onLeave }) {
           ))}
         </div>
       </section>
-      <button type="button" className="btn bg-transparent mt-4" onClick={onLeave}>Leave the game</button>
+      <button type="button" className="btn bg-transparent mt-4" onClick={onLeave}>{party.alone ? 'Play as someone else' : 'Leave the game'}</button>
       {editing && <PersonaEditor persona={persona} save={draftOf} onClose={() => setEditing(false)} onSave={(draft) => { wear(draft); setEditing(false) }} />}
     </div>
   )

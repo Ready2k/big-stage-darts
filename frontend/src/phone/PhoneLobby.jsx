@@ -156,10 +156,14 @@ export default function PhoneLobby({ ask, name, party, avatars, mayStart }) {
           </>
         )}
         </>}
-        <span className="text-mute">Arena</span>
-        <select value={setup.venue} aria-label="Arena" onChange={(e) => change({ venue: e.target.value })} className="field w-full">
-          {VENUES.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-        </select>
+        {!party.alone && (    /* only a main screen shows the arena */
+          <>
+            <span className="text-mute">Arena</span>
+            <select value={setup.venue} aria-label="Arena" onChange={(e) => change({ venue: e.target.value })} className="field w-full">
+              {VENUES.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+            </select>
+          </>
+        )}
       </section>
 
       <div className="sticky -bottom-4 -mx-4 -mb-4 mt-auto px-4 py-3 bg-baize border-t border-line flex flex-col gap-2">
