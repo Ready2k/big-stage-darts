@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import HandHere from '../arcade/HandHere'
 import { ArrowLeft, Camera, Pause, Play, Undo2 } from 'lucide-react'
 import JibeSwitch from '../components/JibeSwitch'
 import AutodartsStatus from '../components/AutodartsStatus'
@@ -15,7 +16,7 @@ import Winner from '../components/Winner'
 import BroadcastBoard from '../cinematic/BroadcastBoard'
 import Highlights from '../cinematic/Highlights'
 import KillerSpin from '../cinematic/KillerSpin'
-import { toBoardDarts } from '../cinematic/geometry'
+import { BOARD_HALF, toBoardDarts } from '../cinematic/geometry'
 import { getAvatar } from '../config/avatars'
 import { useBoardInput } from '../hooks/useBoardInput'
 import { useFinishCall } from '../hooks/useFinishCall'
@@ -170,9 +171,10 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
   // Sized from <main> (cqw, cqh), so it fits whatever the bar above and a table below leave.
   const board = (
     <div key="board" className="max-lg:col-span-2 max-lg:order-last flex flex-col items-center justify-center gap-2 min-w-0">
-      <div className={`w-full aspect-square rounded-full max-w-[min(92vw,35rem)] lg:w-[min(48cqw,100cqh)] lg:max-w-none ${
+      <div className={`relative w-full aspect-square rounded-full max-w-[min(92vw,35rem)] lg:w-[min(48cqw,100cqh)] lg:max-w-none ${
         input.correcting ? 'ring-4 ring-treble' : ''}`}>
         <BroadcastBoard darts={toBoardDarts(onBoard.darts, undefined, getAvatar(avatarMap[players[onBoard.player]?.name]).look)} targets={boardTargets(game)} onPick={input.onPick} />
+        <HandHere input={input} game={game} avatarMap={avatarMap} half={BOARD_HALF} wait={legBreak} />
       </div>
     </div>
   )

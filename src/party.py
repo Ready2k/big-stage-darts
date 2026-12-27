@@ -36,6 +36,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import MutableHeaders
 
 import ai
+import arcade
 import coach
 import detect
 import handicap
@@ -50,7 +51,7 @@ from files import replace_text
 PORT = int(os.environ.get("DARTS_PHONE_PORT", "8765"))
 FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
 PAGES = FRONTEND / "dist-phone"
-PROFILES_FILE = Path("phone_players.json")
+PROFILES_FILE = arcade.shared("phone_players.json")
 
 MAX_PHONES = 12
 MAX_PLAYERS = 6
@@ -542,6 +543,7 @@ class Party:
             jibe = None
         return {"rules": self.rules, "setup": self.setup, "people": self._people(),
                 "starts": self.starts, "intro": self.intro_stage(), "walking": self.walking, "go": self.go,
+                "arcade": arcade.ON,
                 "jibe": jibe and {k: jibe[k] for k in ("n", "name", "text", "cheer")}}
 
     def add_to_main_state(self, state):
@@ -771,6 +773,19 @@ async def fix(request: Request, phone=Depends(_player)):
     if not done:
         raise HTTPException(409, "There is no dart to fix.")
     detect.dbg.event("correct", source="phone", seq=seq, label=hit and hit.label)
+    return {"ok": True}
+
+
+@app.post("/api/throw")
+async def throw(request: Request, phone=Depends(_me)):
+    """Arcade mode: throw a dart, when it is this player's turn."""
+    place = arcade.place(await _body(request))
+    if place is None:
+        raise HTTPException(400, "not a throw")
+    with detect.GAME_LOCK:
+        done = not detect.STATUS.get("paused") and arcade.throw(detect.GAME, *place, name=phone.name)
+    if not done:
+        raise HTTPException(409, "That dart can’t be thrown now.")
     return {"ok": True}
 
 

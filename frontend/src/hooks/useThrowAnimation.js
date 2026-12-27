@@ -35,11 +35,19 @@ export function useThrowAnimation() {
     timerRefs.current.push(t)
   }, [clearTimers, flushScored])
 
-  const triggerThrow = useCallback(({ dartResult, event = null, onScored }) => {
+  const triggerThrow = useCallback(({ dartResult, event = null, landed = false, onScored }) => {
     flushScored();          // commit the previous dart if it hasn't scored yet
     clearTimers();
     setCurrentDart(dartResult);
     pendingScored.current = onScored ? () => onScored(dartResult) : null;
+
+    // Thrown on this screen in arcade mode, so everybody has seen it land.
+    if (landed) {
+      setAnimState(ThrowState.SCORING);
+      flushScored();
+      timerRefs.current.push(setTimeout(() => { setAnimState(ThrowState.IDLE); setCurrentDart(null); }, 300));
+      return;
+    }
 
     const mult = (event?.replay?.slowMotion) ? (event.replay.multiplier || TIMING.SLOW_MO_MULTIPLIER) : 1;
     if (event?.replay?.slowMotion) {

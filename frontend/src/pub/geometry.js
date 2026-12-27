@@ -4,6 +4,7 @@ export const SEGMENTS = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11
 // Each player's own colour, by their place in the game.
 export const COLOURS = ['#e3b04b', '#e2574c', '#6fa8d6', '#8ecb7a', '#c08be0', '#f2e6c6']
 export const INK = '#17130e'
+export const DIAL_HALF = 212      // mm from the bull to the edge of a dial's drawing
 
 export const at = (place) => SEGMENTS[((place % 20) + 20) % 20]
 export const spot = (n, r = 134.5) => { const a = (SEGMENTS.indexOf(n) * Math.PI) / 10; return [r * Math.sin(a), r * Math.cos(a)] }

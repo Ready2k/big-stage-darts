@@ -5,10 +5,11 @@
 // flanking caricatures, lower-third score panels) and the cin-* stylesheet.
 import { useState, useEffect, useEffectEvent, useReducer, useRef, useCallback } from 'react'
 import { Volume2, VolumeX, Move, Pause, Play, Maximize2, Minimize2, Undo2 } from 'lucide-react'
+import HandHere from '../arcade/HandHere'
 import BroadcastBoard from './BroadcastBoard'
 import { CSS, RulesCard, SideChar, Panel, WinReplay } from './broadcastParts'
 import { themeFor } from './modeThemes'
-import { dartTilt, toBoardDarts } from './geometry'
+import { BOARD_HALF, dartTilt, toBoardDarts } from './geometry'
 import KillerSpin from './KillerSpin'
 import { cinPlayersOf, COLORS } from './cinPlayers'
 import { sound } from './audio'
@@ -865,8 +866,9 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
         <div className={`absolute inset-0 z-10 flex flex-col pt-16 max-sm:pt-48 ${celebration ? 'invisible' : ''}`}>
           <div className="cin-stage flex-1 relative flex items-center justify-center min-h-0">
             <div className="cin-board-glow" />
-            <div className="cin-zoom cin-board">
+            <div className="cin-zoom cin-board relative z-10">
               <BroadcastBoard darts={darts} targets={boardTargets(game)} targetColor={activeColor} onPick={input.onPick} />
+              <HandHere input={input} game={game} avatarMap={avatarMap} half={BOARD_HALF} wait={!live || legBreak || !!winScene} />
             </div>
             {/* Flanking caricatures. For 1-2 players, left=P1 / right=P2. For 3+
                 players the side art follows the active thrower (left) so the

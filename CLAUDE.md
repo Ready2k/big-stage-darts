@@ -28,6 +28,7 @@ All application Python lives in **`src/`** (a flat module set — `import detect
 ./start.sh                               # check cameras → phone pages built → backend :8000 + frontend :5173
                                          # (runs `npm install` first when package-lock.json is newer)
 ./start.sh --production                  # same, but serve an optimised frontend build
+./start.sh --demo                        # arcade mode: throw on the screen, no cameras (see "Arcade mode")
 start.bat / stop.bat                     # the same on Windows (see "Windows" below)
 ./stop.sh                                # stop all app processes (SIGTERM, then SIGKILL after 8s)
 
@@ -54,6 +55,8 @@ python3 tests/test_player_stats.py       # detailed stats, against a made-up pla
 python3 tests/test_coach.py              # practice drills, and what the coach picks for made-up players
 python3 tests/test_tour.py               # tour mode: opponents, nights, points, ranking, its API (needs `httpx`)
 python3 tests/test_ratings.py            # friendly ratings between people
+python3 tests/test_arcade.py             # arcade mode: who may throw, results kept apart (needs `httpx`)
+node tests/test_arcade.mjs                # arcade mode: how steady the hand is, the averages it gives
 python3 tests/test_highlights.py         # which visits the highlights show, in every mode
 python3 tests/test_autocal.py            # ellipse auto-calibration
 python3 tests/test_consensus.py          # multi-dart cross-camera tip clustering
@@ -166,6 +169,16 @@ Friends on the home Wi-Fi join from a phone's browser; the main screen keeps the
 - **Phone page**: its own Vite build (`vite.phone.config.js`), without audio or Kokoro. Its code must not import `config/api.js`, whose addresses mean the main computer. Plain HTTP, so no wake lock, push or clipboard. Big moments wait 1.2 s (`useMoment.js`) so a phone doesn't spoil the main screen.
 - **Trying it on one machine**: `DARTS_PHONE_HOST=127.0.0.2` plus `mock_autodarts.py` gives a full game with several browser windows. James played it for real on 2026-12-25 and it worked.
 
+### Arcade mode (`arcade.py`, `frontend/src/arcade/`)
+
+James asked for it on 2026-12-27, to play away from the oche: a hand throws darts at the board on the screen, on the laptop and on phones. James calls it demo mode (`./start.sh --demo`, or `y` when the cameras aren't found; `b` there carries on for the real board). On screen it is "Arcade".
+
+- `DARTS_DEMO=1` makes `arcade.ON`. Then `DETECTION_SOURCE` is `arcade` (no cameras opened, no Autodarts, `/api/config` can't be changed) and the server **changes its working directory to `arcade/`**, so history, `throws/`, careers and cups are all separate without any code of their own. So import `arcade` before anything that opens a file, keep state paths relative, and use `arcade.shared()` for a file both should use (only `phone_players.json`). Earned gear is kept apart by `gearFor()` in `config/gear.js`.
+- A throw is `POST /api/arcade/throw` (main screen, for whoever's turn it is) or `/api/throw` (a phone, only its own turn) with `x_mm`, `y_mm` and `seq`, the darts that screen had seen; a stale `seq` is refused, so two screens can't throw the same dart. The browser decides where it lands. Not marked `clicked`, so arcade darts have their own stats and coach.
+- `game.arcade.pulled` says the last visit has been cleared (`FETCH` seconds after its last dart); `dartsPulled()` and `canThrow()` use it. `game.arcade` is only there in arcade mode, and `config.source === 'arcade'` or `party.arcade` say it without a game.
+- `aim.js` has the feel (ring, sway, tiring) without any screen code. Its numbers come from simulated players: normal averages about 45 for quick clicks, 74 held, 93 timed well. `Oche.jsx` is the hand, laid over any board (`half` = mm from bull to edge of that board's drawing) and drawn frame by frame through refs; `HandHere.jsx` puts it on the main screen's boards and `phone/PhoneThrow.jsx` on phones, where the sight is above the finger and needs room under the board.
+- A dart thrown on this screen has already flown, so `isOwn()` stops the board and `useThrowAnimation()` from flying it again. Darts from phones and the computer fly in as usual.
+
 ### Persistent state files
 
 | File | Contents |
@@ -181,6 +194,7 @@ Friends on the home Wi-Fi join from a phone's browser; the main screen keeps the
 | `phone_players.json` | Characters made on phones, by player name (git-ignored) |
 | `debug_recordings/` | One folder per match started with debug recording on (git-ignored) |
 | `match_history.json` | Completed matches (winner, players, legs/sets, averages) |
+| `arcade/` | Arcade mode's own copies of these files (git-ignored) |
 | `throws/` | One file per match with every dart (git-ignored: personal records, public repo) |
 | `logs/darts_<ts>.log` | Per-session log — `detect._setup_logging()` tees **both** stdout and stderr here. Installed at `server.py` import so it captures everything (incl. import-time crashes) regardless of launch path; idempotent. Each restart prunes old sessions to the newest `LOG_KEEP` (default 10). |
 | `darts.log` | Symlink to the newest `logs/darts_<ts>.log` (stable name read by the debug-snapshot endpoint and humans). |

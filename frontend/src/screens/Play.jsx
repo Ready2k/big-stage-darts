@@ -283,7 +283,9 @@ export default function Play({ config, onStarted, onPhones }) {
 
         {handicapped && <p className="text-mute">Weaker players get a head start, worked out from everyone’s own darts, so anyone can win.</p>}
         {NOTES[game] && <p className="text-mute">{NOTES[game]}</p>}
-        {config.source !== 'autodarts' && config.cameras_present === false && (
+        {config.source === 'arcade' ? (
+          <p className="text-mute">Arcade mode: throw with the mouse here, or join on a phone and throw there. Nothing here counts towards your real results.</p>
+        ) : config.source !== 'autodarts' && config.cameras_present === false && (
           <p className="text-mute">No cameras found. You can still play: click the board to score each dart.</p>
         )}
 

@@ -21,14 +21,15 @@ in the [getting started guide](getting-started.md).
 5. [The games](#the-games)
 6. [Playing the computer](#playing-the-computer)
 7. [Playing with phones](#playing-with-phones)
-8. [Your character](#your-character)
-9. [The tour](#the-tour)
-10. [Cups](#cups)
-11. [Stats](#stats)
-12. [The coach](#the-coach)
-13. [Settings](#settings)
-14. [If something goes wrong](#if-something-goes-wrong)
-15. [Darts words](#darts-words)
+8. [Arcade mode](#arcade-mode)
+9. [Your character](#your-character)
+10. [The tour](#the-tour)
+11. [Cups](#cups)
+12. [Stats](#stats)
+13. [The coach](#the-coach)
+14. [Settings](#settings)
+15. [If something goes wrong](#if-something-goes-wrong)
+16. [Darts words](#darts-words)
 
 ## Your first game
 
@@ -495,6 +496,35 @@ messages are read aloud, only shown, or off. During a match, **Mute messages** s
 Come back another day with the same name, and your character and stats are waiting. Up to
 twelve phones can join, and up to six people can play at once. Press **Close to phones**
 when you're done.
+
+## Arcade mode
+
+No dartboard nearby? Start the program with `./start.sh --demo` (`start.bat --demo` on
+Windows) and throw on the screen instead, with your own hand, sleeve and darts.
+
+![Arcade mode: aiming at treble 20 on the computer, and on a phone](manual/arcade.webp)
+
+1. **Aim** by moving the mouse. The ring shows where the dart can land, and it wanders a
+   little by itself.
+2. **Hold** the button. Your hand steadies and the ring gets small and green. Hold for more
+   than about two seconds and your arm gets tired: the ring turns red and grows again.
+3. **Let go** to throw, best when the ring is just where you want it.
+
+On a trackpad it can be easier to aim with a finger and hold the **space bar**.
+
+On a phone, [join as usual](#playing-with-phones). When it's your turn, hold a finger on the
+board, **below** the spot you're aiming at so that you can see it, and let go to throw. The
+phone still needs the computer to be running, on the same Wi-Fi.
+
+Every game works, and so do the computer players, the tour, cups and the coach. The darts
+come out by themselves after each visit.
+
+**Too easy, or too hard?** Choose a *Steady*, *Normal* or *Shaky* hand under **Settings** on
+the computer, or under **My player** on a phone. Each has its own.
+
+Nothing you do here counts towards your real results, stats, ratings, tour or unlocked gear:
+arcade mode keeps its own. Your characters are the same in both. To play on the real board
+again, stop the program and start it without `--demo`.
 
 ## Your character
 
