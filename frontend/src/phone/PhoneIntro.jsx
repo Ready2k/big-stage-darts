@@ -4,6 +4,7 @@ import { SPIN_MS, useWheel } from '../hooks/useWheel'
 import { allSpun, gameTitle } from '../gameInfo'
 import PhonePub from './PhonePub'
 import PhoneRules, { RulesList } from './PhoneRules'
+import PhoneEnd from './PhoneEnd'
 import { useAsk } from './useAsk'
 
 function KillerNumber({ ask, name, game, mayControl }) {
@@ -52,6 +53,7 @@ function KillerNumber({ ask, name, game, mayControl }) {
         ) : ready && mayControl ? (
           <button type="button" className="btn-go w-full" disabled={busy} onClick={() => send('go', { stage: 'spin' })}>Start game</button>
         ) : <p className="text-mute min-h-11">{ready ? 'Starting soon' : settled ? 'Waiting for the others' : ''}</p>}
+        {mayControl && <PhoneEnd ask={ask} />}
       </div>
     </div>
   )
@@ -80,6 +82,7 @@ export default function PhoneIntro(props) {
           {game.mode === 'Killer' ? 'Spin for numbers' : 'Let’s play'}
         </button>
       )}
+      {mayControl && <PhoneEnd ask={ask} className="mt-2" />}
     </div>
   )
 }

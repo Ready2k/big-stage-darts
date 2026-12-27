@@ -5,6 +5,7 @@ import Avatar from '../components/Avatar'
 import CameraDialog from '../components/CameraDialog'
 import CorrectBar from '../components/CorrectBar'
 import Dialog from '../components/Dialog'
+import EndGame from '../components/EndGame'
 import JibeSwitch from '../components/JibeSwitch'
 import StreamViewer from '../components/StreamViewer'
 import Winner from '../components/Winner'
@@ -74,7 +75,7 @@ function Panel({ game, player, index, avatar, active, darts, pose }) {
   )
 }
 
-function RulesCard({ game, onStart, auto }) {
+function RulesCard({ game, onStart, auto, onNavigate }) {
   const go = useEffectEvent(onStart)
   useEffect(() => {
     if (!auto) return undefined
@@ -88,13 +89,16 @@ function RulesCard({ game, onStart, auto }) {
         <div><h2 className="font-score font-bold text-6xl leading-none">{game.mode}</h2><p className="text-xl mt-2">{PITCH[game.mode]}</p></div>
         <ol className="grid sm:grid-cols-2 gap-x-8 gap-y-3 text-lg leading-snug list-decimal pl-6">{HOW_TO[game.mode].map((r) => <li key={r}>{r}</li>)}</ol>
         {extra && <p className="text-lg font-semibold">{extra}{game.table.watch ? ` ${INSIDE_MAN}` : ''}</p>}
-        <button type="button" className="btn-go self-start" onClick={onStart} autoFocus>Let’s play</button>
+        <div className="flex flex-wrap items-stretch gap-3">
+          <button type="button" className="btn-go" onClick={onStart} autoFocus>Let’s play</button>
+          <EndGame game={game} onNavigate={onNavigate} className="btn-quiet" />
+        </div>
       </div>
     </section>
   )
 }
 
-function Voting({ game }) {
+function Voting({ game, onNavigate }) {
   const { voters, voted } = game.table, waiting = voters.filter((i) => !voted.includes(i)).map((i) => game.players[i].name)
   return (
     <section aria-label="The vote" className="absolute inset-0 z-30 grid place-items-center bg-pit/80 p-4">
@@ -102,7 +106,10 @@ function Voting({ game }) {
         <h2 className="font-score font-bold text-6xl leading-none">Who was the inside man?</h2>
         <p className="text-xl">The landlord is up, and somebody here helped him. Vote on your phone. Name the right one, and the crew still wins.</p>
         <p role="status" className="text-lg font-semibold">{waiting.length ? `Waiting for ${waiting.join(', ')}` : 'All in'}</p>
-        <button type="button" className="btn-quiet" onClick={() => post('/game/settle', { choice: 'reveal' })}>Count the votes now</button>
+        <div className="flex flex-wrap justify-center items-stretch gap-3">
+          <button type="button" className="btn-quiet" onClick={() => post('/game/settle', { choice: 'reveal' })}>Count the votes now</button>
+          <EndGame game={game} onNavigate={onNavigate} className="btn-quiet" />
+        </div>
       </div>
     </section>
   )
@@ -111,7 +118,7 @@ function Voting({ game }) {
 // A party game, filling the window in both match views. `broadcast` puts it in
 // the arena; the game itself looks the same.
 export default function PubMatch({ game, config, avatarMap, throwing, broadcast, handsFree, onView, onNavigate }) {
-  const [dialog, setDialog] = useState(null)   // 'end' | 'cameras' | 'rules' | null
+  const [dialog, setDialog] = useState(null)   // 'cameras' | 'rules' | null
   const input = useBoardInput(game, config)
   const act = useAct(game)
   const moving = act?.stage === 0
@@ -192,7 +199,7 @@ export default function PubMatch({ game, config, avatarMap, throwing, broadcast,
         </button>
         <JibeSwitch party={game.party} />
         <button type="button" className="btn" onClick={() => onView(!broadcast)}>{broadcast ? 'Scoreboard view' : 'Broadcast view'}</button>
-        <button type="button" className="btn" onClick={() => setDialog('end')}>End game</button>
+        <EndGame game={game} onNavigate={onNavigate} />
       </header>
 
       <main className={`flex-1 min-h-0 lg:[container-type:size] grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center ${game.paused ? 'opacity-40' : ''}`}>
@@ -226,19 +233,10 @@ export default function PubMatch({ game, config, avatarMap, throwing, broadcast,
         )}
       </footer>
 
-      {card && <RulesCard game={game} auto={handsFree} onStart={() => setRead(true)} />}
-      {table.voting && !input.correcting && <Voting game={game} />}
+      {card && <RulesCard game={game} auto={handsFree} onStart={() => setRead(true)} onNavigate={onNavigate} />}
+      {table.voting && !input.correcting && <Voting game={game} onNavigate={onNavigate} />}
       {dialog === 'cameras' && <CameraDialog kind="detect" onClose={() => setDialog(null)} />}
       {dialog === 'rules' && <Dialog title={game.mode} onClose={() => setDialog(null)}><ol className="list-decimal pl-6 flex flex-col gap-2 text-lg">{HOW_TO[game.mode].map((r) => <li key={r}>{r}</li>)}</ol></Dialog>}
-      {dialog === 'end' && (
-        <Dialog title="End this game?" onClose={() => setDialog(null)}>
-          <p className="text-mute">The game stops here.</p>
-          <div className="flex flex-wrap gap-3">
-            <button type="button" className="btn-go text-[1.375rem]" onClick={() => { post('/game/end'); onNavigate('play') }}>End game</button>
-            <button type="button" className="btn" onClick={() => setDialog(null)}>Keep playing</button>
-          </div>
-        </Dialog>
-      )}
     </div>
   )
 }
