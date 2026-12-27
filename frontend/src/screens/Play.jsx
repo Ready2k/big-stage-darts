@@ -6,6 +6,8 @@ import { post } from '../config/api'
 import { load, store } from '../config/storage'
 import { GAMES, HOW_GOOD, HOW_GOOD_DEFAULT, LENGTHS, SETS, startText, X01 } from '../config/games'
 import { DEFAULT_VENUE, VENUES } from '../config/venues'
+import PartyMenu from '../pub/PartyMenu'
+import { CUPS, HOLES, SLEEPERS, isPub } from '../pub/rules'
 import { NEMESIS_AVATAR_ID, NEMESIS_NAME } from '../config/avatars'
 import { unlockAudio } from '../cinematic/audio'
 
@@ -16,13 +18,13 @@ const NOTES = {
   "Bob's 27": 'Start on 27, then D1 to D20 and bull. Hits add the double, a blank round takes it away. Below 1 and you’re out.',
 }
 
-const ROUNDS = { 'Count Up': [5, 8, 10], Shanghai: [7, 10, 20] }
+const ROUNDS = { 'Count Up': [5, 8, 10], Shanghai: [7, 10, 20], 'Woolly Jumpers': [5, 8, 10] }
 
 const DEFAULTS = {
   game: '501',
   players: [{ name: 'Player 1', avatar: 'pubguy', is_ai: false, ai_level: 'Beginner' }],
   checkIn: 'straight', doubleOut: true, legs: 3, sets: 1, venue: DEFAULT_VENUE,
-  rounds: 8, lives: 3, killerIn: 'marks', gotchaTarget: 301, handicap: false,
+  rounds: 8, lives: 3, killerIn: 'marks', gotchaTarget: 301, handicap: false, holes: 9, sleeper: 'snoring', inside: true,
 }
 
 function problemWith({ game, players }) {
@@ -30,7 +32,7 @@ function problemWith({ game, players }) {
   if (names.some((n) => !n)) return 'Give every player a name.'
   if (new Set(names).size < names.length) return 'Two players share a name.'
   if (game === 'Scram' && players.length !== 2) return 'Scram needs exactly two players.'
-  if (game === 'Killer' && players.length < 2) return 'Killer needs at least two players.'
+  if (['Killer', 'Barrel Hunt'].includes(game) && players.length < 2) return `${game} needs at least two players.`
   return null
 }
 
@@ -55,6 +57,7 @@ function Rule({ label, children }) {
 export default function Play({ config, onStarted, onPhones }) {
   // Starts from the last game set up on this device.
   const [setup, setSetup] = useState(() => ({ ...DEFAULTS, ...load('lastSetup', {}) }))
+  const [menu, setMenu] = useState(isPub(setup.game) ? 'party' : 'darts')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const [noPhones, setNoPhones] = useState(false)
@@ -66,7 +69,7 @@ export default function Play({ config, onStarted, onPhones }) {
 
   const pickGame = (id) => set({
     game: id,
-    rounds: ROUNDS[id] && !ROUNDS[id].includes(setup.rounds) ? ROUNDS[id][id === 'Count Up' ? 1 : 0] : setup.rounds,
+    rounds: ROUNDS[id] && !ROUNDS[id].includes(setup.rounds) ? ROUNDS[id][id === 'Shanghai' ? 0 : 1] : setup.rounds,
   })
   // The nemesis persona pins the player as an AI with a fixed name, so the
   // backend's nemesis ramp and trash-talk recognise it.
@@ -79,7 +82,7 @@ export default function Play({ config, onStarted, onPhones }) {
     set({ players: [...players, { name: `Player ${n}`, avatar: 'pubguy', is_ai: false, ai_level: 'Beginner' }] })
   }
 
-  const isX01 = X01.includes(game)
+  const isX01 = X01.includes(game), party = isPub(game)
   const problem = problemWith(setup)
 
   // Shown while setting up, and worked out again when the game starts.
@@ -112,10 +115,11 @@ export default function Play({ config, onStarted, onPhones }) {
       double_in: isX01 && setup.checkIn !== 'straight',
       double_out: setup.doubleOut,
       // Nine innings said outright: the server reuses the last game's rounds.
-      rounds: game === 'Baseball' ? 9 : ROUNDS[game] ? setup.rounds : null,
+      rounds: game === 'Baseball' ? 9 : game === 'Crazy Golf' ? setup.holes : ROUNDS[game] ? setup.rounds : null,
       lives: game === 'Killer' ? setup.lives : null,
       killer_in: game === 'Killer' ? setup.killerIn : null,
-      legs_to_win: Math.ceil(setup.legs / 2), sets_to_win: setup.legs > 1 ? Math.ceil(setup.sets / 2) : 1,
+      ...(party && { sleeper: setup.sleeper, inside: setup.inside, cups: Object.fromEntries(players.filter((p) => !p.is_ai).map((p) => [p.name.trim(), p.cup ?? 'pint'])) }),
+      legs_to_win: party ? 1 : Math.ceil(setup.legs / 2), sets_to_win: !party && setup.legs > 1 ? Math.ceil(setup.sets / 2) : 1,
       venue: setup.venue,
       debug: load('debugRecording', false),
     })
@@ -133,10 +137,11 @@ export default function Play({ config, onStarted, onPhones }) {
       <section className="flex-[999_1_35rem] min-w-0 flex flex-col gap-4 short:gap-2">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="title">Tonight’s games</h1>
+          <Segmented label="Kind of game" value={menu} onChange={setMenu} options={[['darts', 'Darts'], ['party', 'Party games']]} className="w-52 mr-auto" />
           <button type="button" className="btn" onClick={async () => setNoPhones(!await onPhones())}><Smartphone className="w-4 h-4" /> Play with phones</button>
         </div>
         {noPhones && <p role="alert" className="font-semibold">Phones can’t connect right now. Restart the server, then try again.</p>}
-        {GAMES.map(([section, items]) => (
+        {menu === 'party' ? <PartyMenu game={game} onPick={pickGame} /> : GAMES.filter(([, items]) => !isPub(items[0][0])).map(([section, items]) => (
           <div key={section} className="flex flex-col gap-2.5 short:gap-1.5"
             style={{ flexGrow: Math.ceil(items.length / 3), maxHeight: `${4 + 9 * Math.ceil(items.length / 3)}rem` }}>
             <h2 className="text-lg font-semibold text-mute border-b-2 border-dashed border-line pb-1.5">{section}</h2>
@@ -182,6 +187,14 @@ export default function Play({ config, onStarted, onPhones }) {
                   <option value="Semi Pro">AI, Semi Pro</option>
                   <option value="Pro">AI, Pro</option>
                 </select>
+                {game === 'Crazy Golf' && !p.is_ai && (
+                  <label className="basis-full flex items-center gap-3">
+                    <span className="text-mute">Cup</span>
+                    <select value={p.cup ?? 'pint'} aria-label={`${p.name}’s cup`} onChange={(e) => setPlayer(i, { cup: e.target.value })} className="field flex-1 min-w-0">
+                      {CUPS.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
+                    </select>
+                  </label>
+                )}
                 {headOf(p) && (
                   <div className="basis-full flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span className="whitespace-nowrap">{startText(headOf(p), setup.doubleOut)}</span>
@@ -249,10 +262,16 @@ export default function Play({ config, onStarted, onPhones }) {
               <Segmented label="Race to" value={setup.gotchaTarget} onChange={(v) => set({ gotchaTarget: v })} options={numbers([201, 301, 501])} />
             </Rule>
           )}
-          <Rule label={setup.legs > 1 && setup.sets > 1 ? 'Each set' : 'Match'}>
+          {game === 'Crazy Golf' && (
+            <Rule label="Holes"><Segmented label="Holes" value={setup.holes} onChange={(v) => set({ holes: v })} options={HOLES} /></Rule>
+          )}
+          {game === 'The Cellar Job' && (
+            <Rule label="Landlord"><Segmented label="How the landlord sleeps" value={setup.sleeper} onChange={(v) => set({ sleeper: v })} options={SLEEPERS} className="[&>button]:px-1" /></Rule>
+          )}
+          {!party && <Rule label={setup.legs > 1 && setup.sets > 1 ? 'Each set' : 'Match'}>
             <Segmented label="Match length" value={setup.legs} onChange={(v) => set({ legs: v })} options={LENGTHS} className="[&>button]:px-1" />
-          </Rule>
-          {setup.legs > 1 && (
+          </Rule>}
+          {!party && setup.legs > 1 && (
             <Rule label="Sets">
               <Segmented label="Sets" value={setup.sets} onChange={(v) => set({ sets: v })} options={SETS} className="[&>button]:px-1" />
             </Rule>

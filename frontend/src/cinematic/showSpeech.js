@@ -2,6 +2,8 @@
 // winning a leg, a set or the match. Names go in lines of their own, so the rest
 // can be recorded in advance (scripts/make_caller_pack.py) and is never late.
 
+import { pubLines } from './pubSpeech.js'
+
 const mate = (text, delivery = 'plain') => ({ text, delivery, who: 'mate' })
 const big = (text) => ({ text, delivery: 'big' })
 
@@ -74,5 +76,5 @@ export const showLines = () => [
   ...Object.values(ARENA_LINES).flat().map(big), big(ONE_OF_MANY),
   ...Object.values(ENTRANCE_REMARKS), ...Object.values(FACE_OFF),
   ...[...NTH, LAST].flatMap((n) => [big(`And the ${n} leg...`), big(`And the ${n} set...`)]),
-  MATCH_WON, FINAL_WON, GAME_DRAWN, LEG_DRAWN, ...Object.values(LIMIT), SET_REMARK, REEL_OPEN, REEL_LAST, ...Object.values(REEL_REMARKS).flat(),
+  ...pubLines(), MATCH_WON, FINAL_WON, GAME_DRAWN, LEG_DRAWN, ...Object.values(LIMIT), SET_REMARK, REEL_OPEN, REEL_LAST, ...Object.values(REEL_REMARKS).flat(),
 ]

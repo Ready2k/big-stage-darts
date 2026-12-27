@@ -6,6 +6,7 @@ import { wearKit } from '../config/looks'
 import { post } from '../config/api'
 import { COACH_LOOK, COACH_NAME } from '../config/coach'
 import { load } from '../config/storage'
+import { cellarVerdict, pubWinners } from '../pub/rules'
 import { cupKit, gameTitle, howItEnded, isCupTie, newWalkOns, rematchPayload, shortLabel, signed, winStats } from '../gameInfo'
 
 // The end of a match, in both views. `onHighlights` shows the best moments again,
@@ -14,9 +15,12 @@ export default function Winner({ game, avatarMap, onNavigate, onHighlights, onRe
   const [state, setState] = useState('idle')   // idle | busy | failed
   const index = game.players.findIndex((p) => p.name === game.winner)
   const player = game.players[index]
-  if (!player && !game.drawn) return null
+  const verdict = cellarVerdict(game)
+  if (!player && !game.drawn && !verdict) return null
   // Nobody wins a draw, so two of the players are on show.
-  const shown = player ? [player] : game.players.slice(0, 2)
+  const happy = verdict ? pubWinners(game) : []
+  const shown = player ? [player] : (happy.length ? happy : game.players).slice(0, 2)
+  const pose = player || happy.length ? 'celebrate' : verdict ? 'defeated' : 'idle'
   const lastDart = game.display_turn?.[game.display_turn.length - 1]
   const others = game.players.filter((_, i) => i !== index)
 
@@ -35,21 +39,21 @@ export default function Winner({ game, avatarMap, onNavigate, onHighlights, onRe
       className="absolute inset-0 overflow-auto grid lg:grid-cols-[minmax(18.75rem,1fr)_minmax(0,1.5fr)] bg-sisal text-ink">
       <div className="bg-treble flex items-end justify-center overflow-hidden min-h-0 max-lg:h-[32vh]">
         {shown.map((p) => (
-          <Caricature key={p.name} look={wearKit(getAvatar(avatarMap[p.name]).look, cupKit(game, p.name))} pose={player ? 'celebrate' : 'idle'}
-            className={`h-full max-h-[86vh] w-auto ${player ? 'max-w-full' : 'max-w-1/2'}`} />
+          <Caricature key={p.name} look={wearKit(getAvatar(avatarMap[p.name]).look, cupKit(game, p.name))} pose={pose}
+            className={`h-full max-h-[86vh] w-auto ${shown.length === 1 ? 'max-w-full' : 'max-w-1/2'}`} />
         ))}
       </div>
       <div className="flex flex-col justify-center gap-6 p-6 sm:p-10 lg:p-14">
         <div>
           <p className="text-lg text-dim font-medium">{gameTitle(game)}</p>
-          <h1 className="font-score font-bold text-[clamp(3.5rem,9vw,8rem)] leading-[0.9] break-words">
-            {player ? `${player.name} wins` : 'It’s a draw'}
+          <h1 className={`font-score font-bold leading-[0.9] break-words ${verdict ? 'text-[clamp(3rem,6vw,6rem)]' : 'text-[clamp(3.5rem,9vw,8rem)]'}`}>
+            {verdict?.[0] ?? (player ? `${player.name} wins` : 'It’s a draw')}
           </h1>
-          {howItEnded(game) ? <p className="text-xl mt-3">{howItEnded(game)}</p> : lastDart && <p className="text-xl mt-3">Won it with {shortLabel(lastDart.label)}.</p>}
+          {howItEnded(game) ? <p className="text-xl mt-3">{howItEnded(game)}</p>  : lastDart && !game.pub && <p className="text-xl mt-3">Won it with {shortLabel(lastDart.label)}.</p>}
         </div>
 
         <dl className="flex flex-wrap gap-x-10 gap-y-4">
-          {(player ? winStats(game, player) : game.players.map((p) => [`${p.name} had left`, p.score])).map(([label, value]) => (
+          {(verdict ? game.players.flatMap((p) => winStats(game, p).map(([, v]) => [`${p.name}’s darts`, v])) : player ? winStats(game, player) : game.players.map((p) => [`${p.name} had left`, p.score])).map(([label, value]) => (
             <div key={label} className="flex flex-col-reverse">
               <dt className="text-dim font-medium">{label}</dt>
               <dd className="font-score font-bold text-5xl leading-none tabular-nums">{value}</dd>
@@ -57,7 +61,7 @@ export default function Winner({ game, avatarMap, onNavigate, onHighlights, onRe
           ))}
         </dl>
 
-        {others.length > 0 && (
+        {others.length > 0 && !verdict && (
           <ul className="flex flex-wrap gap-x-8 gap-y-1 text-lg border-t-2 border-ink/15 pt-4">
             {others.map((p) => (
               <li key={p.name}>
@@ -88,7 +92,7 @@ export default function Winner({ game, avatarMap, onNavigate, onHighlights, onRe
           {!settled && (
             <button type="button" className="btn-quiet" onClick={() => onNavigate('play')}>Change game</button>
           )}
-          <button type="button" className="btn-quiet" onClick={() => onNavigate('stats')}>See stats</button>
+          {!game.pub && <button type="button" className="btn-quiet" onClick={() => onNavigate('stats')}>See stats</button>}
           {onHighlights && (
             <button type="button" className="btn-quiet inline-flex items-center gap-2" onClick={onHighlights}>
               <Clapperboard className="w-5 h-5" /> Watch the highlights

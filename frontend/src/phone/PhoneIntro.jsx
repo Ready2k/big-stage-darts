@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import Wheel from '../components/Wheel'
 import { SPIN_MS, useWheel } from '../hooks/useWheel'
 import { allSpun, gameTitle } from '../gameInfo'
+import PhonePub from './PhonePub'
 import { useAsk } from './useAsk'
 
 function KillerNumber({ ask, name, game, mayControl }) {
@@ -61,15 +62,18 @@ export default function PhoneIntro(props) {
   const { walking } = party
   const { busy, error, send } = useAsk(ask)
   if (party.intro === 'spin') return <KillerNumber {...props} />
+  // Barrels can be hidden, and tips read, while the rules are on the main screen.
+  const busyHands = ['Barrel Hunt', 'The Cellar Job'].includes(game.mode) && game.players.some((p) => p.name === name)
   return (
-    <div className="flex flex-col flex-1 text-center">
-      <div className="m-auto flex flex-col gap-3">
+    <div className={`flex flex-col flex-1 ${busyHands ? 'gap-4' : 'text-center'}`}>
+      <div className={busyHands ? '' : 'm-auto flex flex-col gap-3'}>
         <h1 className="title">{walking ? (walking === name ? 'You’re walking on!' : `${walking} is walking on`) : gameTitle(game)}</h1>
         <p className="text-lg text-mute">{walking === name && walking ? 'This one is all yours. Take a bow.' : 'The players and the rules are on the main screen.'}</p>
       </div>
+      {busyHands && <PhonePub ask={ask} name={name} party={party} game={game} />}
       {error && <p role="alert" className="font-semibold mb-2">{error}</p>}
       {mayControl && (
-        <button type="button" className="btn-go w-full" disabled={busy} onClick={() => send('go', { stage: 'cards' })}>
+        <button type="button" className="btn-go w-full mt-auto" disabled={busy} onClick={() => send('go', { stage: 'cards' })}>
           {game.mode === 'Killer' ? 'Spin for numbers' : 'Let’s play'}
         </button>
       )}

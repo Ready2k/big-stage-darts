@@ -25,6 +25,7 @@ import Cups from './screens/Cups'
 import Stats from './screens/Stats'
 import Coach from './screens/Coach'
 import Practice from './screens/Practice'
+import PubMatch from './screens/PubMatch'
 import SettingsScreen from './screens/SettingsScreen'
 import icon from './assets/icon-small.svg'
 
@@ -116,7 +117,7 @@ function App() {
             visitTotal,
             legWon: isLegWon,
           }
-        } else if (!capturedGame.practice && (isLegWon || capturedGame.over)) {
+        } else if (!capturedGame.practice && !capturedGame.pub && (isLegWon || capturedGame.over)) {
           // Other modes: the dart face-values aren't the score, so never read
           // the total out — only celebrate the game shot.
           pendingAnnouncement.current = { ...GAME_SHOT, visitTotal: 0, legWon: true }
@@ -234,6 +235,9 @@ function App() {
             setPractising(uiGame.players[0].name)
             setScreen(to)
           }} />
+        ) : uiGame.pub ? (
+          <PubMatch key={uiGame.mode} game={uiGame} config={config} avatarMap={avatars} throwing={animatingTurn} broadcast={broadcast}
+            handsFree={!!party} onView={chooseView} onNavigate={leaveMatch} />
         ) : broadcast ? (
           <CinematicGame
             game={uiGame} avatarMap={avatars} handsFree={!!party} animState={animState} throwing={animatingTurn}

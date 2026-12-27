@@ -36,6 +36,9 @@ Open `http://localhost:5173` on the computer. It starts on **Play**.
 
 ![The Play screen: games on the left, players and rules on the right](manual/play.webp)
 
+**Party games**, at the top, opens four more that turn the board into something else. See
+[Party games](#party-games).
+
 1. **Pick a game** on the left. New to darts? Try **Count Up** (every dart scores, the
    highest total wins) or **301**. [Which game?](#which-game) compares them all.
 2. **Type each player's name** on the right. Use the same name every time, because your
@@ -199,6 +202,7 @@ the thin inner ring, and the **bull** is the middle.
 | [Gotcha](#gotcha) | Knocking your friends back to zero | Medium |
 | [Killer](#killer) | A party of three or more | Medium |
 | [Scram](#scram) | Two players who want something different | Medium |
+| [Party games](#party-games) | An evening with friends, phones out | Easy |
 | [Cricket](#cricket) | Two players who like tactics | Medium |
 | [501 and 701](#301-501-and-701) | The classic match, as on television | Hard |
 | [Bob's 27](#bobs-27) | Practising doubles, even alone | Hard |
@@ -325,6 +329,92 @@ For exactly two. One player **blocks**: each number they hit, from 20 to 15 and 
 is dead. The other **scores** on whatever is still open. When everything is dead you swap
 jobs. The higher score wins. In a best of 3 or 5, whoever starts a leg blocks first.
 
+## Party games
+
+![The four party games](manual/party-games.webp)
+
+You find these under **Party games** on the Play screen. The dartboard becomes a golf course,
+a safe, a cellar or a field, and the screen shows what your darts do in it. They work
+without phones, but [with phones](#playing-with-phones) there is more to do between throws.
+
+They are just for fun: one game at a time, and nothing goes into your statistics, ratings or
+cups. **Rules** at the top brings the rules back, and you can still undo or correct a dart.
+
+### Crazy Golf
+
+![Crazy Golf: the ball, the bar, a spilled pint, the dog and the cup](manual/golf.webp)
+
+Your ball rolls in a straight line from where it lies to where your dart lands. Get it in the
+cup in as few strokes as you can, over 3, 6 or 9 holes. The fewest strokes wins.
+
+- Roll **over the cup** and the ball drops in, unless it is going far too fast. Stop on the
+  **beer mat** and you tap in, for one more stroke.
+- The ball **bounces** off the wooden bars.
+- **Spilled beer** stops it: the stroke counts, and you play again from where you were. So
+  does a dart off the board.
+- **Wake the dog** and it takes your ball back to the tee.
+- After six strokes you pick up. A tie is played off on the last hole.
+
+Give a new player a **bucket** to aim at and a good one a **shot glass**: that is the
+handicap. With phones, whoever isn't throwing can tap the course to move the dog, once a hole.
+Without, it wanders off by itself.
+
+### The Cellar Job
+
+![The Cellar Job: hot, warm and cold numbers, and the sleeping landlord](manual/cellar.webp)
+
+You crack the landlord's safe together. Four different numbers open it, one after the other,
+and every dart says how close you are:
+
+| | |
+|---|---|
+| **Hot** | One or two numbers away round the board |
+| **Warm** | Three to five away |
+| **Cold** | Further than that |
+
+A double or treble also tells you which way to turn. The small board shows what it can still
+be. But every dart makes noise, and one off the board makes three times as much. Fill the bar
+and the landlord wakes up. Hitting the bull lulls him back to sleep a little. **Landlord** on
+the Play screen sets how deep he sleeps.
+
+With phones, everybody gets a secret tip about one of the numbers. With three phones or more,
+one of you is secretly the **inside man**, who knows the whole code and wants the landlord to
+wake up. If he does, you vote on your phones. Name the right one and the crew still wins. If
+the votes are level, the inside man gets away with it. You can turn the inside man off when
+you pick the game on a phone.
+
+### Barrel Hunt
+
+![Barrel Hunt: leaking and smashed barrels, drips and empty bays](manual/barrels.webp)
+
+Everyone's barrels are hidden behind the numbers. Two or more can play. Find the others'
+barrels, and be the last with any left.
+
+- A **single** cracks a barrel and a second hit smashes it. A **double or treble** smashes it
+  at once. If two players have a barrel there, both are hit.
+- Nothing there? **Dripping** means there is beer in a bay next door.
+- Your **own** number mends your leak, but shows everybody where it is.
+- The **bull** lets you roll one of your barrels somewhere else.
+
+On your phone you choose where your barrels go before the first dart. Without a phone they are
+hidden for you: press the button with your name while the others look away.
+
+### Woolly Jumpers
+
+![Woolly Jumpers: three darts make a fence round five sheep](manual/sheep.webp)
+
+Your three darts are three fence posts, and the sheep inside the fence are your points. The
+catch is that sheep run away from your first two darts. Use that to push them together, then
+close the fence with the third.
+
+- A **white** sheep is 1 point, a **black** one 3.
+- A shorter fence is worth more: up to 38 cm all the way round doubles your points, up to 23 cm
+  gives you three times as many.
+- With the **ram** inside, he knocks the fence down and you score nothing.
+- A dart off the board leaves a gap, and nothing counts.
+
+Everyone gets 5, 8 or 10 turns. Level at the end? You play another round.
+
 ## Playing the computer
 
 Set any player to **AI, Beginner**, **Semi Pro** or **Pro**, in any game. The computer
@@ -359,6 +449,11 @@ to skip ahead, or wait and it carries on by itself.
 In **Killer** you press **Spin for numbers** instead, then **Spin** to draw your own number.
 Once everyone has one, press **Start game**. If someone doesn't spin, the main screen soon
 does it for them.
+
+In the [party games](#party-games) your phone holds your secrets: your barrels, or your tip.
+Keep it to yourself. While you wait you can move the dog in Crazy Golf.
+
+![On the phone: hiding barrels, moving the dog and a secret tip](manual/phone-party.webp)
 
 During a match your phone shows your score and how to finish. The full show stays on the
 main screen, which is the official view: if the two ever differ, go by that one. Your phone

@@ -3,6 +3,7 @@
 
 import { startText } from './config/games.js'
 import { walkOnsFrom } from './config/walkons.js'
+import { cellarVerdict } from './pub/rules.js'
 
 const MODE = (game) => game?.mode ?? 'X01'
 
@@ -54,6 +55,7 @@ export const homeScreen = (game) => (game.tour ? 'tour' : 'play')
 export function panelScore(game, p) {
   if (MODE(game) === 'Around the Clock') return p.state?.target ?? p.score
   if (MODE(game) === 'Killer') return p.state?.lives ?? p.score
+  if (MODE(game) === 'The Cellar Job') return ''        // they are in it together
   return p.score
 }
 
@@ -82,6 +84,10 @@ export function panelSub(game, p) {
     case 'Halve It': return `Needs ${game.target}`
     case 'Baseball': return `Inning ${game.target ?? game.round}`
     case 'Count Up': return game.rounds ? `Round ${Math.min(game.round ?? 1, game.rounds)} of ${game.rounds}` : undefined
+    case 'Crazy Golf': return s.done ? 'In the clubhouse' : s.strokes ? `${s.strokes} ${s.strokes === 1 ? 'stroke' : 'strokes'} on this hole` : 'On the tee'
+    case 'The Cellar Job': return ''
+    case 'Barrel Hunt': return s.out ? 'Out of beer' : `of ${s.all} left${s.rolls ? ', may roll one' : ''}`
+    case 'Woolly Jumpers': return s.best ? `Best pen ${s.best}` : 'No sheep yet'
     // Until there is an average to show.
     case 'X01': return game.handicap && !p.darts ? startText(p, game.double_out) : undefined
     default: return undefined
@@ -128,6 +134,7 @@ export function bullText(game) {
 
 // Why a finished match has no winning dart, or null when it does.
 export function howItEnded(game) {
+  if (game.pub) return cellarVerdict(game)?.[1] ?? ''
   const nobody = `Nobody finished in ${game.darts_limit} darts each`
   if (game.drawn) return `${nobody}.`
   return { bull: `${nobody}. Nearest the bull won it.`, lowest: `${nobody}. The lowest score won it.` }[game.decided?.by] ?? null
@@ -178,6 +185,10 @@ export function winStats(game, p) {
     case 'Killer': return [['Lives left', dash(p.state?.lives)], ['Number', dash(p.state?.number)], darts]
     case 'Around the Clock': return [darts]
     case 'Baseball': return [['Runs', dash(p.score)], darts]
+    case 'Crazy Golf': return [['Strokes', dash(p.score)], ['Holes in one', p.state.card.filter((n) => n === 1).length], darts]
+    case 'The Cellar Job': return [darts]
+    case 'Barrel Hunt': return [['Barrels left', dash(p.score)], darts]
+    case 'Woolly Jumpers': return [['Points', dash(p.score)], ['Sheep penned', dash(p.state.penned)], ['Best pen', dash(p.state.best)], darts]
     case 'X01': return [
       ['Average', dash(p.avg)],
       ...(game.handicap ? [['Started on', p.start]] : []),
@@ -209,6 +220,7 @@ export function rematchPayload(game) {
     legs_to_win: game.legs_to_win,
     sets_to_win: game.sets_to_win,
     venue: game.venue,
+    ...game.rules,      // a party game's own
   }
 }
 
@@ -287,7 +299,7 @@ export function analyzeCheckoutAttempt(disp, startScore) {
 // How a player takes the visit that has just ended: { index, pose } or null.
 // `prev` is the game state before it. Poses are drawn by art/Caricature.jsx.
 export function reactionTo(prev, game) {
-  if (!prev?.players || !game?.players || game.over || step(game) <= step(prev)) return null
+  if (!prev?.players || !game?.players || game.over || game.pub || step(game) <= step(prev)) return null
   const visit = game.display_turn ?? []
   if (game.turn?.length || !visit.length) return null
   if (/wins the (leg|set)/.test(game.message || '')) return { index: legWinner(game), pose: 'celebrate' }

@@ -49,6 +49,17 @@ A shared engine powers eleven modes, each with its own scoreboard and cinematic 
 | **Bob's 27** | Doubles practice from a starting score of 27. |
 | **Scram** | Two players: a blocker closes numbers while the scorer scores on what is left. |
 
+And four **party games** of our own, where the board becomes something else and phones hold the secrets:
+
+| Party game | Description |
+|---|---|
+| **Crazy Golf** | The ball rolls from where it lies to where your dart lands. Mind the bar, the beer and the dog. |
+| **The Cellar Job** | Crack a safe together by hot, warm and cold, without waking the landlord. One of you may be working for him. |
+| **Barrel Hunt** | Find the barrels your friends hid behind the numbers, before they find yours. |
+| **Woolly Jumpers** | Your three darts are fence posts. Pen as many sheep as you can, but not the ram. |
+
+![Woolly Jumpers](docs/manual/sheep.webp)
+
 ### 🤖 AI opponents
 Play any mode against the computer at three skill levels, modelled with realistic Gaussian throw spread:
 
@@ -220,6 +231,7 @@ Run everything from the repo root so state files resolve correctly. See [CLAUDE.
 ```bash
 python3 tests/test_game.py               # X01 engine + checkout + hit detail
 python3 tests/test_games.py              # Cricket / ATC / Shanghai / Killer and the other modes + AI
+python3 tests/test_pub_games.py          # the party games: rules, secrets, undo and corrections
 python3 tests/test_autocal.py            # ellipse auto-calibration
 python3 tests/test_consensus.py          # multi-dart cross-camera clustering
 python3 tests/test_line_tips.py          # shaft-line tip localisation

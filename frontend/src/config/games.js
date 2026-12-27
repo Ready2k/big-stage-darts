@@ -35,4 +35,11 @@ export const GAMES = [
     ["Bob's 27", 'The doubles gauntlet: survive or bust'],
     ['Scram', 'One blocks, one scores, then swap. 2 players'],
   ]],
+  // Played on a board of their own (src/pub/), just for fun.
+  ['Party games', [
+    ['Crazy Golf', 'Roll the ball to your dart. Mind the dog'],
+    ['The Cellar Job', 'Crack the safe together. Trust nobody'],
+    ['Barrel Hunt', 'Find their beer before they find yours'],
+    ['Woolly Jumpers', 'Three darts, one fence, a field of sheep'],
+  ]],
 ]

@@ -46,17 +46,21 @@ GAME_CONFIG = {
     "rounds":      None,     # Count Up / Shanghai round count
     "lives":       None,     # Killer lives per player
     "killer_in":   "marks",  # Killer arming: "double" (Hard) | "marks" (Standard)
+    "cups":        None,     # Crazy Golf: {player name: "bucket" | "pint" | "thimble"}
+    "sleeper":     None,     # The Cellar Job: "heavy" | "snoring" | "light"
+    "inside":      None,     # The Cellar Job: whether somebody works for the landlord
     "legs_to_win": 3,
     "sets_to_win": 1,
     "debug":       False,    # record this match for debugging (video + telemetry)
 }
 
 
-def new_game(venue=None, limit=True, **overrides):
+def new_game(venue=None, limit=True, phones=(), **overrides):
     """(Re)start the X01 game. Thread-safe — called from the web API or 'N' key.
     `venue` is the arena broadcast view shows; unlike the rules it isn't kept
     from the last game. `limit=False` plays 301, 501 and 701 to a finish, however
-    long that takes."""
+    long that takes. `phones` names the players who have joined on one, for the
+    games with secrets (pub_games.py)."""
     global GAME
     for k, v in overrides.items():
         if v is not None and k in GAME_CONFIG:
@@ -70,6 +74,8 @@ def new_game(venue=None, limit=True, **overrides):
             start_score=GAME_CONFIG.get("start_score"),   # Gotcha's race target
             legs_to_win=GAME_CONFIG["legs_to_win"],
             sets_to_win=GAME_CONFIG["sets_to_win"],
+            phones=phones,
+            **{k: GAME_CONFIG[k] for k in ("cups", "sleeper", "inside")},
         )
         if alt is not None:
             GAME = alt

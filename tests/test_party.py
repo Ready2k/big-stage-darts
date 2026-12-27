@@ -72,9 +72,10 @@ check("too many wrong codes locks joining, even with the right one", join("Eve")
 party._wrong.clear()
 
 # ── what a phone can't reach ──
-for path in ("leave", "setup", "start", "go", "spin", "rematch", "lobby", "end", "fix", "settle", "review", "jibe", "character"):
+for path in ("leave", "setup", "start", "go", "spin", "rematch", "lobby", "end", "fix", "settle", "review", "jibe", "character", "do"):
     check(f"{path} needs a token", ask(path).status_code == 401 and ask(path, token="x").status_code == 401)
 check("stats needs a token", ask("stats", method="GET").status_code == 401)
+check("secrets need a token", ask("secret", method="GET").status_code == 401)
 main_routes = {r.path for r in server.app.routes if r.path.startswith("/api/")}
 for path in sorted(main_routes):
     codes = {phones.request(m, path, headers={"x-phone-token": sam}).status_code for m in ("GET", "POST")}
@@ -154,6 +155,43 @@ check("an earlier dart taken off", ask("fix", {"remove": True, "seq": last - 1},
 check("no such dart", ask("fix", {"dart": "S1", "seq": 999}, sam).status_code == 409)
 check("bad dart number refused", ask("fix", {"dart": "S1", "seq": "1"}, sam).status_code == 400
       and ask("fix", {"dart": "S1", "seq": True}, sam).status_code == 400)
+
+# ── games with secrets (pub_games.py) ──
+detect.end_game()
+for bad in ({"sleeper": "dead"}, {"holes": 4}, {"holes": True}):
+    check(f"setup refused: {bad}", ask("setup", bad, sam).status_code == 400)
+ask("setup", {"players": ["Sam", "Alex", "Kim"], "mode": "The Cellar Job", "sleeper": "light", "best_of": 3}, sam)
+check("The Cellar Job starts", ask("start", token=sam).status_code == 200 and detect.GAME.wakes == 17 and detect.GAME.legs_to_win == 1)
+told = {n: ask("secret", token=t, method="GET").json() for n, t in (("Sam", sam), ("Alex", alex), ("Kim", kim))}
+bent = [n for n, s in told.items() if s["bent"]]
+check("one inside man, who alone gets the code", len(bent) == 1 and [n for n, s in told.items() if s["code"]] == bent)
+everyone = json.dumps(party.phone_state()) + json.dumps(server.current_state())
+check("nothing secret goes to everybody", json.dumps(detect.GAME.code) not in everyone and not any(s["tip"] in everyone for s in told.values())
+      and party.phone_state()["game"]["table"]["bent"] is None)
+check("no vote yet", ask("do", {"do": "vote", "player": 1}, sam).status_code == 409)
+for _ in range(6):
+    detect.GAME.record_hit(*party_module._dart({"dart": "Miss"}))
+for bad in ({}, {"do": "vote"}, {"do": "vote", "player": True}, {"do": "dog", "x": float("nan"), "y": 0}, {"do": "dog", "x": "1", "y": 0}, {"do": "barrel", "barrel": 0}):
+    check(f"unknown move refused: {bad}", phones.post("/api/do", content=json.dumps(bad), headers={"x-phone-token": sam}).status_code == 400)
+check("everybody votes", [ask("do", {"do": "vote", "player": i}, t).status_code for t, i in ((sam, 1), (alex, 0), (kim, 0))] == [200] * 3
+      and detect.GAME.over)
+ask("setup", {"mode": "Barrel Hunt"}, sam)
+ask("start", token=sam)
+own = ask("secret", token=alex, method="GET").json()
+check("your own barrels, and nobody else's", own["may_move"] and own["barrels"] == [
+      {k: b[k] for k in ("size", "start", "state")} for b in detect.GAME.players[1].hidden])
+check("a barrel can be hidden", any(ask("do", {"do": "barrel", "barrel": 0, "n": n}, alex).status_code == 200 for n in (20, 6, 3, 11)))
+detect.end_game()
+check("no secrets in other games", ask("secret", token=sam, method="GET").json() == {})
+ask("setup", {"mode": "Crazy Golf", "holes": 3, "cups": {"Sam": "bucket", "Kim": "bath"}}, sam)
+ask("start", token=sam)
+check("golf has the holes and cups", detect.GAME.rounds == 3 and [p.state["cup"] for p in detect.GAME.players] == ["bucket", "pint", "pint"])
+check("someone who waits moves the dog", ask("do", {"do": "dog", "x": 0, "y": -20}, alex).status_code == 200
+      and ask("do", {"do": "dog", "x": 0, "y": -30}, sam).status_code == 409)
+detect.end_game()
+ask("setup", {"mode": "301", "players": ["Sam", "Alex"], "best_of": 1}, sam)
+ask("start", token=sam)
+game = detect.GAME
 
 # ── jibes ──
 check("jibe sent, markup removed", ask("jibe", {"text": "<b>Nice & slow</b>\n"}, kim).status_code == 200

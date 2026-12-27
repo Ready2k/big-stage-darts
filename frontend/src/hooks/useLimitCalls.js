@@ -18,7 +18,7 @@ export function useLimitCalls(game) {
   useEffect(() => {
     const prev = before.current
     before.current = game
-    if (!prev || !game || step(game) <= step(prev)) return
+    if (!prev || !game || game.pub || step(game) <= step(prev)) return
     const line = lineFor(prev, game)
     if (!line) return
     if (game.decided) sound.cheer(true)

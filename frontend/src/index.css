@@ -102,3 +102,14 @@
   /* Too shallow for everything: the score and the darts matter most. */
   @container (max-height: 7.5rem) { .score-panel .sub { display: none; } }
 }
+
+/* The party games (src/pub): darts, sheep and a dog on an SVG board. */
+.pub-dart { animation: pub-dart 0.42s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+@keyframes pub-dart { from { opacity: 0; transform: translateY(-110px) scale(3); } 60% { opacity: 1; transform: none; } 78% { transform: rotate(-4deg); } }
+.pub-run { transition: transform 0.7s cubic-bezier(0.3, 0.8, 0.4, 1); }
+.pub-glide { transition: transform 0.6s ease-in-out; }
+.pub-hop { animation: pub-hop 0.45s ease-in-out infinite alternate; }
+@keyframes pub-hop { to { transform: translateY(-7px); } }
+.pub-zzz { font: 700 12px var(--font-score); fill: #fff; stroke: none; animation: pub-zzz 2.4s ease-in-out infinite; }
+@keyframes pub-zzz { 50% { opacity: 0.2; } }
+.pub-heat { font: 700 17px var(--font-score); fill: #fff; stroke: #17130e; stroke-width: 3.5; paint-order: stroke; text-anchor: middle; }
