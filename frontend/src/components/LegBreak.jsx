@@ -8,5 +8,5 @@ export default function LegBreak({ game }) {
     const t = setInterval(() => setLeft((n) => Math.max(0, n - 1)), 1000)
     return () => clearInterval(t)
   }, [])
-  return `${game.message}. ${game.players[game.current].name} starts the next one${left ? ` in ${left}` : ''}`
+  return `${game.message}. ${game.players[game.current].name} to throw first${left ? ` in ${left}` : ''}`
 }

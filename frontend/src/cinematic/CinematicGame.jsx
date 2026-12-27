@@ -16,14 +16,14 @@ import * as hall from './hall'
 import ShowStage from './ShowStage'
 import { BLANK, makeShow } from './show'
 import { rulesFor } from '../gameRules'
-import { nameLine, nickLine, nth, wonLine } from './showSpeech'
+import { nameLine, nickLine } from './showSpeech'
 import { commentaryOn, commentatorLines, pickLine } from './commentary'
 import { GAME_ON } from './scoreSpeech'
 import { callsFinish, useFinishCall } from '../hooks/useFinishCall'
 import { useCrowd } from '../hooks/useCrowd'
 import { highlightsOn, useHighlights } from '../hooks/useHighlights'
 import { useIntroStage } from '../hooks/useIntroStage'
-import { useLegBreak } from '../hooks/useLegBreak'
+import { legEnd, useLegBreak } from '../hooks/useLegBreak'
 import LegBreak from '../components/LegBreak'
 import LimitCard from '../components/LimitCard'
 import { useSupport } from '../hooks/useSupport'
@@ -41,10 +41,9 @@ import EndGame from '../components/EndGame'
 import CorrectBar from '../components/CorrectBar'
 import { useBoardInput } from '../hooks/useBoardInput'
 import { useReaction } from '../hooks/useReaction'
-import { analyzeCheckoutAttempt, boardTargets, bullText, checkoutText, dartsPulled, gameTitle, hasModeBoard, isDraw, lastThrower, leftToGo, legWinner, limitSoon, panelScore, panelSub, step, winStats } from '../gameInfo'
+import { analyzeCheckoutAttempt, boardTargets, bullText, checkoutText, dartsPulled, gameTitle, hasModeBoard, SETTLED, isDraw, lastThrower, leftToGo, legNews, legWinner, limitSoon, panelScore, panelSub, step, winStats } from '../gameInfo'
 
 // How a leg was won without a finish.
-const SETTLED = { bull: 'Nearest!', lowest: 'Lowest!' }
 
 const RULES_DWELL = 9000   // ms the rules stay up when nobody is there to press the button
 
@@ -131,7 +130,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   const [muted, setMuted] = useState(!sound.enabled)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [phase, setPhase] = useState('match') // 'walkon' | 'h2h' | 'rules' | 'spin' | 'match'
-  const [celebrating, setCelebrating] = useState(null)  // the step() that won a set, while that is shown
+  const [celebrating, setCelebrating] = useState(null)  // the step() that won a leg or set, while that is shown
   const [walkonIdx, setWalkonIdx] = useState(0)
   const [bigCall, setBigCall] = useState(null)
   const [winScene, setWinScene] = useState(null)       // { winnerIdx, pos, step: 'replay' | 'final' | 'reel' | 'result' } once per game-over
@@ -293,17 +292,21 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   }, [sig, isFresh, game, players.length])
 
   // ── What the arena shows ──────────────────────────────────────────────────
-  // A set is celebrated until it has been, or until the next dart or an undo.
+  // A leg or set is celebrated until it has been, or until the next dart or an undo.
   if (celebrating != null && celebrating !== step(game)) setCelebrating(null)
   const moments = useHighlights(game)
   const celebration = ['final', 'reel'].includes(winScene?.step) ? winScene.step
-    : phase === 'match' && celebrating != null && !throwing && !game.over ? 'set' : null
+    : phase === 'match' && celebrating != null && !throwing && !game.over ? legNews(game).what : null
+  const legScene = celebration === 'set' || celebration === 'leg'
   const live = phase === 'match' && !celebration
   const playScene = useEffectEvent(() => {
-    const winner = celebration !== 'set' ? winScene.winnerIdx : legWinner(game)
+    const winner = legScene ? legWinner(game) : winScene.winnerIdx
     const p = players[winner]
     if (celebration === 'set') {
       return show.play('set', { venue, players: cinPlayers, winner, sets: players.map((q) => q.sets ?? 0), chant: chantRef.current })
+    }
+    if (celebration === 'leg') {
+      return show.play('leg', { venue, players: cinPlayers, winner, legs: players.map((q) => q.legs ?? 0), ...legNews(game), quiet: p.is_ai })
     }
     if (celebration === 'reel') return show.play('reel', { venue, players: cinPlayers, winner, moments })
     return show.play('final', {
@@ -314,7 +317,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   // The best moments of the match follow its celebration.
   const afterFinal = () => (moments.length && highlightsOn() ? 'reel' : 'result')
   const sceneOver = useEffectEvent((scene) => {
-    if (scene === 'set') setCelebrating(null)
+    if (scene === 'set' || scene === 'leg') setCelebrating(null)
     else setWinScene((w) => w && { ...w, step: scene === 'final' ? afterFinal() : 'result' })
   })
   // Nobody has won a draw, so there is no celebration.
@@ -328,7 +331,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   useEffect(() => () => show.stop(), [show])
   useCrowd(game, live && !winScene, getArena)
   // Nobody is called up to throw until everybody has heard who won the leg.
-  const legBreak = useLegBreak(game)
+  const legBreak = useLegBreak(game, legScene)
   const calling = live && !legBreak && !game?.asking && !game?.bull
   useFinishCall(game, calling)
 
@@ -376,7 +379,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   }, [handsFree, phase, dartIn])
 
   // Phones can press "Let's play" and "Start game" too.
-  useIntroStage(phase === 'match' ? (celebration === 'set' || legBreak ? 'show' : null) : phase === 'spin' ? 'spin' : 'cards', game?.party?.go, advance, sig,
+  useIntroStage(phase === 'match' ? (legScene || legBreak ? 'show' : null) : phase === 'spin' ? 'spin' : 'cards', game?.party?.go, advance, sig,
     phase === 'walkon' ? players[walkonIdx]?.name : null)
 
   // ── Big-call overlay on visit completion (180 / game shot) ────────────────
@@ -459,10 +462,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
       call = game.decided ? { text: SETTLED[game.decided.by], sub: `${game.winner} wins` } : { ...th.win }
       line = pickLine('win', { name: game.winner || 'The winner' })
     }
-    else if (/wins the leg/i.test(msg)) {
-      const n = game.players.reduce((sum, p) => sum + (p.legs ?? 0), game.legs_drawn ?? 0)
-      call = { text: SETTLED[game.decided?.by] ?? 'Game shot', sub: `${nth(n).replace(/^./, (c) => c.toUpperCase())} leg, ${thrower}`, leg: n }
-    }
+    else if (/wins the (leg|set)/i.test(msg)) call = null   // the scene says it all
     else if (/SHANGHAI/i.test(msg)) call = { text: 'SHANGHAI', sub: 'INSTANT WIN' }
     // Halve It: the chop landed — big red call with the surviving total.
     else if (mode === 'Halve It' && /HALVED to (\d+)/.test(msg)) {
@@ -516,18 +516,11 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
     else if (x01 && total === 180) { call = { text: '180', sub: 'MAXIMUM' }; line = pickLine('visitTotal', { name: thrower }) }
     else if (x01 && total >= 100) { call = { text: String(total), sub: 'BIG SCORE' }; line = pickLine('visitTotal', { name: thrower }) }
 
-    // A set gets a scene of its own, after the call for a finish worth one.
-    if (/wins the set/i.test(msg)) {
+    // Winning it gets a scene of its own, after the call for a finish worth one.
+    if (/wins the (leg|set)/i.test(msg)) {
       clearTimeout(setTimer.current)
       setTimer.current = setTimeout(() => setCelebrating(seq), call ? 3000 : 0)
     }
-    if (call?.leg && !call.draw) {
-      // A moment later, because App.jsx has yet to queue "Game shot!".
-      setTimeout(() => {
-        for (const l of [wonLine('leg', call.leg), nameLine(thrower)]) sound.say(l.text, { ...l, priority: true })
-      }, 100)
-    }
-
     if (call) {
       if (line) sound.remark(line, { delivery: call.elim ? 'warm' : 'excited', priority: priorityLine || !!game.over })
       clearTimeout(bigCallTimer.current)
@@ -694,7 +687,8 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
       const mode = game.mode ?? 'X01'
       // A finish is read out instead of an introduction (useFinishCall).
       const introLine = callsFinish(game) ? null : mode === 'X01'
-        ? (np ? pickLine('turnIntro', { name: np.name || 'Player', need: np.score }) : null)
+        // Straight after a leg the caller has just said who throws first.
+        ? (np && legEnd(game) == null ? pickLine('turnIntro', { name: np.name || 'Player', need: np.score }) : null)
         : turnIntro(game, cur)
       // Defer the next-player call: the just-completed visit's total ("62") is
       // enqueued by App's throw-animation effect, which runs *after* this child
@@ -817,8 +811,8 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
           </>
         )}
         {celebration && (
-          <button type="button" className="btn" onClick={() => { sound.stop(); if (celebration === 'set') setCelebrating(null); else setWinScene({ ...winScene, step: 'result' }) }}>
-            {celebration === 'set' ? 'Back to the match' : 'Skip to the result'}
+          <button type="button" className="btn" onClick={() => { sound.stop(); if (legScene) setCelebrating(null); else setWinScene({ ...winScene, step: 'result' }) }}>
+            {legScene ? 'Back to the match' : 'Skip to the result'}
           </button>
         )}
         {live && !game.over && (

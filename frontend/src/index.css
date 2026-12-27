@@ -76,6 +76,15 @@
 @keyframes pop { from { transform: scale(0.92); opacity: 0; } }
 .animate-pop { animation: pop 0.25s ease-out; }
 
+/* The scoreboard view's celebration of a leg (LegWon.jsx). */
+.leg-won { animation: leg-won 6.2s ease-out both; }
+.leg-won-card { animation: leg-card 0.5s cubic-bezier(0.2, 1.4, 0.3, 1) both; }
+.leg-won > i { position: absolute; top: -1.5rem; width: 0.7rem; height: 1.1rem; animation: leg-paper 3.2s linear infinite both; }
+@keyframes leg-won { 0%, 100% { opacity: 0; } 5%, 90% { opacity: 1; } }
+@keyframes leg-card { from { transform: scale(0.7); } }
+@keyframes leg-paper { to { transform: translateY(108vh) rotate(900deg); } }
+@media (prefers-reduced-motion: reduce) { .leg-won { animation: none; } .leg-won > i { display: none; } }
+
 /* A player's panel on the scoreboard. On a wide screen the panels share out the
    height, so everything in one is sized from the panel itself: cqw and cqh are 1%
    of its width and height. --chars is how many digits the longest score has. */

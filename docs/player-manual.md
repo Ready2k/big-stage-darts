@@ -165,11 +165,12 @@ so does throwing a dart. Walk-ons are shorter with three or more players and for
   ninety-six. Triple twenty, double eighteen."
 - A second voice backs the players, and has something kind to say after a bad turn.
 - **The crowd follows the game.** Fans in your colours cheer for you, everybody goes quiet
-  when you're on a finish, and a missed double gets a groan.
-- **Winning is celebrated**: a call for every leg, a moment on the stage for a set, and
-  the trophy for the match. A button at the top right skips the longer ones, and so does the
+  when you're on a finish, and they groan at a dart that misses its double by a mile.
+- **Winning is celebrated**: a moment on the stage for every leg, a bigger one for a set, and
+  the trophy for the match. The scoreboard view has the crowd and your tune for a leg too. A button at the top right skips the longer ones, and so does the
   next dart.
-- **There are 10 seconds between legs**, in both views, to hear who won and fetch your darts.
+- **There are 10 seconds between legs**, in both views, to celebrate and fetch your darts.
+  Then the caller says who throws first.
   The computer waits for it too. If it's your throw you don't have to wait: your dart starts
   the leg.
 - **Characters react.** They puff up after a 180, wince when you go bust and sulk over a
