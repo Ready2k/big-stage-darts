@@ -1,3 +1,5 @@
+<img src="frontend/src/assets/icon.svg" alt="" width="120">
+
 # Big Stage Darts
 
 A TV-style darts show for your own dartboard, with automatic scoring.
