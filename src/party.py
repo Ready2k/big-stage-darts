@@ -40,6 +40,7 @@ import coach
 import detect
 import handicap
 import history
+import pub_games
 import ratings
 import tour
 import venues
@@ -63,6 +64,7 @@ WRONG_CODES = 10        # wrong codes allowed a minute, over all phones
 
 LEVELS = ("Beginner", "Semi Pro", "Pro")
 BEST_OF = (1, 3, 5)
+HOLES = (3, 6, 9)
 # Mode → the detect.new_game() values that differ from _BASE_GAME.
 MODES = {
     "301": {"mode": "X01", "start_score": 301},
@@ -71,6 +73,7 @@ MODES = {
     "Cricket": {}, "Killer": {}, "Shanghai": {"rounds": 7}, "Around the Clock": {},
     "Count Up": {"rounds": 8}, "Halve It": {}, "Gotcha": {"start_score": 301},
     "Baseball": {"rounds": 9}, "Bob's 27": {}, "Scram": {},
+    "Crazy Golf": {}, "The Cellar Job": {}, "Barrel Hunt": {}, "Woolly Jumpers": {"rounds": 8},
 }
 # new_game() keeps the last game's value for anything left out, so send it all.
 _BASE_GAME = {"start_score": 501, "double_in": False, "check_in": "straight",
@@ -184,7 +187,10 @@ class Party:
         self.setup = {"mode": "501", "players": [], "computer": True,
                       "level": "Semi Pro", "best_of": 1, "sets": 1, "double_out": True, "venue": venues.DEFAULT,
                       # Head starts, and how good people are who have no saved darts (handicap.GUESSES).
-                      "handicap": False, "plays": {}}
+                      "handicap": False, "plays": {},
+                      # Crazy Golf: holes, and each player's cup. The Cellar Job: how deep the
+                      # landlord sleeps, and whether there may be an inside man.
+                      "holes": 9, "cups": {}, "sleeper": "snoring", "inside": True}
         self.code = None
         self.addresses = []
         self.port = None
@@ -377,21 +383,22 @@ class Party:
     def change_setup(self, data):
         s = dict(self.setup)
         for key, allowed in (("mode", MODES), ("level", LEVELS), ("best_of", BEST_OF), ("sets", BEST_OF),
-                             ("venue", venues.VENUES)):
+                             ("venue", venues.VENUES), ("holes", HOLES), ("sleeper", pub_games.SLEEPERS)):
             if key in data:
                 if isinstance(data[key], bool) or not isinstance(data[key], (str, int)) or data[key] not in allowed:
                     raise HTTPException(400, f"unknown {key}")
                 s[key] = data[key]
-        for key in ("computer", "double_out", "handicap"):
+        for key in ("computer", "double_out", "handicap", "inside"):
             if key in data:
                 s[key] = bool(data[key])
         if isinstance(data.get("players"), list):
             here = [p.name for p in self.phones]
             wanted = [n for n in data["players"] if n in here]
             s["players"] = [n for n in here if n in wanted][:MAX_PLAYERS]
-        if isinstance(data.get("plays"), dict):
-            s["plays"] = {**s["plays"], **{p.name: data["plays"][p.name] for p in self.phones
-                                           if data["plays"].get(p.name) in list(handicap.GUESSES)}}
+        for key, allowed in (("plays", handicap.GUESSES), ("cups", pub_games.CUPS)):
+            if isinstance(data.get(key), dict):
+                s[key] = {**s[key], **{p.name: data[key][p.name] for p in self.phones
+                                       if data[key].get(p.name) in list(allowed)}}
         self.setup = s
 
     def line_up(self):
@@ -428,6 +435,10 @@ class Party:
                   # A set is made of legs, so one game can't have sets.
                   "sets_to_win": math.ceil(s["sets"] / 2) if s["best_of"] > 1 else 1,
                   **MODES[s["mode"]], "players": players, "venue": s["venue"]}
+        if s["mode"] in pub_games.GAMES:
+            config.update(legs_to_win=1, sets_to_win=1, cups=s["cups"], sleeper=s["sleeper"], inside=s["inside"])
+        if s["mode"] == "Crazy Golf":
+            config["rounds"] = s["holes"]
         self._begin(config)
 
     def rematch(self):
@@ -439,7 +450,7 @@ class Party:
         if detect.GAME and not detect.GAME.over:
             raise HTTPException(409, "A game is already being played.")
         detect.STATUS["paused"] = False
-        self.phone_game = detect.new_game(**config)
+        self.phone_game = detect.new_game(**config, phones=[p.name for p in self.phones])
         self.last_start = config
         self.jibe = None
         self.starts += 1
@@ -449,7 +460,8 @@ class Party:
         and rules, `player` being the one walking on), "spin" (Killer's wheel)
         or None once play has begun. "show" is a celebration during the match,
         which phones needn't know about. The computer waits for all of them."""
-        wait = AI_WAIT_SHOW if stage == "show" else AI_WAIT if stage else 0
+        wait = (AI_WAIT_SHOW if stage == "show" else AI_WAIT if stage
+                else getattr(detect.GAME, "settling_in", 0))
         detect.STATUS["ai_waits_until"] = time.monotonic() + wait if wait else 0
         stage = None if stage == "show" else stage
         self.intro = (detect.GAME, stage)
@@ -769,6 +781,43 @@ async def settle(request: Request, phone=Depends(_player)):
     if not done:
         raise HTTPException(409, "That has already been answered.")
     detect.dbg.event("settle", source="phone", choice=choice)
+    return {"ok": True}
+
+
+@app.get("/api/secret")
+async def secret(phone=Depends(_me)):
+    """What only this player may know in one of the pub games (pub_games.py).
+    phone_state() goes to every phone, so it can't be in there."""
+    with detect.GAME_LOCK:
+        game = detect.GAME
+        return (game.secret_for(phone.name) if getattr(game, "pub", False) else None) or {}
+
+
+def _move(data):
+    """What a phone may do between darts, as (action, data) for PubGame.do()."""
+    whole = lambda key: data[key] if type(data.get(key)) is int else None
+    action = data.get("do")
+    if action == "dog":
+        x, y = data.get("x"), data.get("y")
+        if all(type(v) in (int, float) and abs(v) <= 200 for v in (x, y)):
+            return action, {"x": round(x, 1), "y": round(y, 1)}
+    elif action == "barrel" and None not in (whole("barrel"), whole("n")):
+        return action, {"barrel": data["barrel"], "n": data["n"]}
+    elif action == "vote" and whole("player") is not None:
+        return action, data["player"]
+    raise HTTPException(400, "unknown move")
+
+
+@app.post("/api/do")
+async def do(request: Request, phone=Depends(_me)):
+    """Move the dog, a barrel of your own, or vote. The game says whether it's allowed."""
+    action, data = _move(await _body(request))
+    with detect.GAME_LOCK:
+        game = detect.GAME
+        done = getattr(game, "pub", False) and game.do(phone.name, action, data)
+    if not done:
+        raise HTTPException(409, {"dog": "The dog can’t lie there. Give the cup and the balls some room.",
+                                  "barrel": "It can’t go there."}.get(action, "You can’t do that right now."))
     return {"ok": True}
 
 

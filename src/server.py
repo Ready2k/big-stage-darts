@@ -135,7 +135,8 @@ async def _watch_game():
             # Handle saving match history if game just ended
             over_now = state.get("over", False)
             if over_now and not game_was_over:
-                if detect.GAME and not coach.practising():     # a drill is not a match
+                # A drill is not a match, and the pub games are only for fun.
+                if detect.GAME and not coach.practising() and not getattr(detect.GAME, "pub", False):
                     print("Game is over, saving match history...")
                     history.save_match(detect.GAME)
                     # Nemesis: ramp its difficulty when it beats the humans.
@@ -416,6 +417,10 @@ async def new_game(request: Request):
         rounds=cfg.get("rounds"),
         lives=cfg.get("lives"),
         killer_in=cfg.get("killer_in"),
+        cups=cfg.get("cups") if isinstance(cfg.get("cups"), dict) else {},
+        sleeper=cfg.get("sleeper"),
+        inside=cfg.get("inside") is not False,
+        phones=[p.name for p in party.phones],
         double_out=cfg.get("double_out"),
         legs_to_win=cfg.get("legs_to_win"),
         sets_to_win=cfg.get("sets_to_win"),
@@ -481,13 +486,24 @@ def undo_game():
 @app.post("/api/game/settle")
 async def settle_game(request: Request):
     """301, 501 and 701: what to do when nobody has finished in 60 darts each.
-    Body: {"choice": "bull" | "lowest" | "more" | "draw"}; see X01Game.settle()."""
+    Body: {"choice": "bull" | "lowest" | "more" | "draw"}; see X01Game.settle().
+    In The Cellar Job, "reveal" counts the votes there are."""
     data = await _json_object(request)
     with detect.GAME_LOCK:
         ok = bool(getattr(detect.GAME, "asking", False)) and detect.GAME.settle(data.get("choice"))
     if ok:
         detect.dbg.event("settle", choice=data.get("choice"))
     return {"ok": ok, "game": detect.game_state()}
+
+
+@app.get("/api/game/secret")
+def game_secret(name: str):
+    """Barrel Hunt without a phone: where this player's barrels are, for a quick
+    look at the main screen. Somebody with a phone looks there."""
+    with detect.GAME_LOCK:
+        g = detect.GAME
+        ok = getattr(g, "mode", "") == "Barrel Hunt" and name not in g.phones
+        return (g.secret_for(name) if ok else None) or {}
 
 
 @app.post("/api/game/pause")

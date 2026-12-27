@@ -281,8 +281,8 @@ def execute_ai_throw(game, level):
     Execute a throw for the AI, adding gaussian noise based on level,
     and pushing the hit to the game.
     """
-    tx, ty = decide_target(game)
     spread = spread_for(level)
+    tx, ty = game.aim_at(spread) if getattr(game, "pub", False) else decide_target(game)
 
     # Apply Gaussian noise
     x = random.gauss(tx, spread)

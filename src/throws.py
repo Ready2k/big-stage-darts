@@ -94,8 +94,9 @@ def record_of(game, rules=None):
 
 def save(game):
     """Write the match if it changed since the last call. Matches between
-    computer players only are not kept."""
-    if game is None or all(p.is_ai for p in game.players):
+    computer players only are not kept, nor are the pub games: their darts are
+    aimed at sheep and barrels, and would spoil the statistics."""
+    if game is None or getattr(game, "pub", False) or all(p.is_ai for p in game.players):
         return
     if not game.throws:
         return
