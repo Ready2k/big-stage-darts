@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync, statSync } from 'node:fs'
 import { callerLines, numberWords, requireCall, routeCall, visitCall } from '../frontend/src/cinematic/scoreSpeech.js'
-import { faceOffLine, nextLine, showLines, wonLine } from '../frontend/src/cinematic/showSpeech.js'
+import { THROWS_FIRST, faceOffLine, nextLine, nextUpLine, showLines, wonLine } from '../frontend/src/cinematic/showSpeech.js'
 import { PUB, pubCalls } from '../frontend/src/cinematic/pubSpeech.js'
 import { GAMES } from '../frontend/src/config/games.js'
 import { HOW_TO, PITCH, isPub } from '../frontend/src/pub/rules.js'
@@ -32,6 +32,8 @@ check('the face-off knows the record', new Set([{ never_met: true }, { a_wins: 2
 {
   const recorded = new Set(showLines().map((l) => l.text))
   check('every leg and set can be called', Array.from({ length: 30 }, (_, i) => i + 1).every((n) => recorded.has(wonLine('leg', n).text) && recorded.has(wonLine('set', n).text)))
+  check('so can the next one', recorded.has(THROWS_FIRST.text) && nextUpLine('leg', 2).text === 'Second leg.' && nextUpLine('leg', 12).text === 'Next leg.'
+    && [1, 9, 10, 30].every((n) => recorded.has(nextUpLine('leg', n).text) && recorded.has(nextUpLine('set', n).text)))
 }
 
 // The party games: what is said about each thing a dart can do.

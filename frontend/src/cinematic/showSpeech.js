@@ -43,6 +43,11 @@ const NTH = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 
 const LAST = 'latest'   // should a match ever go on longer than that
 export const nth = (n) => NTH[n - 1] ?? LAST
 export const wonLine = (what, n) => big(`And the ${nth(n)} ${what}...`)   // then the name
+const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1)
+// Into the next one: "Second leg." "Sam." "To throw first!"
+export const nextUpLine = (what, n) => big(`${NTH[n - 1] ? capital(NTH[n - 1]) : 'Next'} ${what}.`)
+export const starterLine = (name) => big(`${name}.`)
+export const THROWS_FIRST = big('To throw first!')
 export const MATCH_WON = big('And the match!')
 export const FINAL_WON = big('And the title!')
 export const GAME_DRAWN = big('And the game... is a draw!')
@@ -76,5 +81,6 @@ export const showLines = () => [
   ...Object.values(ARENA_LINES).flat().map(big), big(ONE_OF_MANY),
   ...Object.values(ENTRANCE_REMARKS), ...Object.values(FACE_OFF),
   ...[...NTH, LAST].flatMap((n) => [big(`And the ${n} leg...`), big(`And the ${n} set...`)]),
+  ...[...NTH.keys(), NTH.length].flatMap((i) => [nextUpLine('leg', i + 1), nextUpLine('set', i + 1)]), THROWS_FIRST,
   ...pubLines(), MATCH_WON, FINAL_WON, GAME_DRAWN, LEG_DRAWN, ...Object.values(LIMIT), SET_REMARK, REEL_OPEN, REEL_LAST, ...Object.values(REEL_REMARKS).flat(),
 ]

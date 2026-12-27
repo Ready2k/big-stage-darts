@@ -47,7 +47,10 @@ check('the last visits are announced', [4, 3, 1, null].map((n) => limitSoon({ vi
 }
 const on40 = game(3)
 on40.players[0] = { ...on40.players[0], score: 40 }
-check('a missed double gets an ooh', crowdReaction(on40, game(4, { display_turn: [D(20)], turn: [D(20)] }))?.sound === 'ooh')
+const at40 = (points, pos, more) => crowdReaction(on40, game(4, { display_turn: [{ ...D(points), pos }], turn: [D(points)], ...more }))
+check('a near miss at a double is let go', at40(20, [0, 140]) === null && at40(0, [5, 176]) === null && at40(5, [-60, 150]) === null && at40(20, null) === null)
+check('a terrible one gets an ooh', at40(3, [0, -120])?.sound === 'ooh' && at40(0, [90, 210])?.sound === 'ooh')
+check('and so with a bust', at40(18, [50, 150], { turn: [], message: 'BUST!' }) === null && at40(60, [0, 0], { turn: [], message: 'BUST!' })?.sound === 'aww')
 
 const close = (legs) => ({ checkout: ['D20'], players: [{ name: 'Sam', score: 40, legs, sets: 0 }, { name: 'Alex', score: 80, legs: 1, sets: 0 }] })
 check('match dart', onMatchDart(game(9, close(1))) && !onMatchDart(game(9, close(0))) && !onMatchDart(game(9, { ...close(1), sets_to_win: 2 })))
