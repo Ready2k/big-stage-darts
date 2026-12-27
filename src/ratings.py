@@ -2,9 +2,9 @@
 
 As in chess: everyone starts on 1000, and beating somebody rated above you moves
 you further than beating somebody below. Every finished match with two people or
-more counts, whatever the game. Computer players never do, and nor does a match
-with a handicap: its head start is there to make it even. Nothing is stored, so
-a corrected or undone match corrects the ratings as well.
+more counts, whatever the game, unless it was a draw. Computer players never do,
+and nor does a match with a handicap: its head start is there to make it even.
+Nothing is stored, so a corrected or undone match corrects the ratings as well.
 """
 
 import detect

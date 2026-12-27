@@ -52,10 +52,11 @@ GAME_CONFIG = {
 }
 
 
-def new_game(venue=None, **overrides):
+def new_game(venue=None, draw=True, **overrides):
     """(Re)start the X01 game. Thread-safe — called from the web API or 'N' key.
     `venue` is the arena broadcast view shows; unlike the rules it isn't kept
-    from the last game."""
+    from the last game. `draw=False` plays 301, 501 and 701 to a winner, however
+    long that takes."""
     global GAME
     for k, v in overrides.items():
         if v is not None and k in GAME_CONFIG:
@@ -81,6 +82,7 @@ def new_game(venue=None, **overrides):
                 double_out=GAME_CONFIG["double_out"],
                 legs_to_win=GAME_CONFIG["legs_to_win"],
                 sets_to_win=GAME_CONFIG["sets_to_win"],
+                draw_after=game.DRAW_AFTER if draw else None,
             )
         GAME.venue = venues.valid(venue)
     STATUS["game_gen"] += 1

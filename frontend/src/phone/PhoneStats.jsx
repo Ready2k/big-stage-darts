@@ -20,7 +20,7 @@ const day = (ts) => {
 const outcome = (m) => {
   if (!m.others.length) return 'On your own'
   if (m.won) return `Beat ${m.others.join(', ')}`
-  return m.winner ? `Lost to ${m.winner}` : `Played ${m.others.join(', ')}`
+  return m.winner ? `Lost to ${m.winner}` : `Drew with ${m.others.join(', ')}`
 }
 
 export default function PhoneStats({ ask, game }) {

@@ -17,7 +17,7 @@ VISITS_SHOWN = 2      # how many visits by people can be corrected from the UI
 
 
 class Corrections:
-    leg_won_at = None   # time.monotonic() when the last leg was won: ai.py waits a while after it
+    leg_won_at = None   # time.monotonic() when the last leg ended: ai.py waits a while after it
 
     def _push_undo(self, hit=None, position=None, confidence=None):
         """Remember the state before a dart, or before ending a short visit
@@ -40,7 +40,7 @@ class Corrections:
         self.throws.append({
             "p": self.current, "visit": self.visit_no, "score": self.player.score,
             "set": sum(p.sets for p in self.players) + 1,
-            "leg": sum(p.legs for p in self.players) + 1,
+            "leg": sum(p.legs for p in self.players) + getattr(self, "legs_drawn", 0) + 1,
             "made": self.player.total_points,
             "hit": hit, "position": position, "at": time.time(), "by": None})
 
@@ -132,4 +132,4 @@ class Corrections:
     def _stage(snap):
         """Who is throwing, in which leg (and which half of Scram)."""
         return (snap["current"], [(p["legs"], p["sets"]) for p in snap["players"]],
-                snap.get("scram", {}).get("half"))
+                snap.get("legs_drawn"), snap.get("scram", {}).get("half"))

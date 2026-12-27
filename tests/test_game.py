@@ -217,6 +217,81 @@ check("a dart ends the break", not ai.between_legs(g))
 g.undo()
 g.undo()
 check("so does undoing the winning dart", not ai.between_legs(g))
+g = X01Game(["A", "B"], legs_to_win=2, draw_after=1)
+for _ in range(6):
+    g.record_hit(dartboard.score_detail(0, 120))
+check("and after a drawn leg", g.legs_drawn == 1 and ai.between_legs(g))
+
+
+# ── a draw after 60 darts each ───────────────────────────────────────────────
+
+print("draw")
+
+
+def visits(game, n, points=1):
+    """n visits of three darts, whoever is throwing."""
+    for _ in range(n * 3):
+        ev = game.record_score(points, "SINGLE", points, 1, str(points)) if points else game.record_score(0, "MISS", 0, 1, "Miss")
+    return ev
+
+
+g = X01Game(["A", "B"], draw_after=20)
+visits(g, 39)
+check("still going after 60 and 57 darts", not g.over and g.visits_left == 1)
+ev = visits(g, 1)
+check("a draw after 60 each", g.over and g.drawn and g.winner is None and g.message == "The game is a draw")
+check("the last dart says so", ev["turn_over"] and not ev["match_won"] and "draw" in ev["message"])
+check("both threw 60", [p.total_darts for p in g.players] == [60, 60])
+d = g.to_dict()
+check("to_dict", d["over"] and d["drawn"] and d["winner"] is None and len(d["display_turn"]) == 3 and d["visits_left"] is None)
+visits(g, 1)
+check("no more darts count", g.dart_seq == 120)
+g.undo()
+check("undo reopens it", not g.over and g.visits_left == 1 and g.current == 1 and len(g.turn) == 2)
+g.record_score(1, "SINGLE", 1, 1, "1")
+g.correct_dart(120, dartboard.Hit(5, "5", "SINGLE", 5, 1))
+check("correcting the last dart keeps the draw", g.drawn and g.players[1].score == 501 - 59 - 5)
+
+g = X01Game(["A", "B"], start_score=501, draw_after=20)
+visits(g, 38, 0)
+for p in g.players:
+    p.score = 40
+g.turn_start_score = 40
+visits(g, 1, 0)
+check("B has the last visit", g.current == 1 and g.visits_left == 1)
+g.record_score(40, "DOUBLE", 20, 2, "Double 20")
+check("finishing with the last darts wins", g.winner.name == "B" and not g.drawn)
+g.undo()
+g.record_score(19, "SINGLE", 19, 1, "19")
+g.record_score(20, "SINGLE", 20, 1, "20")
+check("a bust ends it too, short of 60 darts", g.drawn and g.message == "BUST. The game is a draw" and g.players[1].score == 40)
+g.correct_dart(g.dart_seq, dartboard.Hit(1, "1", "SINGLE", 1, 1))
+check("not a bust after all, so one dart to come", not g.over and g.darts_left == 1 and g.player.score == 20)
+g.record_score(20, "DOUBLE", 10, 2, "Double 10")
+check("and it wins", g.winner.name == "B")
+
+g = X01Game(["A", "B"], legs_to_win=2, draw_after=20)
+visits(g, 40)
+check("a drawn leg counts for nobody", not g.over and [p.legs for p in g.players] == [0, 0] and g.message == "The leg is a draw")
+check("the next one starts afresh, with the other player", g.current == 1 and g.visits_left == 20 and [p.score for p in g.players] == [501, 501])
+g.record_score(1, "SINGLE", 1, 1, "1")
+check("and has its own number", [g.throws[119]["leg"], g.throws[120]["leg"]] == [1, 2])
+g.undo()
+g.undo()
+check("undo goes back into the drawn leg", g.visits_left == 1 and g.legs_drawn == 0 and g.current == 1)
+
+g = X01Game(["A", "B"], draw_after=20)
+visits(g, 39)
+g.record_score(1, "SINGLE", 1, 1, "1")
+g.enter_review()
+ev = g.confirm_review()
+check("a short last visit is still the last", g.drawn and ev["message"] == "The game is a draw")
+g = X01Game(["A"], draw_after=20)
+visits(g, 25)
+check("nobody to draw with alone", not g.over and g.visits_left is None)
+g = X01Game(["A", "B"])
+visits(g, 45)
+check("no limit unless asked for", not g.over)
 
 
 # ── serialisation ───────────────────────────────────────────────────────────

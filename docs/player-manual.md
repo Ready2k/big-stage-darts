@@ -215,6 +215,10 @@ double 25.
 Go below zero, or leave 1 when you need a double, and you are **bust**: your turn ends and
 your score goes back to where that turn started.
 
+If nobody has finished after **60 darts each**, it is a **draw**. The screen warns you for the
+last three visits. In a best of 3 or 5 a drawn leg counts for nobody and you play another.
+There is no limit when you play alone, or in cups and the tour, where somebody has to win.
+
 ### Handicaps
 
 Set **Handicap** to *Even it up* and a beginner can give a good player a proper game of 301,
@@ -464,7 +468,7 @@ on the main screen. The ranking and your career are on the main screen only.
 
 These are for matches between people. Everyone starts on 1000, and the winner takes points from
 the loser: many for beating someone rated above you, few for beating someone below. Every game
-counts, with two people or more. The computer doesn't, and nor do matches with a handicap. The
+counts, with two people or more. The computer doesn't, and nor do draws or matches with a handicap. The
 result screen shows what a match did, and the table is under **Tour**, **Ranking**.
 
 ## Cups

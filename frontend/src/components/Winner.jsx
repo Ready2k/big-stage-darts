@@ -14,8 +14,9 @@ export default function Winner({ game, avatarMap, onNavigate, onHighlights, onRe
   const [state, setState] = useState('idle')   // idle | busy | failed
   const index = game.players.findIndex((p) => p.name === game.winner)
   const player = game.players[index]
-  if (!player) return null
-  const persona = getAvatar(avatarMap[player.name])
+  if (!player && !game.drawn) return null
+  // Nobody wins a draw, so two of the players are on show.
+  const shown = player ? [player] : game.players.slice(0, 2)
   const lastDart = game.display_turn?.[game.display_turn.length - 1]
   const others = game.players.filter((_, i) => i !== index)
 
@@ -33,19 +34,23 @@ export default function Winner({ game, avatarMap, onNavigate, onHighlights, onRe
     <section aria-label="Result"
       className="absolute inset-0 overflow-auto grid lg:grid-cols-[minmax(18.75rem,1fr)_minmax(0,1.5fr)] bg-sisal text-ink">
       <div className="bg-treble flex items-end justify-center overflow-hidden min-h-0 max-lg:h-[32vh]">
-        <Caricature look={wearKit(persona.look, cupKit(game, player.name))} pose="celebrate" className="h-full max-h-[86vh] w-auto max-w-full" />
+        {shown.map((p) => (
+          <Caricature key={p.name} look={wearKit(getAvatar(avatarMap[p.name]).look, cupKit(game, p.name))} pose={player ? 'celebrate' : 'idle'}
+            className={`h-full max-h-[86vh] w-auto ${player ? 'max-w-full' : 'max-w-1/2'}`} />
+        ))}
       </div>
       <div className="flex flex-col justify-center gap-6 p-6 sm:p-10 lg:p-14">
         <div>
           <p className="text-lg text-dim font-medium">{gameTitle(game)}</p>
           <h1 className="font-score font-bold text-[clamp(3.5rem,9vw,8rem)] leading-[0.9] break-words">
-            {player.name} wins
+            {player ? `${player.name} wins` : 'It’s a draw'}
           </h1>
-          {lastDart && <p className="text-xl mt-3">Won it with {shortLabel(lastDart.label)}.</p>}
+          {!player && <p className="text-xl mt-3">Nobody finished in {game.draw_after * 3} darts each.</p>}
+          {player && lastDart && <p className="text-xl mt-3">Won it with {shortLabel(lastDart.label)}.</p>}
         </div>
 
         <dl className="flex flex-wrap gap-x-10 gap-y-4">
-          {winStats(game, player).map(([label, value]) => (
+          {(player ? winStats(game, player) : game.players.map((p) => [`${p.name} had left`, p.score])).map(([label, value]) => (
             <div key={label} className="flex flex-col-reverse">
               <dt className="text-dim font-medium">{label}</dt>
               <dd className="font-score font-bold text-5xl leading-none tabular-nums">{value}</dd>

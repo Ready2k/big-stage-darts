@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import Avatar from '../components/Avatar'
 import Dialog from '../components/Dialog'
 import ModeBoard from '../components/ModeBoard'
-import { checkoutText, gameTitle, hasModeBoard, lastThrower, panelScore, panelSub, shortLabel } from '../gameInfo'
+import { checkoutText, drawSoon, gameTitle, hasModeBoard, lastThrower, panelScore, panelSub, shortLabel } from '../gameInfo'
 import DartPicker from './DartPicker'
 import FixDart from './FixDart'
 import Segmented from '../components/Segmented'
@@ -95,6 +95,7 @@ export default function PhoneMatch({ ask, name, party, game, avatars, mayControl
           <h1 className="font-semibold text-lg">{game.paused ? 'Paused' : current === index ? 'Your throw' : `${thrower.name} is throwing`}</h1>
           <p className="font-score font-bold text-[clamp(96px,34vw,150px)] leading-[0.9] tabular-nums">{panelScore(game, me)}</p>
           <p className="flex flex-wrap justify-between gap-x-4"><span>{subLine(game, me)}</span><Legs game={game} player={me} /></p>
+          {drawSoon(game) && <p className="font-semibold mt-1">{drawSoon(game)}</p>}
           {finish && <p className="font-score font-bold text-2xl mt-1">Finish: {finish}</p>}
         </section>
       )}

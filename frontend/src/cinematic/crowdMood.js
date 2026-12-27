@@ -1,5 +1,5 @@
 // How the crowd takes a dart: pure, so tests/test_crowd.mjs can run it.
-import { lastThrower } from '../gameInfo.js'
+import { isDraw, lastThrower } from '../gameInfo.js'
 
 const oneDartFinish = (score) => (score <= 40 && score >= 2 && score % 2 === 0) || score === 50
 
@@ -15,6 +15,7 @@ export function crowdReaction(prev, game) {
   const message = game.message || ''
   const cheer = (level, hold, more) => ({ mood: 'cheer', sound: 'cheer', fan, level, hold, ...more })
 
+  if (isDraw(game)) return { mood: 'clap', sound: 'applause', level: 0.8, hold: 3 }
   if (game.over || (over && /wins the (leg|set)/i.test(message))) return cheer(0.9, 3.2, { sound: 'roar' })
   if (/KNOCKS OUT|GOTCHA!|SHANGHAI/.test(message) && over) return cheer(0.8, 2)
   if (over && /BUST|HALVED/.test(message)) return { mood: 'ooh', sound: 'aww', level: 0.7 }

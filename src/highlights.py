@@ -15,7 +15,7 @@ EDGE_MM = 200       # a dart further out than this would be off the picture
 
 # In these modes the last dart of a leg wins it. The others end with a round,
 # so whoever threw last may well have lost.
-_WON_BY_A_DART = ("X01", "Cricket", "Around the Clock", "Killer", "Gotcha")
+_WON_BY_A_DART = ("Cricket", "Around the Clock", "Killer", "Gotcha")
 _CRICKET = (20, 19, 18, 17, 16, 15, 25)
 
 
@@ -42,7 +42,8 @@ def _visits(game):
     mode = getattr(game, "mode", "X01")
     for v, later in zip(visits, visits[1:] + [None]):
         ends = (v["set"], v["leg"]) != (later["set"], later["leg"]) if later else game.over
-        v["won"] = ends and (mode in _WON_BY_A_DART or _shanghai(mode, v))
+        # A leg of X01 can also end in a draw.
+        v["won"] = ends and (v["made"] == v["score"] if mode == "X01" else mode in _WON_BY_A_DART or _shanghai(mode, v))
     return visits
 
 

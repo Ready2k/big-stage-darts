@@ -7,7 +7,7 @@ import { ROOMS } from '../frontend/src/cinematic/rooms.js'
 import { TUNES } from '../frontend/src/cinematic/tunes.js'
 import { VENUES, venueOf } from '../frontend/src/config/venues.js'
 import { TUNE_NAMES, WALK_ONS, WALK_ON_FROM, walkOnOf, walkOnsFrom } from '../frontend/src/config/walkons.js'
-import { reactionTo, rematchPayload } from '../frontend/src/gameInfo.js'
+import { drawSoon, reactionTo, rematchPayload } from '../frontend/src/gameInfo.js'
 
 let failed = 0
 const check = (name, ok) => { console.log(`  ${ok ? 'OK  ' : 'FAIL'}  ${name}`); if (!ok) failed++ }
@@ -27,6 +27,9 @@ check('a ton gets a cheer', visit([T20, D(20), D(20)])?.sound === 'cheer')
 check('26 does not', visit([D(20), D(5), D(1)]) === null)
 check('a bust gets an aww', visit([T20], { message: 'BUST!' })?.sound === 'aww')
 check('a leg gets a roar', visit([D(40, 'Double 20')], { message: 'Sam wins the leg!' })?.sound === 'roar')
+check('a draw gets a hand', visit([D(20)], { message: 'The game is a draw', over: true, drawn: true })?.sound === 'applause'
+  && visit([D(20)], { message: 'BUST. The leg is a draw' })?.sound === 'applause')
+check('the last visits are announced', [4, 3, 1, null].map((n) => drawSoon({ visits_left: n })).join('|') === '|3 visits left before a draw|Last visit before a draw|')
 const on40 = game(3)
 on40.players[0] = { ...on40.players[0], score: 40 }
 check('a missed double gets an ooh', crowdReaction(on40, game(4, { display_turn: [D(20)], turn: [D(20)] }))?.sound === 'ooh')

@@ -501,7 +501,7 @@ def _start_current_tie():
         return False
     t = tournament.state()
     cfg = dict(t.get("config") or {})
-    detect.new_game(players=[cm["a"], cm["b"]], mode=t.get("mode"), **cfg)
+    detect.new_game(players=[cm["a"], cm["b"]], mode=t.get("mode"), draw=False, **cfg)
     return True
 
 

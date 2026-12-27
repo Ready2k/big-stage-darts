@@ -132,7 +132,7 @@ for mode in MODES:
     wrong = 0
     for _ in range(40):
         rules = {"start_score": rng.choice([101, 301]), "check_in": rng.choice(["straight", "double"]),
-                 "legs_to_win": 2, "sets_to_win": 2} if mode == "X01" else {}
+                 "legs_to_win": rng.choice([1, 2]), "draw_after": rng.choice([None, 3])} if mode == "X01" else {}
         bo = {"name": "Bo", "start": 60, "double_out": False} if rng.random() < 0.5 else "Bo"    # a handicap, in X01
         g = make(mode, ["Ann", bo], rules)
         if mode == "Killer":
@@ -158,6 +158,7 @@ for mode in MODES:
         again = rebuild(r)
         same = ([(p.name, p.score, p.legs, p.sets) for p in g.players], g.over) == \
                ([(p.name, p.score, p.legs, p.sets) for p in again.players], again.over)
+        same = same and getattr(g, "drawn", None) == getattr(again, "drawn", None)
         wrong += not (same and len(r["darts"]) == g.dart_seq)
     check(mode, wrong, 0)
 

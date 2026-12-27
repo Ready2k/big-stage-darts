@@ -14,19 +14,20 @@ export default function PhoneResult({ ask, name, party, game, avatars, mayStart,
   const rating = me && game.ratings?.[name]
   const persona = getAvatar(avatars[shown.name])
   const beaten = game.players.filter((p) => p !== me)
-  const title = !me ? `${game.winner} wins`
+  const title = game.drawn ? 'It’s a draw' : !me ? `${game.winner} wins`
     : !won ? `${game.winner} beat you`
       : beaten.length === 1 ? `You beat ${beaten[0].name}` : 'You win'
 
   return (
     <div className="flex flex-col gap-4 flex-1">
       <div className="rounded-lg overflow-hidden h-[34dvh] shrink-0" style={{ background: persona.bg }}>
-        <Caricature look={persona.look} pose={won ? 'celebrate' : 'defeated'} className="w-full h-full pt-3" />
+        <Caricature look={persona.look} pose={won ? 'celebrate' : game.drawn ? 'idle' : 'defeated'} className="w-full h-full pt-3" />
       </div>
       <div>
         <p className="text-mute font-semibold">{gameTitle(game)}</p>
         <h1 className="title break-words">{title}</h1>
       </div>
+      {game.drawn && <p>Nobody finished in {game.draw_after * 3} darts each.</p>}
       <Figures items={winStats(game, shown)} />
       {rating && <p>Your friendly rating: <strong className="font-semibold">{rating[0]}</strong> ({signed(rating[1])})</p>}
       {myTour && game.tour.says && <CoachSays text={`${game.tour.says[0]}. ${game.tour.says[1]}${newWalkOns(game)}`} />}

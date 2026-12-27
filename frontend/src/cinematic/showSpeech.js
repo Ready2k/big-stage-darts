@@ -43,6 +43,8 @@ export const nth = (n) => NTH[n - 1] ?? LAST
 export const wonLine = (what, n) => big(`And the ${nth(n)} ${what}...`)   // then the name
 export const MATCH_WON = big('And the match!')
 export const FINAL_WON = big('And the title!')
+export const GAME_DRAWN = big('And the game... is a draw!')
+export const LEG_DRAWN = big('And that leg... is a draw!')
 export const SET_REMARK = mate('Oh, that was special. The set is in the bag!', 'excited')
 
 // The highlights after a match: how they start, a remark for each kind of moment
@@ -63,5 +65,5 @@ export const showLines = () => [
   ...Object.values(ARENA_LINES).flat().map(big), big(ONE_OF_MANY),
   ...Object.values(ENTRANCE_REMARKS), ...Object.values(FACE_OFF),
   ...[...NTH, LAST].flatMap((n) => [big(`And the ${n} leg...`), big(`And the ${n} set...`)]),
-  MATCH_WON, FINAL_WON, SET_REMARK, REEL_OPEN, REEL_LAST, ...Object.values(REEL_REMARKS).flat(),
+  MATCH_WON, FINAL_WON, GAME_DRAWN, LEG_DRAWN, SET_REMARK, REEL_OPEN, REEL_LAST, ...Object.values(REEL_REMARKS).flat(),
 ]
