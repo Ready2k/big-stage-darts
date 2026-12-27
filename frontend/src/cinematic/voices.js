@@ -32,6 +32,10 @@ export function voiceFor(who, callerId) {
   return callerId
 }
 
+// Words every voice reads wrongly, spelled the way they sound. Only for speaking
+// and for finding recordings; what is written on screen keeps its own spelling.
+export const asSpoken = (text) => text.replace(/\b(o)che(s?)\b/gi, '$1ckey$2')
+
 // How a line is performed. speed: how fast it is read. pitch, hold, grip: see
 // shapeVoice.js. loud: 1 is ordinary speech. Bend gently: the further from the
 // recording, the more artificial it sounds.

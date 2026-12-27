@@ -50,9 +50,9 @@ def lines():
         import { callerLines } from './src/cinematic/scoreSpeech.js'
         import { showLines } from './src/cinematic/showSpeech.js'
         import { commentatorLines } from './src/cinematic/commentary.js'
-        import { DELIVERY } from './src/cinematic/voices.js'
+        import { DELIVERY, asSpoken } from './src/cinematic/voices.js'
         const all = [...callerLines(JSON.parse(process.argv[1])), ...showLines(), ...commentatorLines()]
-        console.log(JSON.stringify(all.map((l) => ({ text: l.text, speed: DELIVERY[l.delivery].speed }))))"""
+        console.log(JSON.stringify(all.map((l) => ({ text: asSpoken(l.text), speed: DELIVERY[l.delivery].speed }))))"""
     out = subprocess.run(["node", "--input-type=module", "-e", script, json.dumps(sorted(routes))],
                          cwd=FRONTEND, check=True, capture_output=True, text=True).stdout
     return list({(x["text"], x["speed"]): x for x in json.loads(out)}.values())

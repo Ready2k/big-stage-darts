@@ -126,7 +126,7 @@ export async function murmur(level) {
       src.loopStart = 0.06   // mp3 adds a breath of silence at each end
       src.loopEnd = buffer.duration - 0.06
       src.connect(mine.gain)
-      src.start()
+      src.start(0, Math.random() * buffer.duration)   // not the same opening every match
       mine.src = src
     }
   }

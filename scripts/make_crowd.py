@@ -7,7 +7,8 @@ front room's end in _home and the pub's in _club (cinematic/hall.js picks).
 
 Needs what make_caller_pack.py needs, plus scipy, and the same model:
 
-    python3 scripts/make_crowd.py kokoro-v1.0.onnx
+    python3 scripts/make_crowd.py kokoro-v1.0.onnx            # everything
+    python3 scripts/make_crowd.py kokoro-v1.0.onnx murmur     # only those starting with this
 """
 import subprocess
 import sys
@@ -25,7 +26,10 @@ OUT = FRONTEND / "public" / "hall"
 VOICES = ("am_adam am_echo am_eric am_fenrir am_liam am_michael am_onyx am_puck bm_daniel bm_fable bm_george "
           "bm_lewis bf_alice bf_emma bf_isabella bf_lily af_bella af_heart af_nova af_sarah").split()
 SHOUTS = {"yeah": ("Yeeeaaah!", .75), "woo": ("Woooooo!", .7), "come": ("Come on!", .85),
-          "aww": ("Awwwww!", .62), "hey": ("Hey!", .9), "ooh": ("Oooooh!", .65)}
+          "hey": ("Hey!", .9)}
+# A groan is one vowel, held by groan(). Never spell it out: "Oooooh!" is read as
+# "oo-oo-oh" and "Awwwww!" as "aw-oo-oo-wuh", and a crowd of that is gibberish.
+VOWELS = {"ooh": "ˈoʊ!", "aww": "ˈɔː!"}
 CHATTER = [
     "I'm telling you, he had that double in the bag, and then he bottled it.",
     "Whose round is it? It's not mine, I got the last lot in.",
@@ -40,6 +44,7 @@ CHATTER = [
     "Where did you get that hat? I want one of those.",
     "Honestly, I reckon it goes all the way tonight, last leg, last dart.",
 ]
+ONLY = sys.argv[2] if len(sys.argv) == 3 else ""
 rng = np.random.default_rng(7)
 
 
@@ -57,8 +62,11 @@ def speak_all(model):
         for k in range(3):
             lines[f"chat{k}", i] = voice, CHATTER[(i * 3 + k * 5) % len(CHATTER)], 1 + .06 * ((i + k) % 3)
     # espeak isn't safe to share between threads, so this part goes first.
-    ids = {key: [DEFAULT_VOCAB[c] for c in phonemes(text, "en-gb" if voice[0] == "b" else "en-us") if c in DEFAULT_VOCAB]
-           for key, (voice, text, _) in lines.items()}
+    said = {key: phonemes(text, "en-gb" if voice[0] == "b" else "en-us") for key, (voice, text, _) in lines.items()}
+    for i, voice in enumerate(VOICES):
+        for name, sound in VOWELS.items():
+            lines[name, i], said[name, i] = (voice, name, .6), sound
+    ids = {key: [DEFAULT_VOCAB[c] for c in text if c in DEFAULT_VOCAB] for key, text in said.items()}
 
     def make(key):
         voice, _, speed = lines[key]
@@ -67,7 +75,8 @@ def speak_all(model):
         return key, trim(audio.ravel()).astype(np.float64)
 
     with ThreadPoolExecutor(4) as pool:
-        return dict(pool.map(make, lines))
+        clips = dict(pool.map(make, lines))
+    return {key: groan(x) if key[0] in VOWELS else x for key, x in clips.items()}
 
 
 # ── Making a noise ───────────────────────────────────────────────────────────
@@ -81,6 +90,35 @@ def faster(x, by):
 
 def even(x):
     return x / (np.sqrt(np.mean(x ** 2)) + 1e-9) * .1
+
+
+def groan(x, secs=1.3):
+    """The clearest bit of a vowel, held for `secs` while the pitch sinks: "Ohhhh".
+    One wave of the voice at a time is laid down again, closer together or further
+    apart, so it stays the same vowel all the way through."""
+    size, best = int(.05 * RATE), (0, 0, 0)
+    open_mouth = band(x, 450, 1200)   # not the hum at either end
+    for at in range(0, len(x) - size, size // 5):
+        piece = x[at:at + size] - np.mean(x[at:at + size])
+        same = np.correlate(piece, piece, "full")[size - 1:] / (np.sum(piece ** 2) + 1e-9)
+        wave = RATE // 380 + int(np.argmax(same[RATE // 380:RATE // 75]))
+        best = max(best, (same[wave] * np.sqrt(np.mean(open_mouth[at:at + size] ** 2)), at, wave))
+    _, at, wave = best
+    # The top of each wave around there.
+    tops = [at + int(np.argmax(x[at:at + wave]))]
+    while len(tops) < 7 and tops[-1] + 2.5 * wave < len(x):
+        near = tops[-1] + int(wave * .85)
+        tops.append(near + int(np.argmax(x[near:near + int(wave * .3)])))
+    waves = [x[t - wave:t + wave] * np.hanning(2 * wave) for t in tops if t >= wave]
+    n = int(secs * RATE)
+    out, at, i = np.zeros(n + 2 * wave), 0.0, 0
+    while at < n:
+        out[int(at):int(at) + 2 * wave] += waves[i]
+        i = int(np.clip(i + rng.integers(-1, 2), 0, len(waves) - 1))
+        u = at / n
+        at += wave / ((1.12 - .42 * u ** 1.3) * (1 + .012 * np.sin(2 * np.pi * 5 * at / RATE) + rng.normal(0, .008)))
+    t = np.arange(n) / RATE
+    return out[:n] * np.minimum(1, t / .07) * np.minimum(1, (secs - t) / .55)
 
 
 def pan():
@@ -104,6 +142,35 @@ def whistle():
 def glass():
     t = np.arange(int(.3 * RATE)) / RATE
     return sum(np.sin(2 * np.pi * f * t) for f in (2650, 3020, 5400)) * np.exp(-t * 18) * .018
+
+
+def babble(lines, secs):
+    """Somebody talking for `secs` without saying anything: their lines cut into
+    pieces about a syllable long and put back in any order. The murmur plays in a
+    loop for hours, and a sentence you can follow is one you notice coming back."""
+    pieces = []
+    for line in lines:
+        at = 0
+        while at < len(line):
+            n = int(rng.uniform(.1, .19) * RATE)
+            pieces.append(line[at:at + n])
+            at += n
+    pieces = [p for p in pieces if len(p) > .08 * RATE and np.sqrt(np.mean(p ** 2)) > .02]
+    blend = int(.02 * RATE)
+    out = np.zeros(int(secs * RATE) + RATE)
+    at, last = int(rng.uniform(0, 2) * RATE), None
+    while at < secs * RATE:
+        for _ in range(rng.integers(6, 22)):   # a remark, then a breath or somebody else's turn
+            pick = rng.choice([i for i in range(len(pieces)) if i != last])
+            last = pick
+            piece = faster(pieces[pick], rng.uniform(.95, 1.06))
+            piece[:blend] *= np.linspace(0, 1, blend)
+            piece[-blend:] *= np.linspace(1, 0, blend)
+            room_left = max(0, len(out) - at)
+            out[at:at + len(piece)] += piece[:room_left]
+            at += len(piece) - blend
+        at += int(rng.uniform(.4, 3) * RATE)
+    return out[:int(secs * RATE)]
 
 
 def throats(secs, loudness):
@@ -155,6 +222,8 @@ class Mix:
 
 
 def save(name, x, kbps=64):
+    if not name.startswith(ONLY):
+        return
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(RATE), "-ac", "2", "-i", "-",
                     "-b:a", f"{kbps}k", str(OUT / f"{name}.mp3")], input=x.T.astype(np.float32).tobytes(), check=True)
     print(f"{name:15} {x.shape[1] / RATE:5.1f} s, level {np.sqrt(np.mean(x ** 2)):.3f}, peak {abs(x).max():.2f}")
@@ -204,13 +273,13 @@ def big_hall(voices):
                 side[:int(2.2 * RATE)] += throats(2.2, lambda t: np.minimum(1, t / .15) * np.exp(-t * 1.6)) * .25
         save(name, mix.finish(echo, wet, level))
 
-    mix = Mix(18, loop=True)
+    mix = Mix(40, loop=True)
     for i in range(len(VOICES)):
-        for k in [0, 1, 2] * 2:
-            talk = faster(voices[f"chat{k}", i], rng.uniform(.92, 1.1))
-            mix.add(rng.uniform(0, 18), even(band(talk, 160, rng.uniform(1500, 3400), 1)), rng.uniform(.2, .75), pan())
-    for _ in range(9):
-        mix.add(rng.uniform(0, 18), glass(), 1, pan())
+        for _ in range(2):
+            talk = faster(babble([voices[f"chat{k}", i] for k in range(3)], 40), rng.uniform(.92, 1.1))
+            mix.add(rng.uniform(0, 40), even(band(talk, 160, rng.uniform(1000, 2200), 1)), rng.uniform(.2, .75), pan())
+    for _ in range(20):
+        mix.add(rng.uniform(0, 40), glass(), 1, pan())
     for side in mix.sides:
         side += even(band(rng.standard_normal(mix.n), 180, 700, 1)) * .35
     save("murmur", mix.finish(echo, .6, .09), 72)
@@ -252,16 +321,16 @@ def small_room(voices, end, people, echo, wet):
             mix.add(abs(rng.normal(*late)), shout(name, i, up), rng.uniform(.35, .7), pan())
         save(f"{name}{end}", mix.finish(echo, wet, level))
 
-    mix = Mix(14, loop=True)
-    for i in crowd[:12 if big else 3]:
-        for k in [0, 1, 2] * (2 if big else 1):
-            talk = faster(voices[f"chat{k}", i], rng.uniform(.95, 1.06))
-            mix.add(rng.uniform(0, 14), even(band(talk, 160, 3600, 1)), rng.uniform(.25, .7), pan())
+    mix = Mix(50, loop=True)
+    for i in crowd[:12 if big else 5]:
+        talk = faster(babble([voices[f"chat{k}", i] for k in range(3)], 50), rng.uniform(.95, 1.06))
+        # Muffled, as if from the next room: in a small crowd nobody hides anybody.
+        mix.add(rng.uniform(0, 50), even(band(talk, 160, rng.uniform(900, 1500), 2)), rng.uniform(.25, .7), pan())
     save(f"murmur{end}", mix.finish(echo, wet, .075 if big else .05))
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or not Path(sys.argv[1]).is_file():
+    if len(sys.argv) not in (2, 3) or not Path(sys.argv[1]).is_file():
         sys.exit(__doc__)
     OUT.mkdir(exist_ok=True)
     spoken = speak_all(sys.argv[1])

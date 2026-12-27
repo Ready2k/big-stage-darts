@@ -490,10 +490,17 @@ def test_legs_every_mode():
                 [(p.score, p.state) for p in fresh.players], mode
         assert g.last_thrower() in (0, 1) and g.to_dict()["display_turn"], mode
 
+        # The computer leaves a break before the next leg, until somebody throws.
+        assert ai.between_legs(g), mode
+        g.leg_won_at -= ai.LEG_BREAK
+        assert not ai.between_legs(g), mode
+        g.leg_won_at += ai.LEG_BREAK
+
         # Undo goes back into the leg that was won, and the dart wins it again.
         won = g.to_dict()
         hit = g._undo_stack[-1]["action"][0]
-        assert g.undo() and g.leg_no == 1 and not any(p.legs for p in g.players), mode
+        assert g.undo() and not ai.between_legs(g), mode
+        assert g.leg_no == 1 and not any(p.legs for p in g.players), mode
         g.record_hit(hit)
         assert g.to_dict()["players"] == won["players"] and g.leg_no == 2, mode
 
