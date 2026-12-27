@@ -171,7 +171,7 @@ check("nothing secret goes to everybody", json.dumps(detect.GAME.code) not in ev
 check("no vote yet", ask("do", {"do": "vote", "player": 1}, sam).status_code == 409)
 for _ in range(6):
     detect.GAME.record_hit(*party_module._dart({"dart": "Miss"}))
-for bad in ({}, {"do": "vote"}, {"do": "vote", "player": True}, {"do": "dog", "x": float("nan"), "y": 0}, {"do": "dog", "x": "1", "y": 0}, {"do": "barrel", "barrel": 0}):
+for bad in ({}, {"do": "vote"}, {"do": "vote", "player": True}, {"do": "dog", "x": float("nan"), "y": 0}, {"do": "dog", "x": "1", "y": 0}, {"do": "barrel", "barrel": 0}, {"do": "herd", "first": 20}, {"do": "herd", "first": True, "last": 3}):
     check(f"unknown move refused: {bad}", phones.post("/api/do", content=json.dumps(bad), headers={"x-phone-token": sam}).status_code == 400)
 check("everybody votes", [ask("do", {"do": "vote", "player": i}, t).status_code for t, i in ((sam, 1), (alex, 0), (kim, 0))] == [200] * 3
       and detect.GAME.over)
@@ -188,6 +188,12 @@ ask("start", token=sam)
 check("golf has the holes and cups", detect.GAME.rounds == 3 and [p.state["cup"] for p in detect.GAME.players] == ["bucket", "pint", "pint"])
 check("someone who waits moves the dog", ask("do", {"do": "dog", "x": 0, "y": -20}, alex).status_code == 200
       and ask("do", {"do": "dog", "x": 0, "y": -30}, sam).status_code == 409)
+detect.end_game()
+check("the sheepdog has no such reach", ask("setup", {"reach": 12}, sam).status_code == 400)
+ask("setup", {"mode": "Woolly Jumpers", "reach": 6}, sam)
+ask("start", token=sam)
+herd = lambda token, last: ask("do", {"do": "herd", "first": 20, "last": last}, token).status_code
+check("only whoever throws calls the sheepdog, and within reach", [herd(alex, 6), herd(sam, 10), herd(sam, 6), herd(sam, 6)] == [409, 409, 200, 409])
 detect.end_game()
 ask("setup", {"mode": "301", "players": ["Sam", "Alex"], "best_of": 1}, sam)
 ask("start", token=sam)

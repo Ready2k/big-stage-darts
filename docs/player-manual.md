@@ -356,7 +356,8 @@ cup in as few strokes as you can, over 3, 6 or 9 holes. The fewest strokes wins.
 - The ball **bounces** off the wooden bars.
 - **Spilled beer** stops it: the stroke counts, and you play again from where you were. So
   does a dart off the board.
-- **Wake the dog** and it takes your ball back to the tee.
+- **Wake the dog** and it runs off with your ball, round the board and back to the tee. Then
+  it lies down somewhere else.
 - After six strokes you pick up. A tie is played off on the last hole.
 
 Give a new player a **bucket** to aim at and a good one a **shot glass**: that is the
@@ -417,6 +418,14 @@ close the fence with the third.
 - With the **ram** inside, he knocks the fence down and you score nothing.
 - A dart off the board leaves a gap, and nothing counts.
 
+Too many sheep at the edge? **Call the sheepdog**, on your phone or on the main screen. You can
+do that once a turn, before your first dart. Pick two numbers, and the dog runs round the edge
+from the first to the second and drives the sheep it passes in towards the middle. When you set
+up the game, **Easy** lets it run past 11 numbers, such as 20 round to 3, **Hard** past 6, and
+**No dog** leaves you to it.
+
+![The sheepdog running round the edge of the field](manual/sheepdog.webp)
+
 Everyone gets 5, 8 or 10 turns. Level at the end? You play another round.
 
 ## Playing the computer
@@ -447,19 +456,22 @@ Everyone can join from their own phone. There is nothing to install.
 
 ![On the phone: joining, picking a game, and your score during a match](manual/phone-play.webp)
 
-The main screen then introduces the players and the rules. Press **Let's play** on your phone
-to skip ahead, or wait and it carries on by itself.
+The main screen then introduces the players. Your phone shows how to play the game and who
+throws first. Press **Let's play** on your phone to skip ahead, or wait and it carries on by
+itself. **How to play** brings the rules back at any time.
 
 In **Killer** you press **Spin for numbers** instead, then **Spin** to draw your own number.
 Once everyone has one, press **Start game**. If someone doesn't spin, the main screen soon
 does it for them.
 
 In the [party games](#party-games) your phone holds your secrets: your barrels, or your tip.
-Keep it to yourself. While you wait you can move the dog in Crazy Golf.
+Keep it to yourself. While you wait you can move the dog in Crazy Golf, and on your turn you can
+call the sheepdog in Woolly Jumpers.
 
-![On the phone: hiding barrels, moving the dog and a secret tip](manual/phone-party.webp)
+![On the phone: hiding barrels, a secret tip, and calling the sheepdog](manual/phone-party.webp)
 
-During a match your phone shows your score and how to finish. The full show stays on the
+During a match the bar at the top says whose throw it is, how many darts they have left and who
+is next. It turns red when it's you. Below it are your score and how to finish. The full show stays on the
 main screen, which is the official view: if the two ever differ, go by that one. Your phone
 follows a moment behind. Big moments such as a 180 or the win wait about a second on
 purpose, so your phone doesn't give them away.

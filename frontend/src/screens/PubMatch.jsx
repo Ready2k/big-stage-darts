@@ -25,7 +25,7 @@ import { useIntroStage } from '../hooks/useIntroStage'
 import PubBoard from '../pub/PubBoard'
 import PubSide from '../pub/PubSide'
 import { COLOURS } from '../pub/geometry'
-import { HOW_TO, INSIDE_MAN, PITCH, WITH_PHONES, holeText } from '../pub/rules'
+import { INSIDE_MAN, PITCH, WITH_PHONES, holeText, howTo } from '../pub/rules'
 import { useAct } from '../pub/useAct'
 import { useCall } from '../pub/useCall'
 
@@ -87,7 +87,7 @@ function RulesCard({ game, onStart, auto, onNavigate }) {
     <section aria-label="How to play" className="absolute inset-0 z-30 overflow-auto grid place-items-center bg-pit/80 p-4">
       <div className="animate-pop w-full max-w-3xl rounded-lg bg-sisal text-ink p-6 sm:p-9 flex flex-col gap-5">
         <div><h2 className="font-score font-bold text-6xl leading-none">{game.mode}</h2><p className="text-xl mt-2">{PITCH[game.mode]}</p></div>
-        <ol className="grid sm:grid-cols-2 gap-x-8 gap-y-3 text-lg leading-snug list-decimal pl-6">{HOW_TO[game.mode].map((r) => <li key={r}>{r}</li>)}</ol>
+        <ol className="grid sm:grid-cols-2 gap-x-8 gap-y-3 text-lg leading-snug list-decimal pl-6">{howTo(game).map((r) => <li key={r}>{r}</li>)}</ol>
         {extra && <p className="text-lg font-semibold">{extra}{game.table.watch ? ` ${INSIDE_MAN}` : ''}</p>}
         <div className="flex flex-wrap items-stretch gap-3">
           <button type="button" className="btn-go" onClick={onStart} autoFocus>Let’s play</button>
@@ -171,11 +171,12 @@ export default function PubMatch({ game, config, avatarMap, throwing, broadcast,
   const lastBy = lastThrower(game)
   const active = midVisit || !act ? game.current : act.moment.who
   // The last visit stays in the board until its darts are out, or something is thrown.
-  const thrown = midVisit ?? (dartsPulled(game) && !act ? [] : game.display_turn)
+  const herding = act?.moment.end === 'herded'
+  const thrown = herding ? [] : midVisit ?? (dartsPulled(game) && !act ? [] : game.display_turn)
   const onBoard = input.visit ?? { player: midVisit ? game.current : lastBy, darts: thrown }
   const look = getAvatar(avatarMap[players[onBoard.player ?? 0]?.name]).look
   const ownCameras = config.source !== 'autodarts'
-  const count = act && !midVisit ? game.display_turn.length : midVisit?.length ?? 0
+  const count = herding ? 0 : act && !midVisit ? game.display_turn.length : midVisit?.length ?? 0
 
   const next = players[game.current].name
   const toThrow = dog.asks ? dog.asks : game.paused ? 'Paused' : ownCameras && config.awaiting_clear ? 'Take out your darts.'
@@ -236,7 +237,7 @@ export default function PubMatch({ game, config, avatarMap, throwing, broadcast,
       {card && <RulesCard game={game} auto={handsFree} onStart={() => setRead(true)} onNavigate={onNavigate} />}
       {table.voting && !input.correcting && <Voting game={game} onNavigate={onNavigate} />}
       {dialog === 'cameras' && <CameraDialog kind="detect" onClose={() => setDialog(null)} />}
-      {dialog === 'rules' && <Dialog title={game.mode} onClose={() => setDialog(null)}><ol className="list-decimal pl-6 flex flex-col gap-2 text-lg">{HOW_TO[game.mode].map((r) => <li key={r}>{r}</li>)}</ol></Dialog>}
+      {dialog === 'rules' && <Dialog title={game.mode} onClose={() => setDialog(null)}><ol className="list-decimal pl-6 flex flex-col gap-2 text-lg">{howTo(game).map((r) => <li key={r}>{r}</li>)}</ol></Dialog>}
     </div>
   )
 }

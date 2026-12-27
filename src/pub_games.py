@@ -339,7 +339,7 @@ class GolfGame(PubGame):
         n = len(self.players)
         waiting = [i % n for i in range(self.current + 1, self.current + 1 + n) if not self.players[i % n].state["done"]]
         if waiting:
-            if not self.phones and waiting[0] <= self.current and n > 1 and not self.dog_moved:
+            if not self.phones and waiting[0] <= self.current and n > 1 and not self.dog_moved and self.moment["end"] != "dog":
                 self._wander()
             self.current = waiting[0]
             return

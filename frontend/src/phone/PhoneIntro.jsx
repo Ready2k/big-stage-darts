@@ -74,14 +74,14 @@ export default function PhoneIntro(props) {
         <h1 className="title">{walking ? (walking === name ? 'You’re walking on!' : `${walking} is walking on`) : gameTitle(game)}</h1>
         <p className="text-lg text-mute">{walking && walking === name ? 'This one is all yours. Take a bow.' : `${game.players[game.current].name === name ? 'You throw' : `${game.players[game.current].name} throws`} first.`}</p>
       </div>
-      {busyHands && <PhonePub ask={ask} name={name} party={party} game={game} />}
-      <section aria-label="How to play" className="rounded-lg bg-panel p-4"><h2 className="heading mb-2">How to play {walking ? gameTitle(game) : ''}</h2><RulesList game={game} /></section>
-      {error && <p role="alert" className="font-semibold mb-2">{error}</p>}
+      {error && <p role="alert" className="font-semibold">{error}</p>}
       {mayControl && (
-        <button type="button" className="btn-go w-full mt-auto" disabled={busy} onClick={() => send('go', { stage: 'cards' })}>
+        <button type="button" className="btn-go w-full" disabled={busy} onClick={() => send('go', { stage: 'cards' })}>
           {game.mode === 'Killer' ? 'Spin for numbers' : 'Let’s play'}
         </button>
       )}
+      {busyHands && <PhonePub ask={ask} name={name} party={party} game={game} />}
+      <section aria-label="How to play" className="rounded-lg bg-panel p-4"><h2 className="heading mb-2">How to play {walking ? gameTitle(game) : ''}</h2><RulesList game={game} /></section>
       {mayControl && <PhoneEnd ask={ask} className="mt-2" />}
     </div>
   )

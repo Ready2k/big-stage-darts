@@ -23,9 +23,14 @@ export const HOW_TO = {
     'Every dart makes noise, and one off the board makes three times as much. The bull lulls the landlord back to sleep.', 'Open the safe and the crew wins.'],
   'Barrel Hunt': ['Each number is a bay of the cellar. A single cracks a barrel, a second hit smashes it. A double or treble smashes it at once.', 'If nothing is there, listen: dripping means there is beer in the next bay.',
     'Your own number mends your leak, but shows everyone where it is.', 'Hit the bull to roll one of your barrels somewhere else.'],
-  'Woolly Jumpers': ['Too many sheep at the edge? Before your first dart you can call the sheepdog, once a turn. Pick two numbers, up to 11 apart on Easy and 6 on Hard, and it runs round the edge between them and drives the sheep inwards.',
-    'Sheep run away from your first two posts, so a dart can also push them where you want them.', 'The third dart closes the fence. What is inside scores: white 1, black 3.',
+  'Woolly Jumpers': ['Sheep run away from your first two posts, so a dart can also push them where you want them.', 'The third dart closes the fence. What is inside scores: white 1, black 3.',
     'A short fence is worth more: twice the points for a snug pen, three times for a tight one.', 'Don’t fence in the ram. A dart off the board leaves a gap.'],
+}
+// The rules of the game that is on: the sheepdog has settings of its own.
+export function howTo(game) {
+  const lines = HOW_TO[game.mode], reach = game.table?.reach
+  if (!reach) return lines
+  return [...lines.slice(0, 2), `Too many sheep at the edge? Call the sheepdog before your first dart, once a turn. Pick two numbers, and it runs round the edge from one to the other and drives the sheep in. It runs past ${reach} numbers at most${reach === 11 ? ', like 20 round to 3' : ''}.`, ...lines.slice(2)]
 }
 export const WITH_PHONES = {
   'Crazy Golf': 'While you wait, you can move the dog from your phone, once a hole.',
