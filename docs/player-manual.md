@@ -390,6 +390,12 @@ wake up. If he does, you vote on your phones. Name the right one and the crew st
 the votes are level, the inside man gets away with it. You can turn the inside man off when
 you pick the game on a phone.
 
+Who throws first, the code, the tips and the inside man are drawn again for every game, also for
+a rematch. So the same player can be the inside man twice running. When somebody hits a number of
+the code, every phone shows the lock opening and which numbers you have.
+
+![On the phone: a number is unlocked, the code so far, and the open safe](manual/phone-unlocked.webp)
+
 ### Barrel Hunt
 
 ![Barrel Hunt: leaking and smashed barrels, drips and empty bays](manual/barrels.webp)

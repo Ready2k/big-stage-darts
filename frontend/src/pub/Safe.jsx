@@ -19,7 +19,7 @@ export function Code({ code, found, length, over, className = '' }) {
   return (
     <div role="img" aria-label={`${found} of ${length} numbers found`} className={`flex gap-2 ${className}`}>
       {Array.from({ length }, (_, i) => (
-        <b key={i} className={`flex-1 max-w-20 min-w-0 h-14 grid place-items-center rounded-md border-2 font-score text-4xl ${
+        <b key={`${i}${i < found}`} className={`${i < found ? 'pub-slot ' : ''}flex-1 max-w-20 min-w-0 h-14 grid place-items-center rounded-md border-2 font-score text-4xl ${
           i < found ? 'bg-[#e0bd62] border-[#e0bd62] text-ink' : `bg-[#20272b] ${i === found && !over ? 'border-[#e0bd62] text-[#e0bd62]' : 'border-[#59636a] text-[#a9b3b8]'}`}`}>
           {code[i] ?? '?'}
         </b>

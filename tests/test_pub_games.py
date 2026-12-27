@@ -117,6 +117,12 @@ check("two phones is too few for an inside man", (g.bent, bool(g.secret_for("Ann
 check("it can be switched off", make("The Cellar Job", crew, phones=crew, inside=False).bent, None)
 bent_seen = {make("The Cellar Job", crew, phones=crew, seed=s).bent for s in range(40)}
 check("anybody can be bent", bent_seen, {0, 1, 2})
+check("anybody can start", {make("The Cellar Job", crew, seed=s).current for s in range(40)}, {0, 1, 2})
+g = make("The Cellar Job", crew, seed=next(s for s in range(40) if make("The Cellar Job", crew, seed=s).current == 2))
+on(g, "S20", "Miss", "Miss")
+check("and then it goes round", g.current, 0)
+g.undo(), g.undo(), g.undo()
+check("undo goes back to who started", (g.dart_seq, g.current), (0, 2))
 
 
 def true(tip, code):
