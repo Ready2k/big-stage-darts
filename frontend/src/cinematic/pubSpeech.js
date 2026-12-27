@@ -20,6 +20,7 @@ export const PUB = {
   hedge: mate('Over the hedge!'), gap: call('There’s a gap in the fence.', 'low'), tight: call('A tight pen! Three times the points!', 'big'), snug: call('A snug pen. Double points!', 'lift'),
   pen: call('In the pen!', 'lift'), empty: mate('A lovely fence. Shame about the sheep.', 'warm'), ram: mate('Not the ram! There goes the fence.'), lastRound: call('Last round!', 'lift'),
   chase: mate('And he’s off with your ball!'), comeBy: call('Come by!', 'lift'), awayToMe: call('Away to me!', 'lift'), ignored: mate('The sheep couldn’t care less.', 'warm'),
+  oi: call('Oi! Come back here!', 'big'), trophy: mate('He’s off with the trophy!'), barrels: mate('Mind your backs!'), loose: mate('They’re out! The sheep are out!'),
   won: call('And that’s the game!', 'big'),
 }
 export const pubLines = () => Object.values(PUB)
@@ -38,7 +39,7 @@ export function pubCalls(game) {
       break
     case 'The Cellar Job':
       if (m.end === 'verdict') say(t.won_by === 'crew' ? 'caught' : 'away')
-      else say(m.end === 'open' ? 'click' : m.end)
+      else say(['open', 'safe'].includes(m.end) ? 'click' : m.end)      // the door opens in the last scene
       if (m.turn) say(m.turn > 0 ? 'clockwise' : 'anticlockwise')
       if (m.end === 'woken' && t.voting) say('vote')
       else if (!t.outcome && t.noise / t.wakes > 0.7 && m.end !== 'hush' && m.end !== 'clang') say('stirring')
@@ -59,6 +60,10 @@ export function pubCalls(game) {
 
 // What the shepherd shouts as the dog sets off: those are the real words for it.
 export const whistleCall = (moment) => (clockwise(moment.run) ? PUB.comeBy : PUB.awayToMe)
+
+// The words of the last scene (pub/Ending.jsx), as each step of it comes.
+export const endingCall = (kind, n) => (kind === 'safe' ? n === 6 && PUB.safe
+  : n === 1 && { landlord: PUB.oi, dog: PUB.trophy, barrels: PUB.barrels, sheep: PUB.loose }[kind]) || null
 
 // How the crowd takes it: [mood, sound, level] as arena.js and hall.js name them.
 export function pubMood(game) {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { step } from '../gameInfo'
+import { UNLOCKED_MS } from './ending'
 import { lapMs, rollMs } from './geometry'
 
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -10,9 +11,14 @@ function lengthOf(m, before) {
   if (m.end === 'herded') return [still() ? 60 : 500 + m.run.length * 190, 900]
   if (m.end === 'dog') return [still() ? 60 : rollMs(m.path), still() ? 1500 : lapMs(m, before.table.hole.tee) + 300]
   if (m.path) return [still() ? 60 : rollMs(m.path), m.hole_over ? 3200 : m.done ? 1500 : 700]
+  // The padlock fills the screen; the last number has a scene of its own.
+  if (m.end === 'open') return [30, UNLOCKED_MS]
   if (['pen', 'ram', 'empty', 'gap'].includes(m.end)) return [500, m.end === 'pen' ? 2600 : 2000]
   return null
 }
+
+// The same for a whole act, for screens that wait for it.
+export const actMs = (game, before) => (lengthOf(game.moment, before) ?? []).reduce((a, b) => a + b, 0)
 
 // A ball has to roll, a pen to close and a dog to run before the board changes. `act` is
 // { from, moment, stage, ms } while that goes on (`from` is the game before the

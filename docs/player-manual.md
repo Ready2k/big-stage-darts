@@ -346,6 +346,11 @@ without phones, but [with phones](#playing-with-phones) there is more to do betw
 They are just for fun: one game at a time, and nothing goes into your statistics, ratings or
 cups. **Rules** at the top brings the rules back, and you can still undo or correct a dart.
 
+Every party game ends with a little scene of its own, on the main screen and on every phone.
+Press **Skip** to go straight to the result.
+
+![How the games end: the safe opens, the landlord gives chase, the dog takes the trophy, barrels roll, sheep escape](manual/party-endings.webp)
+
 ### Crazy Golf
 
 ![Crazy Golf: the ball, the bar, a spilled pint, the dog and the cup](manual/golf.webp)
@@ -393,9 +398,10 @@ you pick the game on a phone.
 
 Who throws first, the code, the tips and the inside man are drawn again for every game, also for
 a rematch. So the same player can be the inside man twice running. When somebody hits a number of
-the code, every phone shows the lock opening and which numbers you have.
+the code, a padlock springs open on every screen and shows which numbers you have. Tap it on your
+phone to put it away sooner.
 
-![On the phone: a number is unlocked, the code so far, and the open safe](manual/phone-unlocked.webp)
+![On the phone: the padlock rattles, springs open on the number, and the safe opens at the end](manual/phone-unlocked.webp)
 
 ### Barrel Hunt
 
@@ -475,7 +481,8 @@ does it for them.
 
 In the [party games](#party-games) your phone holds your secrets: your barrels, or your tip.
 Keep it to yourself. While you wait you can move the dog in Crazy Golf, and on your turn you can
-call the sheepdog in Woolly Jumpers.
+call the sheepdog in Woolly Jumpers. In arcade mode you do both on the board you throw at, and in
+Barrel Hunt your own barrels are ringed on it.
 
 ![On the phone: hiding barrels, a secret tip, and calling the sheepdog](manual/phone-party.webp)
 
