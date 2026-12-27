@@ -7,6 +7,19 @@ import { load, store } from '../config/storage'
 const KEY = 'phoneSession'
 const NOT_JOINED = 4001   // the server's close code for a token it doesn't know
 
+// A tab left open since before an update still runs the old page, even after joining
+// again. `files` are the current page's; load it when this one has others. Only
+// once for the same files, so that a phone can never keep reloading.
+function reloadIfOld(files) {
+  if (!files?.length || files.every((f) => document.querySelector(`[src="${f}"], [href="${f}"]`))) return false
+  try {
+    if (sessionStorage.getItem('reloadedFor') === files.join()) return false
+    sessionStorage.setItem('reloadedFor', files.join())
+  } catch { return false }
+  window.location.reload()
+  return true
+}
+
 // This phone's place in the game: who it is, what the server last said, and how
 // to ask for things. Everything goes to the address the page came from.
 export function usePhone() {
@@ -28,6 +41,7 @@ export function usePhone() {
       ws.onmessage = (e) => {
         let data
         try { data = JSON.parse(e.data) } catch { return }
+        if (reloadIfOld(data.page)) return
         // Shared look of the main screen, set before anything is drawn with it.
         setGuests(data.characters)
         gearFor(data.party.arcade)

@@ -37,7 +37,7 @@ export const WITH_PHONES = {
   'The Cellar Job': 'Your phone has a secret tip. Keep it to yourself, or share it and see who believes you.',
   'Barrel Hunt': 'Hide your barrels on your phone now, before the first dart.',
 }
-export const INSIDE_MAN = 'One of you works for the landlord. If he wakes up, you vote on who it was.'
+export const INSIDE_MAN = 'One of you works for the landlord. If he wakes up, you vote on who it was. It’s drawn again every game, so it can be anybody.'
 
 export const holeText = (t) => `Hole ${Math.min(t.hole_no + 1, t.holes)}${t.play_off ? ' again' : ''}: ${t.hole.name}`
 

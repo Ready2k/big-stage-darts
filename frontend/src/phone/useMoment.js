@@ -7,7 +7,14 @@ const LASTS = 2600   // ms
 // The main screen has to roll the ball or close the pen first.
 const PUB_WAIT = 3200
 const DOG_WAIT = 4500      // it is worth watching
+const CODE_WAIT = 400      // nothing to wait for but the dart
+// A number of the safe's code, found by a dart or by putting one right.
+function unlocked({ table, moment, players, over }) {
+  return { kind: 'unlocked', n: table.code[table.found - 1], code: table.code.slice(0, table.found), length: table.length, over,
+    name: ['open', 'safe'].includes(moment.end) ? players[moment.who]?.name : undefined, wait: CODE_WAIT }
+}
 function pubMoment(prev, game) {
+  if (game.mode === 'The Cellar Job' && prev.mode === game.mode && game.table.found > prev.table.found) return unlocked(game)
   if (step(game) <= step(prev)) return null
   const { end, who, times, holed, strokes } = game.moment
   const found = game.over && !prev.over ? { kind: 'pubOver', name: game.winner ?? undefined, over: true }

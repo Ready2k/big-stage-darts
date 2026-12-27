@@ -12,6 +12,7 @@ import PhoneResult from './PhoneResult'
 import PhoneStats from './PhoneStats'
 import PhoneTour from './PhoneTour'
 import PhonePlayer from './PhonePlayer'
+import Unlocked from './Unlocked'
 import { useMoment } from './useMoment'
 import { usePhone } from './usePhone'
 
@@ -105,7 +106,7 @@ export default function PhoneApp({ useLink = usePhone, Welcome = Join }) {
             className={`min-h-12 px-2 rounded-md font-semibold ${t === tab ? 'bg-sisal text-ink' : 'text-sisal'}`}>{t}</button>
         ))}
       </nav>
-      {moment && <Shout moment={moment} me={name} avatars={shared.avatars} />}
+      {moment?.kind === 'unlocked' ? <Unlocked moment={moment} me={name} /> : moment && <Shout moment={moment} me={name} avatars={shared.avatars} />}
     </div>
   )
 }

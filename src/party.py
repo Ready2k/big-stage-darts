@@ -971,7 +971,7 @@ async def phone_socket(ws: WebSocket):
     changed = ws.state.changed = asyncio.Event()
     phone.sockets.add(ws)
     # Send at once: phone_state() now counts this phone as here.
-    first = json.dumps(party.phone_state())
+    first = json.dumps({**party.phone_state(), "page": page_files()})
 
     async def send_changes():
         await ws.send_text(first)
@@ -989,6 +989,16 @@ async def phone_socket(ws: WebSocket):
     finally:
         sender.cancel()
         phone.sockets.discard(ws)
+
+
+def page_files():
+    """The scripts and styles of the page as it is now. Their names change with
+    their contents, so a phone can tell that it still has an older page open."""
+    try:
+        html = (PAGES / "phone.html").read_text(encoding="utf-8")
+    except OSError:
+        return []
+    return re.findall(r'(?:src|href)="(/assets/[^"]+\.(?:js|css))"', html)
 
 
 @app.get("/")

@@ -390,6 +390,12 @@ wake up. If he does, you vote on your phones. Name the right one and the crew st
 the votes are level, the inside man gets away with it. You can turn the inside man off when
 you pick the game on a phone.
 
+Who throws first, the code, the tips and the inside man are drawn again for every game, also for
+a rematch. So the same player can be the inside man twice running. When somebody hits a number of
+the code, every phone shows the lock opening and which numbers you have.
+
+![On the phone: a number is unlocked, the code so far, and the open safe](manual/phone-unlocked.webp)
+
 ### Barrel Hunt
 
 ![Barrel Hunt: leaking and smashed barrels, drips and empty bays](manual/barrels.webp)
@@ -719,6 +725,7 @@ stopping the program at the end of the night (**Stop the server**).
 | Many darts are wrong | A camera has probably moved. Line it up again in **Settings**, or in Autodarts if that watches your board. |
 | No sound | Look for the speaker button in the broadcast view, and check the computer's volume |
 | "The server isn’t running" | Start the program again with `./start.sh`, or `start.bat` on Windows |
+| A phone is missing something new after an update, or has no board in arcade mode | Reload the page on the phone. It should do this by itself when it joins again, but an older page can't. |
 | A phone can't open the page | Check it is on the same Wi-Fi, not on mobile data or a guest network. The [README](../README.md#play-with-phones) has more. |
 
 ## Darts words
