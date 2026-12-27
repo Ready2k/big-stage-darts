@@ -6,7 +6,7 @@ import { FRAME, BOARD, reelBoard, viewOf } from '../frontend/src/cinematic/reelV
 import { ROOMS } from '../frontend/src/cinematic/rooms.js'
 import { TUNES } from '../frontend/src/cinematic/tunes.js'
 import { VENUES, venueOf } from '../frontend/src/config/venues.js'
-import { TUNE_NAMES, WALK_ONS, walkOnOf } from '../frontend/src/config/walkons.js'
+import { TUNE_NAMES, WALK_ONS, WALK_ON_FROM, walkOnOf, walkOnsFrom } from '../frontend/src/config/walkons.js'
 import { reactionTo, rematchPayload } from '../frontend/src/gameInfo.js'
 
 let failed = 0
@@ -48,6 +48,10 @@ check('every entrance too', (() => {
   const show = readFileSync('frontend/src/cinematic/show.js', 'utf8')
   return Object.keys(WALK_ONS).every((id) => new RegExp(`^  ${id}: \\{`, 'm').test(show))
 })())
+check('earned entrances exist, and so do the venues', Object.entries(WALK_ON_FROM).every(([id, step]) =>
+  WALK_ONS[id] && (step === 'champion' || VENUES.some((v) => v.id === step))))
+check('new players have some to choose from', !WALK_ON_FROM.classic && Object.keys(WALK_ONS).length - Object.keys(WALK_ON_FROM).length >= 5)
+check('a venue names what it unlocks', walkOnsFrom(['medium']).join() === 'Fire and sparks,Rock show' && !walkOnsFrom([]).length && !walkOnsFrom().length)
 check('older characters get an entrance', walkOnOf({ theme: 'cyber' }) === 'lights' && walkOnOf({ theme: '?' }) === 'classic' && walkOnOf({ theme: 'pub', walkOn: 'rock' }) === 'rock')
 
 // The highlights' camera: whatever was thrown, the tips are in the picture.

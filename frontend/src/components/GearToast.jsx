@@ -4,14 +4,15 @@ import { earnGear } from '../config/gear'
 
 const LASTS = 7000   // ms
 
-// Watches the game for special gear being earned, and says so.
+// Watches the game for special gear and walk-ons being earned, and says so.
 export default function GearToast({ game }) {
   const [gear, setGear] = useState([])
 
   // Deferred, like the other game watchers, so a dart's own update paints first.
   useEffect(() => {
     const timer = setTimeout(() => {
-      const fresh = earnGear(game)
+      // The result of a tour match names the walk-ons it earned by itself.
+      const fresh = earnGear(game).filter((g) => g.part !== 'walkOn' || !game.tour?.opened?.length)
       if (fresh.length) setGear((shown) => [...shown, ...fresh])
     }, 0)
     return () => clearTimeout(timer)
@@ -28,7 +29,7 @@ export default function GearToast({ game }) {
       {gear.length > 0 && (
         <div className="pointer-events-auto flex items-center gap-3 rounded-lg bg-sisal text-ink border-2 border-ink pl-4 py-2">
           <LockOpen className="w-5 h-5 shrink-0" />
-          <p><strong className="font-semibold">Unlocked: {gear.map((g) => g.name).join(', ')}.</strong> Wear it in the character creator.</p>
+          <p><strong className="font-semibold">Unlocked: {gear.map((g) => g.name).join(', ')}.</strong> Now in the character creator.</p>
           <button type="button" onClick={() => setGear([])} aria-label="Dismiss" className="w-11 h-11 grid place-items-center">
             <X className="w-5 h-5" />
           </button>

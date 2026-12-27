@@ -98,14 +98,18 @@ export default function PersonaEditor({ persona, onSave, onClose, save: keep, pl
   const [name, setName] = useState(persona?.name || '')
   const [bg, setBg] = useState(persona?.bg || CARD_COLOURS[1])
   const [theme, setTheme] = useState(persona?.theme || 'fanfare')
-  const [walkOn, setWalkOn] = useState(() => walkOnOf(persona))
-  const [watching, setWatching] = useState(false)
+  const [walkOn, setWalkOn] = useState(() => {
+    const own = walkOnOf(persona)
+    return !editing && lockedBy('walkOn', own) ? 'classic' : own
+  })
+  const [watching, setWatching] = useState(null)   // the entrance being played
   const [catchphrase, setCatchphrase] = useState(persona?.catchphrase || '')
 
   const change = (next) => { setPast((p) => [...p.slice(-59), look]); setLook(next) }
   const pick = (key) => (value) => { if (look[key] !== value) change({ ...look, [key]: value }) }
   // A saved character keeps the gear it was saved with.
   const lockFor = (key) => (option) => (editing && persona.look[key] === option ? null : lockedBy(key, option))
+  const entranceLock = (id) => (editing && walkOnOf(persona) === id ? null : lockedBy('walkOn', id))
   const undo = () => { setLook(past[past.length - 1]); setPast(past.slice(0, -1)) }
 
   const save = () => onSave?.((keep || saveCustomPersona)({
@@ -168,12 +172,18 @@ export default function PersonaEditor({ persona, onSave, onClose, save: keep, pl
                 <fieldset className="min-w-0">
                   <legend className={label}>Entrance</legend>
                   <div className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-2">
-                    {Object.entries(WALK_ONS).map(([id, [title, about]]) => (
-                      <button key={id} type="button" aria-pressed={walkOn === id}
-                        onClick={() => { setWalkOn(id); if (TUNE_FOR[id]) setTheme(TUNE_FOR[id]) }}
-                        className={`text-left px-3 py-2 rounded-md border ${walkOn === id ? 'bg-sisal border-sisal text-ink' : 'bg-baize border-line hover:border-mute'}`}>
+                    {Object.entries(WALK_ONS).map(([id, [title, about]]) => [id, title, about, entranceLock(id)]).map(([id, title, about, lock]) => (
+                      // A locked one can be watched, where there is a preview.
+                      <button key={id} type="button" aria-pressed={walkOn === id} disabled={!!lock && !Preview}
+                        onClick={() => { if (lock) { setWatching(id); return } setWalkOn(id); if (TUNE_FOR[id]) setTheme(TUNE_FOR[id]) }}
+                        className={`flex flex-col text-left px-3 py-2 rounded-md border ${walkOn === id ? 'bg-sisal border-sisal text-ink' : 'bg-baize border-line hover:border-mute'}`}>
                         <span className="block font-semibold">{title}</span>
                         <span className="block text-[0.9375rem] leading-tight">{about}</span>
+                        {lock && (
+                          <span className="block mt-1 text-[0.9375rem] leading-tight font-semibold text-sisal">
+                            <Lock className="inline w-3.5 h-3.5 -mt-0.5" /> {lock}{Preview && '. Click to watch it.'}
+                          </span>
+                        )}
                       </button>
                     ))}
                   </div>
@@ -184,7 +194,7 @@ export default function PersonaEditor({ persona, onSave, onClose, save: keep, pl
                     <select id="persona-theme" value={theme} onChange={(e) => setTheme(e.target.value)} className="field flex-1">
                       {Object.entries(TUNE_NAMES).map(([id, title]) => <option key={id} value={id}>{title}</option>)}
                     </select>
-                    {Preview && <button type="button" className="btn" onClick={() => setWatching(true)}><Play className="w-4 h-4" /> Watch the walk-on</button>}
+                    {Preview && <button type="button" className="btn" onClick={() => setWatching(walkOn)}><Play className="w-4 h-4" /> Watch the walk-on</button>}
                   </div>
                 </div>
                 <Swatches label="Card colour" colours={CARD_COLOURS} value={bg} onPick={setBg} />
@@ -194,7 +204,7 @@ export default function PersonaEditor({ persona, onSave, onClose, save: keep, pl
         </div>
       </div>
 
-      {watching && <Preview player={{ name: playerName || name || 'New Player', nick: name || 'New Player', look, cardBg: bg, theme, walkOn, catchphrase }} onClose={() => setWatching(false)} />}
+      {watching && <Preview player={{ name: playerName || name || 'New Player', nick: name || 'New Player', look, cardBg: bg, theme: watching === walkOn ? theme : TUNE_FOR[watching] ?? theme, walkOn: watching, catchphrase }} onClose={() => setWatching(null)} />}
 
       <div className="flex flex-wrap items-center gap-2 sticky bottom-0 -mx-5 sm:-mx-6 -mb-5 sm:-mb-6 px-5 sm:px-6 py-3 bg-panel border-t border-line">
         {editingCustom && (

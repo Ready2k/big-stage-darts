@@ -16,6 +16,14 @@ export const WALK_ONS = {
   local: ['Straight from the bar', 'House lights up, a stroll and a nod, pints raised'],
 }
 
+// Entrances that are earned on the tour: by opening a venue there, or by winning
+// the world final (`champion`). tour.opened() on the server says what has been
+// done; gear.js does the locking. The others are free from the start.
+export const WALK_ON_FROM = { party: 'club', pyro: 'medium', rock: 'medium', royal: 'large', techno: 'large', legend: 'champion' }
+// The names of the ones a list of those steps gives, for the result screens.
+export const walkOnsFrom = (steps = []) =>
+  Object.keys(WALK_ON_FROM).filter((id) => steps.includes(WALK_ON_FROM[id])).map((id) => WALK_ONS[id][0])
+
 // Saved as a character's `theme`: these were its walk-on themes from the start.
 export const TUNE_NAMES = {
   pub: 'Pub singalong', techno: 'Hard techno', riff: 'Garage rock', rockstar: 'Stadium rock', cyber: 'Neon pulse',

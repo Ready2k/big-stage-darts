@@ -65,7 +65,7 @@ The AI picks mode-appropriate targets (checkout solver for X01, close-then-score
 - Send **cheers and jibes** that pop up on the main screen and are read aloud (you can switch that off), and fix a misread dart without walking to the computer.
 
 ### 🎬 Cinematic broadcast mode
-- **Walk-ons**: eleven entrances and ten tunes to choose from, called by the announcer, for every player.
+- **Walk-ons**: eleven entrances, six of them earned on the tour, and ten tunes to choose from, called by the announcer, for every player.
 - **Four arenas**, from the front room to the big stage, with a crowd that follows the game, and celebrations for a leg, a set and the match.
 - Flanking **caricature art** for every player.
 - **Character creator**: build your own player from heads, hair, hats, clothes, hands, props and darts. Your own flights show up in the board too.

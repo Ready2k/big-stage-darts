@@ -1,7 +1,7 @@
 import Caricature from '../art/Caricature'
 import { CoachSays } from '../components/Drill'
 import { getAvatar } from '../config/avatars'
-import { gameTitle, signed, winStats } from '../gameInfo'
+import { gameTitle, newWalkOns, signed, winStats } from '../gameInfo'
 import Figures from './Figures'
 import { useAsk } from './useAsk'
 
@@ -29,7 +29,7 @@ export default function PhoneResult({ ask, name, party, game, avatars, mayStart,
       </div>
       <Figures items={winStats(game, shown)} />
       {rating && <p>Your friendly rating: <strong className="font-semibold">{rating[0]}</strong> ({signed(rating[1])})</p>}
-      {myTour && game.tour.says && <CoachSays text={`${game.tour.says[0]}. ${game.tour.says[1]}`} />}
+      {myTour && game.tour.says && <CoachSays text={`${game.tour.says[0]}. ${game.tour.says[1]}${newWalkOns(game)}`} />}
       {myTour && <button type="button" className="btn-go" onClick={onTour}>{game.tour.again ? 'Take your second chance' : 'Back to the tour'}</button>}
       {mayStart ? (
         <>

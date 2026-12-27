@@ -3,10 +3,18 @@
 import Avatar from './Avatar'
 import Dialog from './Dialog'
 import { COACH_NAME } from '../config/coach'
+import { lockedBy } from '../config/gear'
 import { tourId } from '../config/tour'
+import { WALK_ONS, WALK_ON_FROM } from '../config/walkons'
 
 const sentence = (s) => s[0].toUpperCase() + s.slice(1)
 const midSentence = (s) => s[0].toLowerCase() + s.slice(1)
+
+// What there is still to earn by opening a venue, or by winning the world final.
+function walkOnsToEarn(step) {
+  const names = Object.keys(WALK_ON_FROM).filter((id) => WALK_ON_FROM[id] === step && lockedBy('walkOn', id)).map((id) => WALK_ONS[id][0])
+  return names.length ? `${names.length > 1 ? 'new walk-ons' : 'a new walk-on'}: ${names.join(', ')}.` : null
+}
 
 export function Chance({ career }) {
   return (
@@ -36,6 +44,8 @@ export function Venue({ career, index, blocked, live, busy, error, onPlay, onLea
   const { night } = career
   const tonight = night?.venue === index
   const round = tonight ? night.round : 0
+  const forOpening = !v.open && walkOnsToEarn(v.id)
+  const forWinning = index === career.venues.length - 1 && walkOnsToEarn('champion')
   return (
     <section aria-label={v.name} className="rounded-lg bg-sisal text-ink p-5 sm:p-6 flex flex-col gap-3.5">
       <div>
@@ -58,6 +68,9 @@ export function Venue({ career, index, blocked, live, busy, error, onPlay, onLea
         })}
       </ol>
       <p>{v.won ? 'Won before' : 'Prize'}: {midSentence(v.prize)}. Winning it all is worth {v.points.at(-1)} points{v.points.length > 2 ? `, going out first ${v.points[0]}` : `, losing ${v.points[0]}`}.</p>
+      {(forOpening || forWinning) && (
+        <p>{forOpening && `Opening it earns ${forOpening} `}{forWinning && `Winning it all earns ${forWinning}`}</p>
+      )}
       <div className="flex flex-wrap items-center gap-3 mt-auto">
         {live ? <button type="button" className="btn-go" onClick={onBack}>Back to the match</button>
           : !v.open ? <p className="font-semibold text-lg">Opens in {v.at - career.points} points.</p>

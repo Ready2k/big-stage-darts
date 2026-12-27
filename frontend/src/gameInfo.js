@@ -2,6 +2,7 @@
 // broadcast view and the winner screen so they never disagree.
 
 import { startText } from './config/games.js'
+import { walkOnsFrom } from './config/walkons.js'
 
 const MODE = (game) => game?.mode ?? 'X01'
 
@@ -30,6 +31,12 @@ export function gameTitle(game) {
 }
 
 // A change in points, with its sign.
+// What a tour match has just unlocked, as a sentence to add to the coach's words.
+export function newWalkOns(game) {
+  const names = walkOnsFrom(game.tour?.opened)
+  return names.length ? ` New ${names.length > 1 ? 'walk-ons' : 'walk-on'} to pick: ${names.join(', ')}.` : ''
+}
+
 export const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : 'no change')
 
 // Whether this game is a tie in the cup, rather than a friendly played while a

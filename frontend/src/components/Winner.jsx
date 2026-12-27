@@ -6,7 +6,7 @@ import { wearKit } from '../config/looks'
 import { post } from '../config/api'
 import { COACH_LOOK, COACH_NAME } from '../config/coach'
 import { load } from '../config/storage'
-import { cupKit, gameTitle, isCupTie, rematchPayload, shortLabel, signed, winStats } from '../gameInfo'
+import { cupKit, gameTitle, isCupTie, newWalkOns, rematchPayload, shortLabel, signed, winStats } from '../gameInfo'
 
 // The end of a match, in both views. `onHighlights` shows the best moments again,
 // if there are any; `onReplay` (broadcast only) the winning dart.
@@ -72,7 +72,7 @@ export default function Winner({ game, avatarMap, onNavigate, onHighlights, onRe
         {game.tour?.says && (
           <div className="flex items-center gap-4 max-w-2xl">
             <Caricature look={COACH_LOOK} pose="idle" framing="bust" className="w-16 h-16 shrink-0" />
-            <p className="text-lg"><b>{COACH_NAME}: {game.tour.says[0]}.</b> {game.tour.says[1]}</p>
+            <p className="text-lg"><b>{COACH_NAME}: {game.tour.says[0]}.</b> {game.tour.says[1]}{newWalkOns(game)}</p>
           </div>
         )}
 
