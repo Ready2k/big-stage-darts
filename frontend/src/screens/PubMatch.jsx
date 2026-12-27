@@ -13,8 +13,8 @@ import { Arena } from '../cinematic/arena'
 import { sound } from '../cinematic/audio'
 import { toBoardDarts } from '../cinematic/geometry'
 import * as hall from '../cinematic/hall'
-import { pubNoise, roll } from '../cinematic/pubSounds'
-import { pubCalls, pubMood } from '../cinematic/pubSpeech'
+import { pubNoise, roll, whistle } from '../cinematic/pubSounds'
+import { pubCalls, pubMood, whistleCall } from '../cinematic/pubSpeech'
 import { ROOMS } from '../cinematic/rooms'
 import { post } from '../config/api'
 import { getAvatar } from '../config/avatars'
@@ -25,8 +25,9 @@ import { useIntroStage } from '../hooks/useIntroStage'
 import PubBoard from '../pub/PubBoard'
 import PubSide from '../pub/PubSide'
 import { COLOURS } from '../pub/geometry'
-import { HOW_TO, INSIDE_MAN, PITCH, WITH_PHONES, holeText } from '../pub/rules'
+import { INSIDE_MAN, PITCH, WITH_PHONES, holeText, howTo } from '../pub/rules'
 import { useAct } from '../pub/useAct'
+import { useCall } from '../pub/useCall'
 
 const CARD_SECS = 25     // how long the rules stay up when nobody is at this screen
 const RESULT_MS = 2600   // the last dart is looked at before the result
@@ -86,7 +87,7 @@ function RulesCard({ game, onStart, auto, onNavigate }) {
     <section aria-label="How to play" className="absolute inset-0 z-30 overflow-auto grid place-items-center bg-pit/80 p-4">
       <div className="animate-pop w-full max-w-3xl rounded-lg bg-sisal text-ink p-6 sm:p-9 flex flex-col gap-5">
         <div><h2 className="font-score font-bold text-6xl leading-none">{game.mode}</h2><p className="text-xl mt-2">{PITCH[game.mode]}</p></div>
-        <ol className="grid sm:grid-cols-2 gap-x-8 gap-y-3 text-lg leading-snug list-decimal pl-6">{HOW_TO[game.mode].map((r) => <li key={r}>{r}</li>)}</ol>
+        <ol className="grid sm:grid-cols-2 gap-x-8 gap-y-3 text-lg leading-snug list-decimal pl-6">{howTo(game).map((r) => <li key={r}>{r}</li>)}</ol>
         {extra && <p className="text-lg font-semibold">{extra}{game.table.watch ? ` ${INSIDE_MAN}` : ''}</p>}
         <div className="flex flex-wrap items-stretch gap-3">
           <button type="button" className="btn-go" onClick={onStart} autoFocus>Let’s play</button>
@@ -143,7 +144,18 @@ export default function PubMatch({ game, config, avatarMap, throwing, broadcast,
     if (game.over) sound.cheer(true)
   })
   useEffect(() => { if (cue[0]) speak() }, [cue])
-  useEffect(() => { if (moving && act.moment.path?.length > 1) roll(act.ms[0] / 1000) }, [moving, act])
+  useEffect(() => {
+    if (!moving) return
+    if (act.moment.path?.length > 1) roll(act.ms[0] / 1000)
+    if (act.moment.end !== 'herded') return
+    whistle()
+    const line = whistleCall(act.moment)
+    sound.say(line.text, line)
+  }, [moving, act])
+
+  // The sheepdog, for whoever throws, whether or not they have a phone.
+  const mayCall = !!table.may_whistle && !act && !card && !input.correcting && !game.paused && !players[game.current].is_ai
+  const dog = useCall(game, mayCall, (first, last) => post('/game/whistle', { first, last }))
 
   const [settled, setSettled] = useState(game.over)
   if (!game.over && settled) setSettled(false)
@@ -159,16 +171,17 @@ export default function PubMatch({ game, config, avatarMap, throwing, broadcast,
   const lastBy = lastThrower(game)
   const active = midVisit || !act ? game.current : act.moment.who
   // The last visit stays in the board until its darts are out, or something is thrown.
-  const thrown = midVisit ?? (dartsPulled(game) && !act ? [] : game.display_turn)
+  const herding = act?.moment.end === 'herded'
+  const thrown = herding ? [] : midVisit ?? (dartsPulled(game) && !act ? [] : game.display_turn)
   const onBoard = input.visit ?? { player: midVisit ? game.current : lastBy, darts: thrown }
   const look = getAvatar(avatarMap[players[onBoard.player ?? 0]?.name]).look
   const ownCameras = config.source !== 'autodarts'
-  const count = act && !midVisit ? game.display_turn.length : midVisit?.length ?? 0
+  const count = herding ? 0 : act && !midVisit ? game.display_turn.length : midVisit?.length ?? 0
 
   const next = players[game.current].name
-  const toThrow = game.paused ? 'Paused' : ownCameras && config.awaiting_clear ? 'Take out your darts.'
+  const toThrow = dog.asks ? dog.asks : game.paused ? 'Paused' : ownCameras && config.awaiting_clear ? 'Take out your darts.'
     : input.manual && input.onPick ? `${next} to throw. Click the board where the dart lands.` : `${next} to throw`
-  const says = moving || game.paused || !game.message ? null : game.message
+  const says = dog.call || moving || game.paused || !game.message ? null : game.message
 
   return (
     <div className="relative isolate min-h-dvh lg:h-dvh flex flex-col gap-3 p-3 sm:p-4">
@@ -200,7 +213,7 @@ export default function PubMatch({ game, config, avatarMap, throwing, broadcast,
         <div className="flex flex-col items-center gap-1 max-lg:order-1 lg:h-full min-h-0 justify-center">
           {game.mode === 'Crazy Golf' && <h2 className="heading">{holeText((act?.from ?? game).table)}<span className="ml-3 text-[#ffd98a]">Par {(act?.from ?? game).table.hole.par}</span></h2>}
           <div className={`w-full aspect-square rounded-full max-w-[min(92vw,38rem)] lg:max-w-none ${game.mode === 'Crazy Golf' ? 'lg:w-[min(50cqw,100cqh-2.5rem)]' : 'lg:w-[min(50cqw,100cqh)]'} ${input.correcting ? 'ring-4 ring-treble' : ''}`}>
-            <PubBoard game={moving && game.mode === 'Crazy Golf' ? before : game} act={act} darts={toBoardDarts(onBoard.darts, undefined, look)} onPick={act ? null : input.onPick} />
+            <PubBoard game={moving && game.mode === 'Crazy Golf' ? before : game} act={act} call={dog.call} darts={dog.call ? [] : toBoardDarts(onBoard.darts, undefined, look)} onPick={act ? null : dog.call ? dog.pick : input.onPick} />
           </div>
         </div>
         <aside className="max-lg:order-3 lg:max-h-full min-h-0 lg:overflow-y-auto text-lg flex flex-col gap-5 justify-center rounded-lg bg-baize/85 p-4"><PubSide game={before} /></aside>
@@ -212,6 +225,7 @@ export default function PubMatch({ game, config, avatarMap, throwing, broadcast,
             {says}{says && !game.over && !act && !table.voting && ' '}{!game.over && !act && !table.voting && <span className={says ? 'text-mute' : ''}>{toThrow}</span>}
           </p>
         )}
+        {mayCall && <button type="button" aria-pressed={!!dog.call} onClick={dog.call ? dog.close : dog.open} className={`btn shrink-0 min-h-12 ${dog.call ? 'bg-sisal border-sisal text-ink' : ''}`}>{dog.call ? 'Leave the dog' : 'Call the sheepdog'}</button>}
         {ownCameras && config.cameras_present && dialog !== 'cameras' && (
           <div className="relative shrink-0">
             <StreamViewer scriptName="detect" interactive className="w-20 sm:w-24 aspect-video" />
@@ -223,7 +237,7 @@ export default function PubMatch({ game, config, avatarMap, throwing, broadcast,
       {card && <RulesCard game={game} auto={handsFree} onStart={() => setRead(true)} onNavigate={onNavigate} />}
       {table.voting && !input.correcting && <Voting game={game} onNavigate={onNavigate} />}
       {dialog === 'cameras' && <CameraDialog kind="detect" onClose={() => setDialog(null)} />}
-      {dialog === 'rules' && <Dialog title={game.mode} onClose={() => setDialog(null)}><ol className="list-decimal pl-6 flex flex-col gap-2 text-lg">{HOW_TO[game.mode].map((r) => <li key={r}>{r}</li>)}</ol></Dialog>}
+      {dialog === 'rules' && <Dialog title={game.mode} onClose={() => setDialog(null)}><ol className="list-decimal pl-6 flex flex-col gap-2 text-lg">{howTo(game).map((r) => <li key={r}>{r}</li>)}</ol></Dialog>}
     </div>
   )
 }

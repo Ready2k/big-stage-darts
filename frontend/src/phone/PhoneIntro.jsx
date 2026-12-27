@@ -3,6 +3,7 @@ import Wheel from '../components/Wheel'
 import { SPIN_MS, useWheel } from '../hooks/useWheel'
 import { allSpun, gameTitle } from '../gameInfo'
 import PhonePub from './PhonePub'
+import PhoneRules, { RulesList } from './PhoneRules'
 import PhoneEnd from './PhoneEnd'
 import { useAsk } from './useAsk'
 
@@ -44,6 +45,7 @@ function KillerNumber({ ask, name, game, mayControl }) {
           </li>
         ))}
       </ul>
+      <PhoneRules game={game} />
       <div className="mt-auto w-full flex flex-col gap-2">
         {error && <p role="alert" className="font-semibold">{error}</p>}
         {me && number === null ? (
@@ -67,18 +69,19 @@ export default function PhoneIntro(props) {
   // Barrels can be hidden, and tips read, while the rules are on the main screen.
   const busyHands = ['Barrel Hunt', 'The Cellar Job'].includes(game.mode) && game.players.some((p) => p.name === name)
   return (
-    <div className={`flex flex-col flex-1 ${busyHands ? 'gap-4' : 'text-center'}`}>
-      <div className={busyHands ? '' : 'm-auto flex flex-col gap-3'}>
+    <div className="flex flex-col flex-1 gap-4">
+      <div>
         <h1 className="title">{walking ? (walking === name ? 'You’re walking on!' : `${walking} is walking on`) : gameTitle(game)}</h1>
-        <p className="text-lg text-mute">{walking === name && walking ? 'This one is all yours. Take a bow.' : 'The players and the rules are on the main screen.'}</p>
+        <p className="text-lg text-mute">{walking && walking === name ? 'This one is all yours. Take a bow.' : `${game.players[game.current].name === name ? 'You throw' : `${game.players[game.current].name} throws`} first.`}</p>
       </div>
-      {busyHands && <PhonePub ask={ask} name={name} party={party} game={game} />}
-      {error && <p role="alert" className="font-semibold mb-2">{error}</p>}
+      {error && <p role="alert" className="font-semibold">{error}</p>}
       {mayControl && (
-        <button type="button" className="btn-go w-full mt-auto" disabled={busy} onClick={() => send('go', { stage: 'cards' })}>
+        <button type="button" className="btn-go w-full" disabled={busy} onClick={() => send('go', { stage: 'cards' })}>
           {game.mode === 'Killer' ? 'Spin for numbers' : 'Let’s play'}
         </button>
       )}
+      {busyHands && <PhonePub ask={ask} name={name} party={party} game={game} />}
+      <section aria-label="How to play" className="rounded-lg bg-panel p-4"><h2 className="heading mb-2">How to play {walking ? gameTitle(game) : ''}</h2><RulesList game={game} /></section>
       {mayControl && <PhoneEnd ask={ask} className="mt-2" />}
     </div>
   )

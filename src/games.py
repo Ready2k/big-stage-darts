@@ -1203,7 +1203,7 @@ def create_game(mode, players, **opts):
     legs = opts.get("legs_to_win", 1) or 1
     sets = opts.get("sets_to_win", 1) or 1
     m = (mode or "").strip().lower()
-    pub = pub_games.create(mode, players, **{k: opts.get(k) for k in ("seed", "phones", "rounds", "cups", "sleeper", "inside")})
+    pub = pub_games.create(mode, players, **{k: opts.get(k) for k in ("seed", "phones", "rounds", "cups", "sleeper", "inside", "reach")})
     if pub is not None:
         return pub
     if m in ("around the clock", "around-the-clock", "atc", "clock"):

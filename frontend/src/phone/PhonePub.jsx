@@ -3,12 +3,15 @@ import { useEffect, useState } from 'react'
 import Segmented from '../components/Segmented'
 import { step } from '../gameInfo'
 import { MyCellar } from '../pub/Barrels'
-import { Course, MiniGreen } from '../pub/Course'
-import { Field, MiniField } from '../pub/Field'
+import { MiniGreen } from '../pub/Course'
+import { FieldNumbers, MiniField } from '../pub/Field'
 import { Code, CouldBe, Landlord } from '../pub/Safe'
 import { MiniDial } from '../pub/dial'
 import { COLOURS } from '../pub/geometry'
 import { barrelName, holeText } from '../pub/rules'
+import { FlockScene, GolfScene } from '../pub/scenes'
+import { useAct } from '../pub/useAct'
+import { useCall } from '../pub/useCall'
 import { useAsk } from './useAsk'
 
 // Only the server knows it and only this phone may see it, so it is asked for
@@ -25,14 +28,14 @@ function useSecret(ask, game, starts) {
 }
 
 function Golf({ game, index, busy, error, send }) {
-  const { table, players } = game
-  const mine = table.movers.includes(index)
-  const balls = players.map((p, i) => ({ at: p.state.ball, i, quiet: i !== game.current })).filter((b) => !players[b.i].state.done)
+  const act = useAct(game)
+  const { table } = act?.from ?? game
+  const mine = !act && table.movers.includes(index)
   return (
     <section className="flex flex-col gap-2">
       <h2 className="heading">{holeText(table)}, par {table.hole.par}</h2>
       <MiniDial label={`The hole${mine ? '. Tap to move the dog' : ''}`} onTap={mine && !busy ? (x, y) => send('do', { do: 'dog', x, y }) : null}>
-        <MiniGreen /><Course hole={table.hole} size={table.cups[players[index]?.state.cup ?? 'pint']} dog={table.dog} balls={balls} />
+        <MiniGreen /><GolfScene game={game} act={act} />
       </MiniDial>
       {error && <p role="alert" className="font-semibold">{error}</p>}
       <p className="text-mute text-center">{mine ? 'Tap the course to move the dog, once a hole.' : index >= 0 && index !== game.current ? 'You’ve moved the dog on this hole.' : 'Aim your dart at where the ball should stop.'}</p>
@@ -100,12 +103,21 @@ function Barrels({ game, index, secret, busy, error, send }) {
   )
 }
 
-const Flock = ({ game }) => (
-  <section className="flex flex-col gap-2">
-    <h2 className="heading">Round {Math.min(game.round, game.table.rounds)} of {game.table.rounds}</h2>
-    <MiniDial label="The field"><MiniField /><Field sheep={game.table.sheep} posts={game.table.posts} /></MiniDial>
-  </section>
-)
+function Flock({ game, index, busy, error, send }) {
+  const act = useAct(game)
+  const may = game.table.may_whistle && game.current === index && !game.paused && !act
+  const { call, open, close, pick, asks } = useCall(game, may, (first, last) => send('do', { do: 'herd', first, last }))
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="heading">Round {Math.min(game.round, game.table.rounds)} of {game.table.rounds}</h2>
+      {may && <button type="button" disabled={busy} aria-pressed={!!call} onClick={call ? close : open} className={`btn min-h-12 text-lg ${call ? 'bg-sisal border-sisal text-ink' : ''}`}>{call ? 'Leave the dog' : 'Call the sheepdog'}</button>}
+      {asks && <p role="status" className="font-semibold text-center">{asks}</p>}
+      <MiniDial label="The field" onTap={call && !busy ? pick : null}><MiniField /><FlockScene game={game} act={act} call={call} />{call && <FieldNumbers />}</MiniDial>
+      {error && <p role="alert" className="font-semibold">{error}</p>}
+      {may && !call && <p className="text-mute text-center">Before your first dart, once a turn: the dog drives sheep in from the edge.</p>}
+    </section>
+  )
+}
 
 const PANELS = { 'Crazy Golf': Golf, 'The Cellar Job': Cellar, 'Barrel Hunt': Barrels, 'Woolly Jumpers': Flock }
 

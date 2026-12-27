@@ -5,7 +5,7 @@ import { GREENS } from './skins'
 
 export const MiniGreen = () => <><circle r="172" fill={GREENS[0]} stroke="#6d4326" strokeWidth="4" />{SEGMENTS.map((n, i) => i % 2 === 1 && <path key={n} d={wedgeOf(n)} fill={GREENS[1]} />)}</>
 
-export function SleepingDog({ awake }) {
+export function SleepingDog() {
   return (
     <g stroke={INK} strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round">
       <ellipse cx="1" cy="3" rx="22" ry="17" fill="rgba(0,0,0,.28)" stroke="none" />
@@ -16,8 +16,7 @@ export function SleepingDog({ awake }) {
       <path d="M-6,-8C-1,-13 6,-7 3,1C-1,2 -5,-2 -6,-8Z" fill="#7d4c2e" />
       <path d="M-16,-1C-21,-4 -20,5 -16,7Z" fill="#7d4c2e" />
       <ellipse cx="-9" cy="10" rx="3" ry="2.2" fill={INK} />
-      {awake ? <><circle cx="-12" cy="2" r="1.6" fill={INK} /><circle cx="-5" cy="2" r="1.6" fill={INK} /><path d="M-26,6l-7,2M-25,12l-6,5M-26,0l-7,-3" /></>
-        : <><path d="M-14,2q2,2 4,0M-7,2q2,2 4,0" fill="none" /><text x="-20" y="-16" className="pub-zzz">z</text><text x="-28" y="-24" className="pub-zzz">z</text></>}
+      <path d="M-14,2q2,2 4,0M-7,2q2,2 4,0" fill="none" /><text x="-20" y="-16" className="pub-zzz">z</text><text x="-28" y="-24" className="pub-zzz">z</text>
     </g>
   )
 }
@@ -37,8 +36,8 @@ function SpilledPint({ x, y, r }) {
 }
 
 // `balls` is a list of { at, i, quiet }: whose ball lies where. `size` is the cup
-// of whoever throws, as [how close drops, the mat]. `track` is a rolled path.
-export function Course({ hole, size, dog, awake, balls = [], track }) {
+// of whoever throws, as [how close drops, the mat]. No `dog` while it runs about. `track` is a rolled path.
+export function Course({ hole, size, dog, balls = [], track }) {
   const [cup, mat] = size
   return (
     <g pointerEvents="none">
@@ -56,7 +55,7 @@ export function Course({ hole, size, dog, awake, balls = [], track }) {
         </g>
       ))}
       {track && <path d={'M' + track.map(([x, y]) => `${x},${-y}`).join('L')} fill="none" stroke="#fff" strokeWidth="2.6" strokeDasharray="2 7" strokeLinecap="round" opacity=".85" />}
-      <g className="pub-glide" style={{ transform: `translate(${dog[0]}px, ${-dog[1]}px)` }}><SleepingDog awake={awake} /></g>
+      {dog && <g className="pub-glide" style={{ transform: `translate(${dog[0]}px, ${-dog[1]}px)` }}><SleepingDog /></g>}
       {balls.map((b) => (
         <g key={b.i} opacity={b.quiet ? 0.55 : 1} transform={`translate(${b.at[0]} ${-b.at[1]})`}>
           <ellipse cx="2" cy="3" rx="8" ry="6" fill="rgba(0,0,0,.35)" /><circle r="7.5" fill="#fff" stroke={COLOURS[b.i]} strokeWidth="3.4" /><circle r="9.3" fill="none" stroke={INK} strokeWidth="1.2" />
@@ -66,9 +65,11 @@ export function Course({ hole, size, dog, awake, balls = [], track }) {
   )
 }
 
-// The ball along its path. Remount it (with a key) for another roll.
-export function Rolling({ path, ms, children }) {
-  const [ball, setBall] = useState(path[0])
+// Something along a path, slowing down like a ball or `steady` like a dog. Its
+// child gets the place and { leg, left, done }: how many points it has passed,
+// whether it faces left, and whether it is there. Remount it (with a key) for another go.
+export function Rolling({ path, ms, steady, children }) {
+  const [{ ball, ...how }, setBall] = useState({ ball: path[0], leg: 0, left: path[1]?.[0] < path[0][0], done: false })
   const from = useRef(null)
   useEffect(() => {
     const lens = lengths(path), all = lens.reduce((a, b) => a + b, 0)
@@ -76,14 +77,16 @@ export function Rolling({ path, ms, children }) {
     const step = (t) => {
       from.current ??= t
       const u = Math.min(1, (t - from.current) / ms)
-      let go = (1 - (1 - u) ** 2) * all, i = 0
+      let go = (steady ? u : 1 - (1 - u) ** 2) * all, i = 0
       while (i < lens.length - 1 && go > lens[i]) go -= lens[i++]
       const k = lens[i] ? Math.min(1, go / lens[i]) : 1, a = path[i], b = path[i + 1] ?? a
-      setBall([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k])
+      setBall({ ball: [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], leg: i, left: b[0] < a[0], done: u >= 1 })
       if (u < 1) raf = requestAnimationFrame(step)
     }
     raf = requestAnimationFrame(step)
     return () => cancelAnimationFrame(raf)
-  }, [path, ms])
-  return children(ball)
+  // The path is worked out anew on every drawing, but it is the same one until a remount.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ms])
+  return children(ball, how)
 }

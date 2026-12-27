@@ -47,6 +47,7 @@ GAME_CONFIG = {
     "lives":       None,     # Killer lives per player
     "killer_in":   "marks",  # Killer arming: "double" (Hard) | "marks" (Standard)
     "cups":        None,     # Crazy Golf: {player name: "bucket" | "pint" | "thimble"}
+    "reach":       None,     # Woolly Jumpers: numbers the sheepdog runs past, 11 | 6 | 0 (no dog)
     "sleeper":     None,     # The Cellar Job: "heavy" | "snoring" | "light"
     "inside":      None,     # The Cellar Job: whether somebody works for the landlord
     "legs_to_win": 3,
@@ -75,7 +76,7 @@ def new_game(venue=None, limit=True, phones=(), **overrides):
             legs_to_win=GAME_CONFIG["legs_to_win"],
             sets_to_win=GAME_CONFIG["sets_to_win"],
             phones=phones,
-            **{k: GAME_CONFIG[k] for k in ("cups", "sleeper", "inside")},
+            **{k: GAME_CONFIG[k] for k in ("cups", "sleeper", "inside", "reach")},
         )
         if alt is not None:
             GAME = alt

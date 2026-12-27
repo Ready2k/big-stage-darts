@@ -190,7 +190,9 @@ class Party:
                       "handicap": False, "plays": {},
                       # Crazy Golf: holes, and each player's cup. The Cellar Job: how deep the
                       # landlord sleeps, and whether there may be an inside man.
-                      "holes": 9, "cups": {}, "sleeper": "snoring", "inside": True}
+                      "holes": 9, "cups": {}, "sleeper": "snoring", "inside": True,
+                      # Woolly Jumpers: how many numbers the sheepdog can run past, 0 for no dog.
+                      "reach": 11}
         self.code = None
         self.addresses = []
         self.port = None
@@ -383,7 +385,7 @@ class Party:
     def change_setup(self, data):
         s = dict(self.setup)
         for key, allowed in (("mode", MODES), ("level", LEVELS), ("best_of", BEST_OF), ("sets", BEST_OF),
-                             ("venue", venues.VENUES), ("holes", HOLES), ("sleeper", pub_games.SLEEPERS)):
+                             ("venue", venues.VENUES), ("holes", HOLES), ("reach", pub_games.REACHES), ("sleeper", pub_games.SLEEPERS)):
             if key in data:
                 if isinstance(data[key], bool) or not isinstance(data[key], (str, int)) or data[key] not in allowed:
                     raise HTTPException(400, f"unknown {key}")
@@ -436,7 +438,7 @@ class Party:
                   "sets_to_win": math.ceil(s["sets"] / 2) if s["best_of"] > 1 else 1,
                   **MODES[s["mode"]], "players": players, "venue": s["venue"]}
         if s["mode"] in pub_games.GAMES:
-            config.update(legs_to_win=1, sets_to_win=1, cups=s["cups"], sleeper=s["sleeper"], inside=s["inside"])
+            config.update(legs_to_win=1, sets_to_win=1, cups=s["cups"], sleeper=s["sleeper"], inside=s["inside"], reach=s["reach"])
         if s["mode"] == "Crazy Golf":
             config["rounds"] = s["holes"]
         self._begin(config)
@@ -803,6 +805,8 @@ def _move(data):
             return action, {"x": round(x, 1), "y": round(y, 1)}
     elif action == "barrel" and None not in (whole("barrel"), whole("n")):
         return action, {"barrel": data["barrel"], "n": data["n"]}
+    elif action == "herd" and None not in (whole("first"), whole("last")):
+        return action, {"first": data["first"], "last": data["last"]}
     elif action == "vote" and whole("player") is not None:
         return action, data["player"]
     raise HTTPException(400, "unknown move")
@@ -810,14 +814,15 @@ def _move(data):
 
 @app.post("/api/do")
 async def do(request: Request, phone=Depends(_me)):
-    """Move the dog, a barrel of your own, or vote. The game says whether it's allowed."""
+    """Move the dog, a barrel of your own, send the sheepdog, or vote. The game says whether it's allowed."""
     action, data = _move(await _body(request))
     with detect.GAME_LOCK:
         game = detect.GAME
         done = getattr(game, "pub", False) and game.do(phone.name, action, data)
     if not done:
         raise HTTPException(409, {"dog": "The dog can’t lie there. Give the cup and the balls some room.",
-                                  "barrel": "It can’t go there."}.get(action, "You can’t do that right now."))
+                                  "barrel": "It can’t go there.",
+                                  "herd": "The dog can’t run there now."}.get(action, "You can’t do that right now."))
     return {"ok": True}
 
 

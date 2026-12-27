@@ -1,6 +1,7 @@
 """Crazy Golf, The Cellar Job, Barrel Hunt and Woolly Jumpers (src/pub_games.py).
 Run from the repo root: python3 tests/test_pub_games.py"""
 import json
+import math
 import random
 import sys
 from pathlib import Path
@@ -54,6 +55,7 @@ check("in a pint, the ball stays", (g.moment["end"], g.players[1].state["ball"])
 at(g, 300, 0)
 check("off the board, the ball stays", (g.moment["end"], g.players[1].state["strokes"]), ("miss", 2))
 at(g, 40, -100)
+check("the woken dog lies down somewhere else", g.moment["dog_from"] != g.moment["dog_to"] == g.dog)
 check("the dog takes it back to the tee", (g.moment["end"], g.players[1].state["ball"]), ("dog", [-120, -70]))
 hole = pub.HOLES[0]
 path, end = pub.roll(hole, None, (-60, -60), (-60, 60))
@@ -200,6 +202,33 @@ check("penned", (g.moment["end"], g.players[0].score, g.moment["caught"]), ("pen
 check("and new ones come in", (len(g.sheep), sorted(s["kind"] for s in g.sheep), g.posts), (2, ["black", "white"], []))
 at(g, 0, 150), at(g, 300, 0), at(g, -130, -90)
 check("a post over the hedge leaves a gap", (g.moment["end"], g.over, g.winner.name), ("gap", True, "Ann"))
+
+check("20 round to 3 is eleven numbers", pub.run_of(20, 3), [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3])
+check("the short way round", (pub.run_of(1, 5), pub.run_of(3, 20)[1]), ([1, 20, 5], 19))
+edge = [{"id": 0, "kind": "white", "x": 150, "y": 0}, {"id": 1, "kind": "white", "x": -150, "y": 0}, {"id": 2, "kind": "white", "x": 40, "y": 0}]
+came = pub.herd(edge, 20, 3)
+check("the sheepdog brings in the ones it passes", (math.hypot(came[0]["x"], came[0]["y"]) < 100, came[1:]), (True, edge[1:]))
+check("and along with it", (came[0]["y"] < 0, pub.herd(edge, 3, 20)[1]["y"] > 0, pub.herd(edge, 10, 13)[0]["y"] > 0), (True, True, True))
+g = make("Woolly Jumpers", rounds=2)
+g.sheep = [dict(s) for s in edge]
+whistle = lambda who, a, b: g.do(who, "herd", {"first": a, "last": b})
+check("only whoever throws may call it", whistle("Bo", 20, 3), False)
+check("not to the same number", whistle("Ann", 20, 20), False)
+check("once a turn", (whistle("Ann", 20, 3), whistle("Ann", 20, 3), g.moment["came"]), (True, False, 1))
+after = [dict(s) for s in g.sheep]
+at(g, 0, -150)
+herded = g.to_dict()["table"]
+g.correct_dart(1, score_detail(0, -150), (0, -150))
+check("a corrected dart leaves the dog's work alone", g.to_dict()["table"], herded)
+g.undo()
+check("and so does undo", (g.sheep, g.may_whistle()), (after, False))
+at(g, 0, -150)
+check("not after a dart", g.may_whistle(), False)
+at(g, 5, -150), at(g, 0, -140)
+check("the next player has a dog of their own", (g.current, g.may_whistle()), (1, True))
+g = make("Woolly Jumpers", reach=6)
+check("hard: six numbers", (whistle("Ann", 20, 10), whistle("Ann", 20, 6)), (False, True))
+check("no dog", (make("Woolly Jumpers", reach=0).may_whistle(), make("Woolly Jumpers", reach=6).rules()["reach"]), (False, 6))
 
 print("all of them")
 rng = random.Random(3)

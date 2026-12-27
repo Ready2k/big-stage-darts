@@ -419,6 +419,7 @@ async def new_game(request: Request):
         killer_in=cfg.get("killer_in"),
         cups=cfg.get("cups") if isinstance(cfg.get("cups"), dict) else {},
         sleeper=cfg.get("sleeper"),
+        reach=cfg.get("reach"),
         inside=cfg.get("inside") is not False,
         phones=[p.name for p in party.phones],
         double_out=cfg.get("double_out"),
@@ -504,6 +505,21 @@ def game_secret(name: str):
         g = detect.GAME
         ok = getattr(g, "mode", "") == "Barrel Hunt" and name not in g.phones
         return (g.secret_for(name) if ok else None) or {}
+
+
+@app.post("/api/game/whistle")
+async def whistle(request: Request):
+    """Woolly Jumpers: whoever is throwing sends the sheepdog from one number to
+    another, `{first, last}`. For players without a phone."""
+    data = await _json_object(request)
+    first, last = data.get("first"), data.get("last")
+    with detect.GAME_LOCK:
+        g = detect.GAME
+        ok = (getattr(g, "mode", "") == "Woolly Jumpers" and type(first) is int and type(last) is int
+              and not g.player.is_ai and g.do(g.player.name, "herd", {"first": first, "last": last}))
+    if not ok:
+        raise HTTPException(409, "The dog can’t run there now.")
+    return {"ok": True}
 
 
 @app.post("/api/game/pause")

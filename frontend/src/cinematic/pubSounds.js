@@ -22,11 +22,12 @@ const knock = () => { tone(260, 120, 0.12, 'triangle', 0.55); tone(240, 110, 0.1
 const crash = () => { knock(); tone(120, 40, 0.35, 'sawtooth', 0.22, 0.1) }
 const plop = () => { tone(900, 260, 0.1, 'sine', 0.35); tone(300, 180, 0.16, 'triangle', 0.3, 0.1) }
 const woof = () => { tone(330, 120, 0.13, 'sawtooth', 0.22); tone(300, 110, 0.15, 'sawtooth', 0.22, 0.24) }
+export const whistle = () => { tone(1500, 2600, 0.16, 'sine', 0.2); tone(2600, 1700, 0.28, 'sine', 0.2, 0.18); tone(330, 120, 0.13, 'sawtooth', 0.2, 0.6); tone(300, 110, 0.15, 'sawtooth', 0.2, 0.8) }
 const hum = () => [330, 294, 262].forEach((f, i) => tone(f, f * 0.99, 0.5, 'sine', 0.16, i * 0.4))
 const baa = () => [0, 1, 2, 3, 4].forEach((i) => tone(i % 2 ? 390 : 430, i % 2 ? 370 : 410, 0.09, 'sawtooth', 0.09, i * 0.075))
 const NOISES = {
   in: plop, mat: plop, dog: woof, 'dog-moved': woof, beer: drip, open: click, safe: click, hot: click, warm: click, cold: click, clang, hush: hum, woken: clang, miss: clang,
-  smashed: crash, cracked: knock, patched: knock, own: knock, drip, dry: knock, pen: baa, ram: crash, post: knock,
+  smashed: crash, cracked: knock, patched: knock, own: knock, drip, dry: knock, pen: baa, herded: baa, ram: crash, post: knock,
 }
 export const pubNoise = (moment) => NOISES[moment.end]?.()
 export const roll = (secs) => tone(140, 90, secs, 'triangle', 0.08)
