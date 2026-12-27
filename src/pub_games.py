@@ -141,6 +141,10 @@ class PubGame(BaseGame):
     def _table(self):
         return {}
 
+    def computer_move(self):
+        """Something the computer does instead of throwing yet. True when it did."""
+        return False
+
     def aim_at(self, spread):
         """Where a computer player who misses by `spread` mm throws."""
         return 0.0, 0.0
@@ -315,10 +319,13 @@ class GolfGame(PubGame):
         words = golf_words(s["strokes"], hole["par"])
         self.moment = {"end": end, "who": self.current, "path": [[round(v, 1) for v in q] for q in path], "hole": self.hole_no,
                        "strokes": s["strokes"], "done": s["done"], "holed": holed, "under": s["strokes"] - hole["par"]}
+        if end == "dog":        # it has a run with the ball, and lies down somewhere else
+            was, self.dog = self.dog, self._new_place("woken") or self.dog
+            self.moment.update(dog_from=was, dog_to=self.dog)
         return 0, {
             "in": f"{words} for {p.name}!",
             "mat": f"On the beer mat, so {p.name} taps in. {words}.",
-            "dog": f"{p.name} woke the dog! It carries the ball back to the tee.",
+            "dog": f"{p.name} woke the dog! It ran off with the ball, and dropped it on the tee.",
             "beer": f"Straight into somebody’s pint. {p.name} goes again from the same spot.",
             "miss": "Off the table! That’s a stroke, and the ball stays put.",
         }.get(end, f"{p.name} rolls it to {round(math.dist(ball, hole['cup']) / 10)} cm from the cup.") + (
@@ -356,13 +363,15 @@ class GolfGame(PubGame):
 
     def _wander(self):
         """With no phones to move it, the dog gets up by itself once a hole."""
-        r = self._chance("dog")
-        for _ in range(40):
-            x, y = r.uniform(-140, 140), r.uniform(-140, 140)
-            if self._room_for_dog(x, y):
-                self.dog, self.dog_moved = (round(x), round(y)), [-1]
-                self.message += " The dog finds a new spot."
-                return
+        place = self._new_place("dog")
+        if place:
+            self.dog, self.dog_moved = place, [-1]
+            self.message += " The dog finds a new spot."
+
+    def _new_place(self, what):
+        r = self._chance(what)
+        places = ((round(r.uniform(-140, 140)), round(r.uniform(-140, 140))) for _ in range(40))
+        return next((q for q in places if math.dist(q, self.dog) > 60 and self._room_for_dog(*q)), None)
 
     def mode_label(self):
         return "Crazy Golf"
@@ -809,6 +818,32 @@ def frighten(sheep, post):
     return after
 
 
+REACHES = (11, 6, 0)    # numbers the sheepdog can run past: easy, hard, no dog
+HERD_FROM = 60          # sheep nearer the bull than this stay where they are
+
+
+def run_of(first, last):
+    """The numbers the dog runs past, in order: the short way round, and
+    clockwise when both ways are as long."""
+    d = turns(first, last)
+    start = SEGMENTS.index(first)
+    return [bay(start + (i if d > 0 else -i)) for i in range(abs(d) + 1)]
+
+
+def herd(sheep, first, last):
+    """The flock after the dog has run round the edge: whoever is outside, by one
+    of the numbers it passed, comes in towards the middle and a little along with it."""
+    passed, way = set(run_of(first, last)), 1 if turns(first, last) > 0 else -1
+    after = []
+    for s in sheep:
+        d, a = math.hypot(s["x"], s["y"]), math.atan2(s["x"], s["y"])
+        if d > HERD_FROM and bay(round(math.degrees(a) / 18)) in passed:
+            d, a = HERD_FROM + (d - HERD_FROM) * 0.3, a + way * math.radians(9)
+            s = {**s, "x": round(d * math.sin(a), 1), "y": round(d * math.cos(a), 1)}
+        after.append(s)
+    return after
+
+
 def penned(sheep, posts):
     """(who is in the pen, what it scores). A ram inside knocks it all down."""
     caught = [s for s in sheep if inside(posts, s["x"], s["y"])]
@@ -819,22 +854,24 @@ def penned(sheep, posts):
 
 class FlockGame(PubGame):
     """Three darts are three fence posts. The first two send sheep running, the
-    third closes the pen, and what is inside scores."""
+    third closes the pen, and what is inside scores. Before their first dart a
+    player can send the sheepdog round the edge, once a turn."""
 
     mode = "Woolly Jumpers"
-    _undo_also = PubGame._undo_also + ("sheep", "posts", "next_id", "rounds")
+    _undo_also = PubGame._undo_also + ("sheep", "posts", "next_id", "rounds", "whistled")
 
-    def __init__(self, player_names, rounds=8, **kw):
+    def __init__(self, player_names, rounds=8, reach=11, **kw):
         self.rounds = self.asked = rounds or 8
+        self.reach = reach if reach in REACHES else 11
         super().__init__(player_names, **kw)
 
     def _init_players(self):
-        self.sheep, self.posts, self.next_id = [], [], 0
+        self.sheep, self.posts, self.next_id, self.whistled = [], [], 0, False
         for p in self.players:
             p.state = {"best": 0, "penned": 0}
 
     def rules(self):
-        return {"rounds": self.asked}       # a tie adds rounds
+        return {"rounds": self.asked, "reach": self.reach}      # a tie adds rounds
 
     def _deal(self):
         self._let_in(FLOCK)
@@ -861,6 +898,38 @@ class FlockGame(PubGame):
             x, y = _keep_in(r.gauss(s["x"], step), r.gauss(s["y"], step))
             moved.append({**s, "x": round(x, 1), "y": round(y, 1)})
         self.sheep = moved
+
+    # ── the sheepdog ──
+
+    def may_whistle(self):
+        return self.reach > 0 and not self.whistled and not self.posts and not self.over
+
+    def _allowed(self, move):
+        d = move["data"]
+        return (move["do"] == "herd" and move["who"] == self.current and self.may_whistle()
+                and d["first"] in SEGMENTS and d["last"] in SEGMENTS and d["first"] != d["last"]
+                and len(run_of(d["first"], d["last"])) <= self.reach)
+
+    def _move(self, move):
+        first, last = move["data"]["first"], move["data"]["last"]
+        before, self.sheep = self.sheep, herd(self.sheep, first, last)
+        came = sum(a != b for a, b in zip(before, self.sheep))
+        self.whistled = True
+        self.moment = {"end": "herded", "who": move["who"], "run": run_of(first, last), "came": came}
+        self.message = (f"{self.players[move['who']].name} whistles! The dog runs from {first} to {last}, and "
+                        + (f"{came} {'sheep comes' if came == 1 else 'sheep come'} in." if came else "no sheep takes any notice."))
+
+    def computer_move(self):
+        """Send the dog where it brings in the most, if that is worth it."""
+        if not self.may_whistle():
+            return False
+        def worth(k):
+            after = herd(self.sheep, bay(k), bay(k + self.reach - 1))
+            return sum(WORTH[a["kind"]] for a, b in zip(self.sheep, after) if a != b)
+        k = max(range(20), key=worth)
+        return worth(k) >= 4 and self.do(self.player.name, "herd", {"first": bay(k), "last": bay(k + self.reach - 1)})
+
+    # ── darts ──
 
     def _apply(self, p, hit):
         post = self._landed
@@ -897,7 +966,7 @@ class FlockGame(PubGame):
         gone = set(self.moment.get("caught", ())) if self.moment.get("end") == "pen" else ()
         kinds = [s["kind"] for s in self.sheep if s["id"] in gone]
         self.sheep = [s for s in self.sheep if s["id"] not in gone]
-        self.posts = []
+        self.posts, self.whistled = [], False
         self._graze()
         self._let_in(kinds)
 
@@ -913,7 +982,8 @@ class FlockGame(PubGame):
             self.winner = best[0]
 
     def _table(self):
-        return {"sheep": self.sheep, "posts": self.posts, "rounds": self.rounds, "pens": PENS[:2]}
+        return {"sheep": self.sheep, "posts": self.posts, "rounds": self.rounds, "pens": PENS[:2],
+                "reach": self.reach, "may_whistle": self.may_whistle()}
 
     def aim_at(self, spread):
         """Imagine pens round little groups of sheep, and go for the best one."""
@@ -950,11 +1020,11 @@ class FlockGame(PubGame):
 GAMES = {g.mode: g for g in (GolfGame, CellarGame, BarrelGame, FlockGame)}
 
 
-def create(mode, players, seed=None, phones=(), rounds=None, cups=None, sleeper=None, inside=None):
+def create(mode, players, seed=None, phones=(), rounds=None, cups=None, sleeper=None, inside=None, reach=None):
     """One of these games, by any spelling of its name, or None."""
     game = next((g for name, g in GAMES.items() if name.lower() == (mode or "").strip().lower()), None)
     if game is None:
         return None
-    rules = {GolfGame: {"rounds": rounds, "cups": cups}, FlockGame: {"rounds": rounds},
+    rules = {GolfGame: {"rounds": rounds, "cups": cups}, FlockGame: {"rounds": rounds, "reach": reach},
              CellarGame: {"sleeper": sleeper, "inside": inside}}.get(game, {})
     return game(players, seed=seed, phones=phones or (), **copy.deepcopy(rules))

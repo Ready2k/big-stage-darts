@@ -1,5 +1,6 @@
 // Woolly Jumpers: the dartboard is a field, and three darts are the fence.
-import { INK, SEGMENTS, wedgeOf } from './geometry'
+import { Num } from './dial'
+import { INK, SEGMENTS, runLength, wedgeOf } from './geometry'
 import { GRASS } from './skins'
 
 export const MiniField = () => <><circle r="172" fill={GRASS[0]} stroke="#355c2a" strokeWidth="4" />{SEGMENTS.map((n, i) => i % 2 === 1 && <path key={n} d={wedgeOf(n)} fill={GRASS[1]} />)}<circle r="15.9" fill="#5b93b8" /></>
@@ -21,6 +22,17 @@ export function Sheep({ kind, happy }) {
     </g>
   )
 }
+
+// Where the sheepdog can run, while somebody picks: from anywhere, or from `first`.
+export const RunMarks = ({ first, reach }) => (
+  <g pointerEvents="none">
+    {SEGMENTS.map((n) => {
+      const fill = n === first ? 'rgba(242,230,198,.85)' : first === null || runLength(first, n) <= reach ? 'rgba(242,230,198,.28)' : 'rgba(10,20,8,.5)'
+      return <path key={n} d={wedgeOf(n, 107, 170)} fill={fill} stroke="rgba(30,60,20,.5)" />
+    })}
+  </g>
+)
+export const FieldNumbers = () => <g pointerEvents="none" stroke="#21401b" strokeWidth="5" paintOrder="stroke" strokeLinejoin="round">{SEGMENTS.map((n) => <Num key={n} n={n} r={154} size={24} fill="#f2e6c6" />)}</g>
 
 const Post = ({ at: [x, y] }) => <path d={`M${x},${-y + 3}v-17`} stroke={INK} strokeWidth="8" strokeLinecap="round" />
 const Rail = ({ from, to }) => [4, -5].map((up) => (

@@ -31,6 +31,16 @@ export function gameTitle(game) {
   return `${game.start_score}, ${checkIn}${game.double_out ? 'double out' : 'straight out'}${game.handicap ? ', handicap' : ''}${legs}`
 }
 
+// Who throws after this visit, or undefined when there's nobody else.
+export function nextUp(game) {
+  const { players, current } = game
+  for (let i = 1; i < players.length; i++) {
+    const p = players[(current + i) % players.length]
+    if (!p.state?.out && !p.state?.done) return p
+  }
+  return undefined
+}
+
 // A change in points, with its sign.
 // What a tour match has just unlocked, as a sentence to add to the coach's words.
 export function newWalkOns(game) {

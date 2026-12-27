@@ -7,6 +7,8 @@ import { checkoutText, gameTitle, hasModeBoard, lastThrower, limitSoon, panelSco
 import DartPicker from './DartPicker'
 import FixDart from './FixDart'
 import PhonePub from './PhonePub'
+import PhoneRules from './PhoneRules'
+import PhoneTurn from './PhoneTurn'
 import Segmented from '../components/Segmented'
 import { useAsk } from './useAsk'
 
@@ -91,17 +93,17 @@ export default function PhoneMatch({ ask, name, party, game, avatars, mayControl
 
   return (
     <div className="flex flex-col gap-4 flex-1">
-      <p className="text-mute font-semibold -mb-2">{gameTitle(game)}</p>
+      <div className="flex items-center justify-between gap-3 -mb-1"><h1 className="text-mute font-semibold">{gameTitle(game)}</h1><PhoneRules game={game} className="shrink-0" /></div>
+      <PhoneTurn game={game} name={name} avatars={avatars} />
       {me && (
-        <section aria-label="Your score" className={`rounded-lg px-5 ${game.pub ? 'py-3 grid grid-cols-[1fr_auto] items-center gap-x-4' : 'py-4'} ${current === index ? 'bg-sisal text-ink' : 'bg-panel'}`}>
-          <h1 className="font-semibold text-lg">{game.paused ? 'Paused' : game.table?.voting ? 'He’s up!' : game.asking ? 'Nobody has finished' : current === index ? 'Your throw' : `${thrower.name} is throwing`}</h1>
+        <section aria-label="Your score" className={`rounded-lg px-5 ${game.pub ? 'py-3 grid grid-cols-[1fr_auto] items-center gap-x-4' : 'py-4'} bg-panel`}>
+          <h2 className="font-semibold text-lg">You</h2>
           {panelScore(game, me) !== '' && <p className={`font-score font-bold leading-[0.9] tabular-nums ${game.pub ? 'text-7xl col-start-2 row-start-1 row-span-2' : 'text-[clamp(96px,34vw,150px)]'}`}>{panelScore(game, me)}</p>}
           <p className="flex flex-wrap justify-between gap-x-4"><span>{subLine(game, me)}</span><Legs game={game} player={me} /></p>
           {limitSoon(game) && <p className="font-semibold mt-1">{limitSoon(game)}</p>}
           {finish && <p className="font-score font-bold text-2xl mt-1">Finish: {finish}</p>}
         </section>
       )}
-      {!me && <h1 className="title">{thrower.name} is throwing</h1>}
 
       {game.pub && <PhonePub ask={ask} name={name} party={party} game={game} />}
       {game.asking && !game.pub && (

@@ -281,6 +281,8 @@ def execute_ai_throw(game, level):
     Execute a throw for the AI, adding gaussian noise based on level,
     and pushing the hit to the game.
     """
+    if getattr(game, "pub", False) and game.computer_move():
+        return      # the dart comes next
     spread = spread_for(level)
     tx, ty = game.aim_at(spread) if getattr(game, "pub", False) else decide_target(game)
 
@@ -387,6 +389,8 @@ async def ai_loop():
 
                 execute_ai_throw(game, level)
                 detect.STATUS["game_gen"] += 1
+                if getattr(game, "pub", False) and game.moment.get("end") == "herded":
+                    stepped_up = False      # let the sheepdog finish its run
         except Exception as e:
             import traceback
             print(f"[AI] Error in ai_loop: {e}")

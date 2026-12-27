@@ -1,5 +1,7 @@
 // What the caller says in the party games (src/pub/). No names or numbers, so
 // every line is recorded: run scripts/make_caller_pack.py after changing one.
+import { clockwise } from '../pub/geometry.js'
+
 const call = (text, delivery = 'plain') => ({ text, delivery })
 const mate = (text, delivery = 'excited') => ({ text, delivery, who: 'mate' })
 
@@ -17,6 +19,7 @@ export const PUB = {
   rats: mate('Off the board. The rats are laughing.'),
   hedge: mate('Over the hedge!'), gap: call('There’s a gap in the fence.', 'low'), tight: call('A tight pen! Three times the points!', 'big'), snug: call('A snug pen. Double points!', 'lift'),
   pen: call('In the pen!', 'lift'), empty: mate('A lovely fence. Shame about the sheep.', 'warm'), ram: mate('Not the ram! There goes the fence.'), lastRound: call('Last round!', 'lift'),
+  chase: mate('And he’s off with your ball!'), comeBy: call('Come by!', 'lift'), awayToMe: call('Away to me!', 'lift'), ignored: mate('The sheep couldn’t care less.', 'warm'),
   won: call('And that’s the game!', 'big'),
 }
 export const pubLines = () => Object.values(PUB)
@@ -30,6 +33,7 @@ export function pubCalls(game) {
       if (m.done && !m.holed) say('sixth')
       else if (m.end === 'in') say(m.strokes === 1 ? 'ace' : m.under <= -2 ? 'eagle' : m.under === -1 ? 'birdie' : m.under === 0 ? 'par' : 'cup')
       else say({ mat: 'mat', dog: 'dog', beer: 'beer', miss: 'offTable', 'dog-moved': 'dogMoved' }[m.end])
+      if (m.end === 'dog') say('chase')
       if (m.hole_over && !game.over) say(t.play_off ? 'playOff' : 'nextHole')
       break
     case 'The Cellar Job':
@@ -44,14 +48,17 @@ export function pubCalls(game) {
       if (m.out?.length && !game.over) say('out')
       break
     case 'Woolly Jumpers':
-      say({ gone: 'hedge', gap: 'gap', ram: 'ram', empty: 'empty', pen: { 3: 'tight', 2: 'snug', 1: 'pen' }[m.times] }[m.end])
-      if (!game.over && game.round === t.rounds && game.current === 0 && !game.turn.length) say('lastRound')
+      say({ gone: 'hedge', gap: 'gap', ram: 'ram', empty: 'empty', herded: m.came ? null : 'ignored', pen: { 3: 'tight', 2: 'snug', 1: 'pen' }[m.times] }[m.end])
+      if (m.end !== 'herded' && !game.over && game.round === t.rounds && game.current === 0 && !game.turn.length) say('lastRound')
       break
     default:
   }
   if (game.winner) say('won')
   return lines.slice(0, 2)
 }
+
+// What the shepherd shouts as the dog sets off: those are the real words for it.
+export const whistleCall = (moment) => (clockwise(moment.run) ? PUB.comeBy : PUB.awayToMe)
 
 // How the crowd takes it: [mood, sound, level] as arena.js and hall.js name them.
 export function pubMood(game) {
@@ -60,6 +67,6 @@ export function pubMood(game) {
   return {
     in: m.under < 0 ? ['cheer', 'cheer', 0.8] : ['clap', 'applause', 0.5], mat: ['clap', 'applause', 0.35], dog: ['head', 'aww', 0.7], beer: ['head', 'ooh', 0.6],
     open: ['cheer', 'cheer', 0.5], hot: ['clap', 'ooh', 0.4], woken: ['head', 'aww', 0.8], smashed: ['cheer', 'cheer', 0.5], cracked: ['clap', 'ooh', 0.4],
-    pen: m.points >= 6 ? ['cheer', 'roar', 0.7] : ['cheer', 'cheer', 0.5], ram: ['head', 'aww', 0.7], empty: ['head', 'ooh', 0.4],
+    herded: m.came ? ['clap', 'applause', 0.45] : null, pen: m.points >= 6 ? ['cheer', 'roar', 0.7] : ['cheer', 'cheer', 0.5], ram: ['head', 'aww', 0.7], empty: ['head', 'ooh', 0.4],
   }[m.end] ?? null
 }

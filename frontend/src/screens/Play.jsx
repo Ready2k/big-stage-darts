@@ -7,7 +7,7 @@ import { load, store } from '../config/storage'
 import { GAMES, HOW_GOOD, HOW_GOOD_DEFAULT, LENGTHS, SETS, startText, X01 } from '../config/games'
 import { DEFAULT_VENUE, VENUES } from '../config/venues'
 import PartyMenu from '../pub/PartyMenu'
-import { CUPS, HOLES, SLEEPERS, isPub } from '../pub/rules'
+import { CUPS, DOGS, HOLES, SLEEPERS, isPub } from '../pub/rules'
 import { NEMESIS_AVATAR_ID, NEMESIS_NAME } from '../config/avatars'
 import { unlockAudio } from '../cinematic/audio'
 
@@ -24,7 +24,7 @@ const DEFAULTS = {
   game: '501',
   players: [{ name: 'Player 1', avatar: 'pubguy', is_ai: false, ai_level: 'Beginner' }],
   checkIn: 'straight', doubleOut: true, legs: 3, sets: 1, venue: DEFAULT_VENUE,
-  rounds: 8, lives: 3, killerIn: 'marks', gotchaTarget: 301, handicap: false, holes: 9, sleeper: 'snoring', inside: true,
+  rounds: 8, lives: 3, killerIn: 'marks', gotchaTarget: 301, handicap: false, holes: 9, reach: 11, sleeper: 'snoring', inside: true,
 }
 
 function problemWith({ game, players }) {
@@ -118,7 +118,7 @@ export default function Play({ config, onStarted, onPhones }) {
       rounds: game === 'Baseball' ? 9 : game === 'Crazy Golf' ? setup.holes : ROUNDS[game] ? setup.rounds : null,
       lives: game === 'Killer' ? setup.lives : null,
       killer_in: game === 'Killer' ? setup.killerIn : null,
-      ...(party && { sleeper: setup.sleeper, inside: setup.inside, cups: Object.fromEntries(players.filter((p) => !p.is_ai).map((p) => [p.name.trim(), p.cup ?? 'pint'])) }),
+      ...(party && { reach: setup.reach, sleeper: setup.sleeper, inside: setup.inside, cups: Object.fromEntries(players.filter((p) => !p.is_ai).map((p) => [p.name.trim(), p.cup ?? 'pint'])) }),
       legs_to_win: party ? 1 : Math.ceil(setup.legs / 2), sets_to_win: !party && setup.legs > 1 ? Math.ceil(setup.sets / 2) : 1,
       venue: setup.venue,
       debug: load('debugRecording', false),
@@ -264,6 +264,9 @@ export default function Play({ config, onStarted, onPhones }) {
           )}
           {game === 'Crazy Golf' && (
             <Rule label="Holes"><Segmented label="Holes" value={setup.holes} onChange={(v) => set({ holes: v })} options={HOLES} /></Rule>
+          )}
+          {game === 'Woolly Jumpers' && (
+            <Rule label="Sheepdog"><Segmented label="Sheepdog" value={setup.reach} onChange={(v) => set({ reach: v })} options={DOGS} /></Rule>
           )}
           {game === 'The Cellar Job' && (
             <Rule label="Landlord"><Segmented label="How the landlord sleeps" value={setup.sleeper} onChange={(v) => set({ sleeper: v })} options={SLEEPERS} className="[&>button]:px-1" /></Rule>

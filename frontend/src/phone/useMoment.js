@@ -6,13 +6,14 @@ const LASTS = 2600   // ms
 
 // The main screen has to roll the ball or close the pen first.
 const PUB_WAIT = 3200
+const DOG_WAIT = 4500      // it is worth watching
 function pubMoment(prev, game) {
   if (step(game) <= step(prev)) return null
   const { end, who, times, holed, strokes } = game.moment
   const found = game.over && !prev.over ? { kind: 'pubOver', name: game.winner ?? undefined, over: true }
     : holed && strokes === 1 ? { kind: 'ace' } : end === 'dog' ? { kind: 'dog' } : end === 'woken' ? { kind: 'woken' }
       : end === 'pen' && times > 1 ? { kind: 'pen' } : end === 'ram' ? { kind: 'ram' } : null
-  return found && { name: end === 'woken' ? undefined : game.players[who]?.name, ...found, wait: PUB_WAIT }
+  return found && { name: end === 'woken' ? undefined : game.players[who]?.name, ...found, wait: end === 'dog' ? DOG_WAIT : PUB_WAIT }
 }
 
 function momentIn(prev, game) {

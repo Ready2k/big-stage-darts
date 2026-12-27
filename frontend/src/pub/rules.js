@@ -7,6 +7,8 @@ export const HOLES = [[3, '3'], [6, '6'], [9, '9']]
 export const CUPS = [['bucket', 'Bucket'], ['pint', 'Pint pot'], ['thimble', 'Shot glass']]
 export const SLEEPERS = [['heavy', 'Heavy sleeper'], ['snoring', 'Snoring'], ['light', 'Light sleeper']]
 
+export const DOGS = [[11, 'Easy'], [6, 'Hard'], [0, 'No dog']]     // numbers the sheepdog can run past
+
 export const PITCH = {
   'Crazy Golf': 'The ball rolls from where it lies to wherever your dart lands. Fewest strokes wins.',
   'The Cellar Job': 'Crack the landlord’s safe together, without waking him. With three or more phones, one of you may be working for him.',
@@ -16,12 +18,13 @@ export const PITCH = {
 
 export const HOW_TO = {
   'Crazy Golf': ['The ball rolls in a straight line from where it lies to your dart, and bounces off the bar.', 'Roll over the cup and it drops in, unless you hit it far too hard. Stop on the beer mat and you tap in, for one more stroke.',
-    'Beer and darts off the board cost a stroke. Wake the dog, and it takes your ball back to the tee.', 'Six strokes a hole at most. The bigger your cup, the easier it is.'],
+    'Beer and darts off the board cost a stroke. Wake the dog, and it runs off with your ball, drops it on the tee and lies down somewhere else.', 'Six strokes a hole at most. The bigger your cup, the easier it is.'],
   'The Cellar Job': ['The board is the dial of a safe. Four different numbers open it, one after the other.', 'Each dart tells you: hot is within two numbers, warm three to five, cold further away. A double or treble also says which way to turn.',
     'Every dart makes noise, and one off the board makes three times as much. The bull lulls the landlord back to sleep.', 'Open the safe and the crew wins.'],
   'Barrel Hunt': ['Each number is a bay of the cellar. A single cracks a barrel, a second hit smashes it. A double or treble smashes it at once.', 'If nothing is there, listen: dripping means there is beer in the next bay.',
     'Your own number mends your leak, but shows everyone where it is.', 'Hit the bull to roll one of your barrels somewhere else.'],
-  'Woolly Jumpers': ['Sheep run away from your first two posts, so a dart can also push them where you want them.', 'The third dart closes the fence. What is inside scores: white 1, black 3.',
+  'Woolly Jumpers': ['Too many sheep at the edge? Before your first dart you can call the sheepdog, once a turn. Pick two numbers, up to 11 apart on Easy and 6 on Hard, and it runs round the edge between them and drives the sheep inwards.',
+    'Sheep run away from your first two posts, so a dart can also push them where you want them.', 'The third dart closes the fence. What is inside scores: white 1, black 3.',
     'A short fence is worth more: twice the points for a snug pen, three times for a tight one.', 'Don’t fence in the ram. A dart off the board leaves a gap.'],
 }
 export const WITH_PHONES = {

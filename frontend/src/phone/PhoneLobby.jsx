@@ -4,7 +4,7 @@ import Segmented from '../components/Segmented'
 import { GAMES, HOW_GOOD, HOW_GOOD_DEFAULT, LENGTHS, SETS, startText, X01 } from '../config/games'
 import { NEMESIS_NAME } from '../config/avatars'
 import { VENUES } from '../config/venues'
-import { CUPS, HOLES, PITCH, SLEEPERS, isPub } from '../pub/rules'
+import { CUPS, DOGS, HOLES, PITCH, SLEEPERS, isPub } from '../pub/rules'
 import { useAsk } from './useAsk'
 
 // What each player starts on, with a question about anyone we haven't seen enough of.
@@ -124,6 +124,12 @@ export default function PhoneLobby({ ask, name, party, avatars, mayStart }) {
                 </select>
               </label>
             ))}
+          </>
+        )}
+        {setup.mode === 'Woolly Jumpers' && (
+          <>
+            <span className="text-mute">Sheepdog</span>
+            <Segmented label="Sheepdog" value={setup.reach} onChange={(v) => change({ reach: v })} options={DOGS} />
           </>
         )}
         {setup.mode === 'The Cellar Job' && (
