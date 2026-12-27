@@ -2,6 +2,7 @@
 Needs `httpx` (TestClient). Run: python3 tests/test_party.py"""
 import json
 import os
+import pathlib
 import sys
 import tempfile
 import time
@@ -249,6 +250,19 @@ for first_message in ("nope", ""):
         check("bad token closed", False)
     except WebSocketDisconnect as e:
         check(f"bad token closed: {first_message!r}", e.code == 4001)
+
+# ── a page left open since before an update ──
+with tempfile.TemporaryDirectory() as built:
+    pages, party_module.PAGES = party_module.PAGES, pathlib.Path(built)
+    check("no page built: nothing to compare", party_module.page_files() == [])
+    (party_module.PAGES / "phone.html").write_text(
+        '<link rel="icon" href="/assets/icon-1.svg"><script type="module" crossorigin src="/assets/phone-a1.js"></script>'
+        '<link rel="stylesheet" crossorigin href="/assets/phone-b2.css">')
+    with phones.websocket_connect("/ws") as ws:
+        ws.send_text(sam)
+        check("a phone is told which page is the current one",
+              json.loads(ws.receive_text())["page"] == ["/assets/phone-a1.js", "/assets/phone-b2.css"])
+    party_module.PAGES = pages
 
 # ── finishing ──
 check("can't go to the lobby mid-game", ask("lobby", token=kim).status_code == 409)
