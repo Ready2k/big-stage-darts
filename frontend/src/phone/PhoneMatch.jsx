@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import Avatar from '../components/Avatar'
-import Dialog from '../components/Dialog'
 import LimitChoices from '../components/LimitChoices'
 import ModeBoard from '../components/ModeBoard'
 import { checkoutText, gameTitle, hasModeBoard, lastThrower, limitSoon, panelScore, panelSub, shortLabel } from '../gameInfo'
 import DartPicker from './DartPicker'
 import FixDart from './FixDart'
 import PhonePub from './PhonePub'
+import PhoneEnd from './PhoneEnd'
 import Segmented from '../components/Segmented'
 import { useAsk } from './useAsk'
 
@@ -72,7 +72,6 @@ function Messages({ ask, party, kind, visit }) {
 
 export default function PhoneMatch({ ask, name, party, game, avatars, mayControl }) {
   const { busy, error, send } = useAsk(ask)
-  const [dialog, setDialog] = useState(null)   // 'end' | null
   const { players, current } = game
   const index = players.findIndex((p) => p.name === name)
   const me = players[index]
@@ -140,16 +139,9 @@ export default function PhoneMatch({ ask, name, party, game, avatars, mayControl
       )}
 
       <Messages ask={ask} party={party} kind={kind} visit={Math.floor((game.dart_seq ?? 0) / 3)} />
-      {mayControl && <button type="button" className="btn bg-transparent mt-auto" onClick={() => setDialog('end')}>End game</button>}
+      {mayControl && <PhoneEnd ask={ask} className="mt-auto" />}
 
-      {dialog === 'end' && (
-        <Dialog title="End this game?" onClose={() => setDialog(null)}>
-          <p className="text-mute">It stops for everyone and no result is saved.</p>
-          <button type="button" className="btn-go" disabled={busy} onClick={() => send('end')}>End game</button>
-          {error && <p role="alert" className="font-semibold">{error}</p>}
-        </Dialog>
-      )}
-      {review && mayControl && !dialog && (
+      {review && mayControl && (
         <div role="dialog" aria-modal="true" aria-label="Did we miss a dart?" className="fixed inset-0 z-40 bg-panel overflow-auto p-5">
           <div className="max-w-xl mx-auto flex flex-col gap-4">
             <h2 className="title">Did we miss a dart?</h2>
