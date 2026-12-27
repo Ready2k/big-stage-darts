@@ -384,6 +384,19 @@ Under **Walk-on** you set your nickname, the line that is shouted, your entrance
 music. There are eleven entrances, from *Nervous rookie* to *Techno*. On the main screen,
 **Watch the walk-on** shows you a short version of yours.
 
+Five entrances are free from the start. The other six are earned on [the tour](#the-tour):
+
+| Walk-on | How to earn it |
+|---|---|
+| The party | Open The Crooked Dart |
+| Fire and sparks, Rock show | Open The Leisure Centre |
+| Royal arrival, Techno | Open The Big Stage |
+| The legend | Win the world final |
+
+Whoever earns one, everybody here can pick it. Until then you can click a locked one on the
+main screen to watch it. A character that already has an entrance keeps it, and the ready-made
+characters keep theirs.
+
 ![Choosing an entrance](manual/walk-on-picker.webp)
 
 ![The character creator](manual/character-creator.webp)
@@ -434,7 +447,9 @@ lost night earns some. Points never go down, so you always get there in the end.
   next match you lose is played again. You can hold one at a time, and it waits until you need it.
 - **Ranking** shows where you stand among 64 computer players and everyone else on the tour here,
   and the **friendly ratings** below.
-  **Career** has every night so far, your average at each, and your prizes.
+  **Career** has every night so far, your average at each, your prizes and the walk-ons still to earn.
+- **New walk-ons** come with each venue you open, and one more for winning the world final. See
+  [Your character](#your-character).
 
 **On your phone:** [join with your phone](#playing-with-phones), then choose **Tour** at the
 bottom. You see your own road, what The Gaffer says and who is next, and one press puts the match

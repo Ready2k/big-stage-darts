@@ -73,22 +73,38 @@ LADDER = [{"id": i, "name": FOES[i][0], "points": p} for i, p in _KNOWN.items()]
 
 _lock = threading.RLock()
 _live = {"game": None, "name": None, "tag": None, "counts": False}     # the tour match on the board
+_opened = None      # see opened(), which is asked many times a second
 
 
 # ── Careers on disk ─────────────────────────────────────────────────────────
 
 def _load():
+    global _opened
     try:
         data = json.loads(CAREERS_FILE.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
+        data = {}
+    data = data if isinstance(data, dict) else {}
+    best = max((reached(c["points"]) for c in data.values()), default=0)
+    champion = any(won(c["nights"], len(VENUES) - 1) for c in data.values())
+    _opened = [v["id"] for v in VENUES[1:best + 1]] + ["champion"] * champion
+    return data
 
 
 def _save(career):
     data = _load()
     data[career["name"].casefold()] = career
     replace_text(CAREERS_FILE, json.dumps(data, indent=1))
+    _load()
+
+
+def opened():
+    """The venues anybody here has opened, and "champion" once somebody has won the
+    world final. The screens unlock walk-ons by it (frontend/src/config/walkons.js).
+    Takes no lock: the server's event loop asks, and the lock can be held for long."""
+    if _opened is None:
+        _load()
+    return _opened
 
 
 def is_computer(name):
@@ -295,7 +311,7 @@ def match_over(game):
         career = _load().get(_live["name"].casefold())
         if not career or not career["night"]:
             return
-        me, night = game.players[0], career["night"]
+        me, night, before = game.players[0], career["night"], opened()
         night["darts"] += me.total_darts
         night["points"] += round(me.three_dart_avg * me.total_darts / 3)
         beaten, session = game.winner is not me, second_chance(career)
@@ -306,8 +322,9 @@ def match_over(game):
         elif beaten or night["round"] == len(night["foes"]):
             _end_night(career)
         _save(career)
-        # For the result screen.
-        _live["tag"] = {**_live["tag"], "says": says(career, 0), "again": night["again"]}
+        # For the result screen. `opened` is only what is new to everybody here.
+        _live["tag"] = {**_live["tag"], "says": says(career, 0), "again": night["again"],
+                        "opened": [i for i in opened() if i not in before]}
 
 
 def leave_night(name):

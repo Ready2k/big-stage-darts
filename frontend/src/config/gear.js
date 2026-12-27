@@ -1,6 +1,12 @@
-// Special gear, earned by playing. Any human player on this computer earns it
-// for everyone here. Characters that already wear a piece keep it.
+// Special gear and walk-ons, earned by playing. Any human player on this computer
+// earns them for everyone here. Characters that already have a piece keep it.
+import { useSyncExternalStore } from 'react'
 import { load, store } from './storage'
+import { VENUES } from './venues'
+import { WALK_ONS, WALK_ON_FROM } from './walkons'
+
+const howToOpen = (step) =>
+  (step === 'champion' ? 'Win the world final on the tour' : `Open ${VENUES.find((v) => v.id === step).name} on the tour`)
 
 const GEAR = [
   { part: 'hat', option: 'crown', name: 'The crown', how: 'Win a cup',
@@ -9,33 +15,43 @@ const GEAR = [
     earned: (game, humans) => (game.players ?? []).some((p) => humans.includes(p.name) && p.maxima > 0) },
   { part: 'barrel', option: '#d9a93a', name: 'Gold barrels', how: 'Finish on 100 or more',
     earned: (game, humans) => game.last_finish?.checkout >= 100 && humans.includes(game.last_finish.player) },
+  // The server knows the careers, so these come back even in a new browser.
+  ...Object.entries(WALK_ON_FROM).map(([id, step]) => ({
+    part: 'walkOn', option: id, name: `“${WALK_ONS[id][0]}” walk-on`, how: howToOpen(step),
+    earned: (game) => !!game.tour_opened?.includes(step),
+  })),
 ]
 
 const KEY = 'earnedGear'
 const idOf = (gear) => `${gear.part}:${gear.option}`
-const earnedIds = () => { const ids = load(KEY, []); return Array.isArray(ids) ? ids : [] }
+const listeners = new Set()
+let earned = load(KEY, [])
+if (!Array.isArray(earned)) earned = []
 
-// For sharing what has been earned between the main screen and phones.
-export const sharedGear = earnedIds
-export const learnGear = (ids) => {
-  const already = earnedIds()
-  const fresh = ids.filter((id) => !already.includes(id))
-  if (fresh.length) store(KEY, [...already, ...fresh])
+export function learnGear(ids) {
+  const fresh = ids.filter((id) => !earned.includes(id))
+  if (!fresh.length) return
+  earned = [...earned, ...fresh]
+  store(KEY, earned)
+  listeners.forEach((tell) => tell())
 }
+
+// The ids of everything earned, for sharing it with phones.
+const subscribe = (tell) => { listeners.add(tell); return () => listeners.delete(tell) }
+export const useGear = () => useSyncExternalStore(subscribe, () => earned)
 
 // Records whatever this game state has just earned. Returns the new pieces.
 export function earnGear(game) {
   if (!game) return []
   const everyone = [...(game.players ?? []), ...(game.tournament?.players ?? [])]
   const humans = everyone.filter((p) => !p.is_ai).map((p) => p.name)
-  const already = earnedIds()
-  const fresh = GEAR.filter((g) => !already.includes(idOf(g)) && g.earned(game, humans))
-  if (fresh.length) store(KEY, [...already, ...fresh.map(idOf)])
+  const fresh = GEAR.filter((g) => !earned.includes(idOf(g)) && g.earned(game, humans))
+  learnGear(fresh.map(idOf))
   return fresh
 }
 
 // How to earn an option that is still locked, or null when it can be picked.
 export function lockedBy(part, option) {
   const gear = GEAR.find((g) => g.part === part && g.option === option)
-  return gear && !earnedIds().includes(idOf(gear)) ? gear.how : null
+  return gear && !earned.includes(idOf(gear)) ? gear.how : null
 }

@@ -9,8 +9,10 @@ import TourRoad from '../components/TourRoad'
 import { post } from '../config/api'
 import { getAvatar } from '../config/avatars'
 import { COACH_LOOK, COACH_NAME } from '../config/coach'
+import { lockedBy } from '../config/gear'
 import { load } from '../config/storage'
 import { rankedFace, throwFirst, tourId } from '../config/tour'
+import { WALK_ONS, WALK_ON_FROM } from '../config/walkons'
 import { useFetched } from '../hooks/useFetched'
 
 const TABS = [['road', 'The road'], ['ranks', 'Ranking'], ['career', 'Career']]
@@ -109,6 +111,18 @@ function Career({ career }) {
               <span className={v.won ? 'font-semibold' : ''}>{v.prize}</span><span>{v.won ? `Won at ${v.name}` : `Win ${v.name}`}</span>
             </li>
           ))}
+        </ul>
+        <h2 className="heading mt-8 mb-1">Walk-ons</h2>
+        <p className="text-mute mb-2">Whoever earns one, everybody here can use it.</p>
+        <ul>
+          {Object.keys(WALK_ON_FROM).map((id) => {
+            const how = lockedBy('walkOn', id)
+            return (
+              <li key={id} className={`flex flex-wrap justify-between gap-x-4 py-2.5 border-b border-line ${how ? 'text-mute' : ''}`}>
+                <span className={how ? '' : 'font-semibold'}>{WALK_ONS[id][0]}</span><span>{how?.replace(' on the tour', '') ?? 'Earned'}</span>
+              </li>
+            )
+          })}
         </ul>
       </section>
     </div>

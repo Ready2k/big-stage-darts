@@ -74,6 +74,8 @@ def current_state():
         s["tournament"] = t
     if tour.tag():
         s["tour"] = tour.tag()
+    if tour.opened():
+        s["tour_opened"] = tour.opened()
     if ratings.change():
         s["ratings"] = ratings.change()
     return party.add_to_main_state(s)
