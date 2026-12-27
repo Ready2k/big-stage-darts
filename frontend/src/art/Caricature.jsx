@@ -4,7 +4,7 @@
 //   <Caricature look={persona.look} pose="aim" framing="full" />
 //
 // poses: idle | aim | throw | celebrate | defeated, plus the reactions
-//        proud (a 180) | wince (a bust) | sulk (a missed double)
+//        proud (a 180) | wince (a bust) | sulk (a missed double) | panic (running for it)
 // art: 'ink' (bold outlines, dotted shading), 'flat' (no outlines) or 'pixel'
 //      (the ink drawing shrunk onto a small canvas); by default the player's
 //      choice in config/artStyle.js. Every outline has the class `ink`, which
@@ -341,11 +341,11 @@ function armsFor(look, pose) {
   const strum = [[200 - shoulder, 184], [170 + out, 206], [160 + out, 236], [118, 222]]
 
   const shirt = look.top === 'vest' ? '#f3efe4' : look.shirt
-  const left = pose === 'celebrate' || pose === 'rockout' ? { points: up, cuff: 0.62 }
+  const left = pose === 'celebrate' || pose === 'panic' || pose === 'rockout' ? { points: up, cuff: 0.62 }
     : pose === 'open' ? { points: outWide, cuff: 0.62 }
     : hasHandItem(look) ? { points: holding, cuff: 0.8 }
       : { points: down, cuff: 0.66 }
-  const right = pose === 'celebrate' || pose === 'wave' ? { points: mirror(up), cuff: 0.62 }
+  const right = pose === 'celebrate' || pose === 'panic' || pose === 'wave' ? { points: mirror(up), cuff: 0.62 }
     : { open: 1, sign: 1, listen: 1, shh: 1, rockout: 1 }[pose] ? { points: { open: mirror(outWide), sign: signing, listen: toEar, shh: toLips, rockout: strum }[pose], cuff: 0.62 }
     : pose === 'aim' ? { points: aiming, cuff: 0.66 }
       : pose === 'throw' ? { points: throwing, cuff: 0.62 }
@@ -634,7 +634,7 @@ function Hat({ hat, colour, trim }) {
 // Poses with an expression of their own.
 const FACES = {
   celebrate: ['joy', 'grin'], defeated: ['sad', 'frown'],
-  wave: ['joy', 'grin'], open: ['proud', 'grin'], listen: ['wide', 'grin'], shh: ['proud', 'smirk'], rockout: ['shut', 'tongue'], nervous: ['wide', 'teeth'],
+  wave: ['joy', 'grin'], open: ['proud', 'grin'], listen: ['wide', 'grin'], shh: ['proud', 'smirk'], panic: ['wide', 'teeth'], rockout: ['shut', 'tongue'], nervous: ['wide', 'teeth'],
   proud: ['proud', 'grin'], wince: ['shut', 'teeth'], sulk: ['glum', 'pout'],
 }
 

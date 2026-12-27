@@ -31,3 +31,33 @@ const NOISES = {
 }
 export const pubNoise = (moment) => NOISES[moment.end]?.()
 export const roll = (secs) => tone(140, 90, secs, 'triangle', 0.08)
+
+// ── The last scene (pub/Ending.jsx) ──
+// A chase needs a gallop: sixteen steps of [tune, bass] in Hz, our own notes.
+const TUNE = [523, 0, 523, 587, 659, 0, 523, 0, 698, 0, 659, 587, 523, 494, 440, 392]
+const BASS = [131, 0, 196, 0, 131, 0, 196, 0, 175, 0, 220, 0, 98, 0, 123, 0]
+const STEP = 0.115
+const ratchet = () => [0, 1, 2, 3, 4, 5, 6].forEach((i) => tone(1500, 1100, 0.025, 'square', 0.05, i * 0.09))
+const creak = () => { tone(150, 330, 0.8, 'sawtooth', 0.05); [0, 1, 2, 3, 4, 5, 6, 7].forEach((i) => tone(1900 + (i % 3) * 420, 1700 + (i % 3) * 400, 0.16, 'triangle', 0.12, 0.7 + i * 0.13)) }
+let gallop = null
+// What is heard as each step of it comes. `kind` null: it's over or was skipped.
+export function endingNoise(kind, n) {
+  clearInterval(gallop)
+  gallop = null
+  if (!kind) return
+  if (kind === 'safe') {
+    if (n <= 4) click()
+    if (n < 4) ratchet()
+    if (n === 5) { knock(); clang() }
+    if (n === 6) creak()
+    return
+  }
+  if (n === 3) return
+  if (n === 1) ({ landlord: clang, dog: woof, barrels: crash, sheep: baa })[kind]()
+  let i = 0
+  gallop = setInterval(() => {
+    if (TUNE[i % 16]) tone(TUNE[i % 16], TUNE[i % 16] * 0.99, 0.1, 'square', 0.05)
+    if (BASS[i % 16]) tone(BASS[i % 16], BASS[i % 16] * 0.98, 0.12, 'triangle', 0.16)
+    i++
+  }, STEP * 1000)
+}

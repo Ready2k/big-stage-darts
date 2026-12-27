@@ -100,7 +100,7 @@ export default function PhoneMatch({ ask, name, party, game, avatars, mayControl
       {game.arcade && !game.asking && !game.table?.voting && (
         <>
           {me && !game.pub && <p className="flex flex-wrap items-baseline gap-x-3 font-score font-bold text-2xl leading-none -my-1"><span className="text-4xl tabular-nums">{panelScore(game, me)}</span><span>{finish ? `Finish: ${finish}` : subLine(game, me)}</span></p>}
-          <PhoneThrow ask={ask} name={name} game={game} avatars={avatars} />
+          <PhoneThrow ask={ask} name={name} party={party} game={game} avatars={avatars} />
         </>
       )}
       {/* In arcade mode the board and the finger under it need the height. */}
