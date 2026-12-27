@@ -1,6 +1,6 @@
-// How the party games end (frontend/src/pub/ending.js). Run: node tests/test_ending.mjs
+// How the party games end (frontend/src/pub/lastScene.js). Run: node tests/test_ending.mjs
 import { endingCall } from '../frontend/src/cinematic/pubSpeech.js'
-import { endingOf, unlocked } from '../frontend/src/pub/ending.js'
+import { endingOf, unlocked } from '../frontend/src/pub/lastScene.js'
 
 let failed = 0
 const check = (what, got, want = true) => {

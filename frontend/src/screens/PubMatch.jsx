@@ -29,7 +29,7 @@ import { COLOURS, DIAL_HALF } from '../pub/geometry'
 import { INSIDE_MAN, PITCH, WITH_PHONES, holeText, howTo } from '../pub/rules'
 import Ending from '../pub/Ending'
 import Unlocked from '../pub/Unlocked'
-import { RESULT_MS, endingOf, unlocked } from '../pub/ending'
+import { RESULT_MS, endingOf, unlocked } from '../pub/lastScene'
 import { useAct } from '../pub/useAct'
 import { useCall } from '../pub/useCall'
 

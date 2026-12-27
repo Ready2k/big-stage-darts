@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { isDraw, reactionTo, step } from '../gameInfo'
-import { RESULT_MS, UNLOCKED_MS, endingOf, unlocked } from '../pub/ending'
+import { RESULT_MS, UNLOCKED_MS, endingOf, unlocked } from '../pub/lastScene'
 import { actMs } from '../pub/useAct'
 
 const WAIT = 1200    // ms: lets the dart land on the main screen first

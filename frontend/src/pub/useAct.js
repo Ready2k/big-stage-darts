@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { step } from '../gameInfo'
-import { UNLOCKED_MS } from './ending'
+import { UNLOCKED_MS } from './lastScene'
 import { lapMs, rollMs } from './geometry'
 
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
