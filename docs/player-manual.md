@@ -719,6 +719,7 @@ stopping the program at the end of the night (**Stop the server**).
 | Many darts are wrong | A camera has probably moved. Line it up again in **Settings**, or in Autodarts if that watches your board. |
 | No sound | Look for the speaker button in the broadcast view, and check the computer's volume |
 | "The server isn’t running" | Start the program again with `./start.sh`, or `start.bat` on Windows |
+| A phone is missing something new after an update, or has no board in arcade mode | Reload the page on the phone. It should do this by itself when it joins again, but an older page can't. |
 | A phone can't open the page | Check it is on the same Wi-Fi, not on mobile data or a guest network. The [README](../README.md#play-with-phones) has more. |
 
 ## Darts words
