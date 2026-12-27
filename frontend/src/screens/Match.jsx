@@ -6,6 +6,7 @@ import Avatar from '../components/Avatar'
 import CameraDialog from '../components/CameraDialog'
 import CorrectBar from '../components/CorrectBar'
 import Dialog from '../components/Dialog'
+import LimitCard from '../components/LimitCard'
 import LegBreak from '../components/LegBreak'
 import ModeBoard from '../components/ModeBoard'
 import StreamViewer from '../components/StreamViewer'
@@ -22,7 +23,7 @@ import { useIntroStage } from '../hooks/useIntroStage'
 import { useLegBreak } from '../hooks/useLegBreak'
 import { useReaction } from '../hooks/useReaction'
 import { post } from '../config/api'
-import { allSpun, boardTargets, checkoutText, cupKit, dartsPulled, drawSoon, gameTitle, hasModeBoard, homeScreen, panelScore, panelSub, shortLabel, lastThrower } from '../gameInfo'
+import { allSpun, boardTargets, bullText, checkoutText, cupKit, dartsPulled, gameTitle, hasModeBoard, homeScreen, limitSoon, panelScore, panelSub, shortLabel, lastThrower, step } from '../gameInfo'
 
 function DartSlots({ darts, active }) {
   return (
@@ -100,7 +101,9 @@ function PlayerPanel({ game, player, avatar, pose, active, darts, compact, chars
 function statusLine({ game, config, input }) {
   const player = game.players[game.current]
   const finish = checkoutText(game)
-  const warning = drawSoon(game)
+  if (game.asking) return game.message
+  if (game.bull) return bullText(game)
+  const warning = limitSoon(game)
   if (finish) return `${player.name} can finish: ${finish}${warning ? `. ${warning}` : ''}`
   if (/BUST|wins|is a draw|HALVED|GOTCHA|KNOCKS|OUT|EXTRA|SWAP/.test(game.message || '')) return game.message
   if (config.source !== 'autodarts' && config.awaiting_clear) return 'Take out your darts.'
@@ -148,7 +151,7 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
   // Once the darts are out, clear them from the board and from the panel of
   // whoever throws next. The board shows them again to correct one.
   const pulled = !midVisit && dartsPulled(game)
-  const onBoard = input.visit ?? { player: shownFor, darts: pulled ? [] : shown }
+  const onBoard = input.visit ?? (game.bull ? { player: shownFor, darts: [...game.bull.darts, ...(throwing ?? [])] } : null) ?? { player: shownFor, darts: pulled ? [] : shown }
   const duel = players.length <= 2
   const ownCameras = config.source !== 'autodarts'
 
@@ -213,7 +216,7 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
       <footer className="flex items-center gap-3 rounded-lg bg-panel p-2 pl-4 min-h-16">
         {input.correcting ? <CorrectBar input={input} players={players} className="flex-1" /> : (
           <p role="status" className="flex-1 font-score font-semibold text-2xl sm:text-3xl leading-tight">
-            {game.paused ? 'Paused' : legBreak ? <LegBreak key={game.dart_seq} game={game} /> : statusLine({ game, config, input })}
+            {game.paused ? 'Paused' : legBreak ? <LegBreak key={step(game)} game={game} /> : statusLine({ game, config, input })}
           </p>
         )}
         {/* Our own detection only runs once its stream is opened, so the
@@ -230,6 +233,7 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
         )}
       </footer>
 
+      {game.asking && !game.paused && !input.correcting && <LimitCard game={game} />}
       {dialog === 'cameras' && <CameraDialog kind="detect" onClose={() => setDialog(null)} />}
       {dialog === 'end' && (
         <Dialog title="End this game?" onClose={() => setDialog(null)}>

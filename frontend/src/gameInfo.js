@@ -59,6 +59,11 @@ export function panelScore(game, p) {
 
 // The one fact that matters besides the score, or undefined for X01.
 export function panelSub(game, p) {
+  if (game.bull) {
+    const i = game.players.indexOf(p), dart = game.bull.darts.find((d) => d.player === i)
+    const text = dart ? howFar(dart) : game.bull.order.includes(i) ? 'One dart at the bull' : 'Not nearest'
+    return text[0].toUpperCase() + text.slice(1)
+  }
   const s = p.state ?? {}
   switch (MODE(game)) {
     case 'Cricket': return 'Points'
@@ -87,14 +92,45 @@ export function panelSub(game, p) {
 // that players with different starts can be compared.
 export const leftToGo = (game, p) => (game.handicap ? p.score * game.start_score / p.start : p.score)
 
-// Whether the dart just thrown ended the match, or a leg of it, in a draw.
+// Goes up with every dart, and with every answer the players give at the limit.
+export const step = (game) => (game?.dart_seq ?? 0) + (game?.choices ?? 0)
+
+// The house rule in 301, 501 and 701: after 60 darts each, the players choose how
+// to settle the leg (game.py). The rest of these say what to show around that.
 export const isDraw = (game) => /is a draw/.test(game?.message || '')
 
-// 301, 501 and 701: a warning when a leg is about to run out of darts, or null.
-export function drawSoon(game) {
+// A warning when a leg is about to reach the limit, or null.
+export function limitSoon(game) {
   const n = game.visits_left
   if (n == null || n > 3) return null
-  return n === 1 ? 'Last visit before a draw' : `${n} visits left before a draw`
+  return `${n === 1 ? 'Last visit' : `${n} visits left`} before the ${game.darts_limit}-dart limit`
+}
+
+// What the players can choose, as [id, label, what it means].
+export function settleOptions(game) {
+  const best = game.players[game.asking?.lowest]
+  return [
+    ['bull', 'Throw for the bull', 'One dart each, the nearest wins'],
+    ['more', '9 more darts each', 'Then you choose again'],
+    ...(best ? [['lowest', 'Lowest score wins', `${best.name}, with ${best.score} left`]] : []),
+    ['draw', 'Call it a draw', game.legs_to_win > 1 || game.sets_to_win > 1 ? 'The leg counts for nobody' : 'Nobody wins'],
+  ]
+}
+
+const howFar = (d) => (d.mm > 300 ? 'missed the board' : d.mm ? `${d.mm} mm from the bull` : 'dead centre')
+
+// The line to show while they throw for the bull.
+export function bullText(game) {
+  const last = game.bull.darts.at(-1), next = game.players[game.current].name
+  const before = last ? `${game.players[last.player].name}: ${howFar(last)}. ` : /^Level/.test(game.message || '') ? `${game.message}. ` : ''
+  return `${before}${next}, one dart at the bull`
+}
+
+// Why a finished match has no winning dart, or null when it does.
+export function howItEnded(game) {
+  const nobody = `Nobody finished in ${game.darts_limit} darts each`
+  if (game.drawn) return `${nobody}.`
+  return { bull: `${nobody}. Nearest the bull won it.`, lowest: `${nobody}. The lowest score won it.` }[game.decided?.by] ?? null
 }
 
 // Killer: whether everyone has drawn a number on the wheel.
@@ -104,7 +140,8 @@ export const allSpun = (game) => game.players.every((p) => p.state?.spun)
 export function boardTargets(game) {
   const players = game?.players ?? []
   const ap = players[game?.current ?? 0]
-  if (!ap || game.over) return []
+  if (!ap || game.over || game.asking) return []
+  if (game.bull) return [25]
   switch (MODE(game)) {
     case 'Cricket':
       return Object.entries(ap.state?.marks ?? {}).filter(([, m]) => m < 3).map(([k]) => Number(k))
@@ -181,6 +218,9 @@ export const hasModeBoard = (game) => ['Cricket', 'Baseball', 'Killer', 'Halve I
 // Who threw the visit that has just ended.
 export const lastThrower = (game) => game.last_thrower ?? game.current
 
+// Who has just won a leg: whoever threw last, unless it was settled another way.
+export const legWinner = (game) => game.decided?.winner ?? lastThrower(game)
+
 // True once Autodarts says the last visit's darts are out of the board. A
 // computer player's darts were never in it, so they stay on show.
 export function dartsPulled(game) {
@@ -247,12 +287,13 @@ export function analyzeCheckoutAttempt(disp, startScore) {
 // How a player takes the visit that has just ended: { index, pose } or null.
 // `prev` is the game state before it. Poses are drawn by art/Caricature.jsx.
 export function reactionTo(prev, game) {
-  if (!prev?.players || !game?.players || game.over || !((game.dart_seq ?? 0) > (prev.dart_seq ?? 0))) return null
+  if (!prev?.players || !game?.players || game.over || step(game) <= step(prev)) return null
   const visit = game.display_turn ?? []
   if (game.turn?.length || !visit.length) return null
+  if (/wins the (leg|set)/.test(game.message || '')) return { index: legWinner(game), pose: 'celebrate' }
+  // A choice, or a dart at the bull.
+  if (isDraw(game) || prev.bull || (game.choices ?? 0) > (prev.choices ?? 0)) return null
   const index = lastThrower(game)
-  if (/wins the (leg|set)/.test(game.message || '')) return { index, pose: 'celebrate' }
-  if (isDraw(game)) return null
   const player = game.players[index]
   if (/BUST(?!S)/.test(game.message || '')) return { index, pose: 'wince' }
   if (MODE(game) !== 'X01') return null

@@ -215,8 +215,15 @@ double 25.
 Go below zero, or leave 1 when you need a double, and you are **bust**: your turn ends and
 your score goes back to where that turn started.
 
-If nobody has finished after **60 darts each**, it is a **draw**. The screen warns you for the
-last three visits. In a best of 3 or 5 a drawn leg counts for nobody and you play another.
+House rule: if nobody has finished after **60 darts each**, the game stops and asks how you want to
+settle it. The screen warns you for the last three visits. Choose on the main screen or on the phone of
+somebody playing:
+
+- **Throw for the bull**: one dart each, and the nearest to the middle wins. If it's level to the
+  millimetre you throw again. The computer throws once your dart is out of the board.
+- **9 more darts each**: play on. If still nobody finishes, you are asked again.
+- **Lowest score wins**: only offered when one player is lower than everybody else.
+- **Call it a draw**: nobody wins. In a best of 3 or 5 the leg counts for nobody and you play another.
 There is no limit when you play alone, or in cups and the tour, where somebody has to win.
 
 ### Handicaps

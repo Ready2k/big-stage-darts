@@ -4,7 +4,7 @@ import { isDraw, lastThrower, leftToGo } from '../gameInfo.js'
 // null. Bigger scores and near misses at a double have lines of their own.
 export function supportFor(prev, game, chance = Math.random) {
   const visit = game.display_turn ?? []
-  if (game.over || !visit.length || /wins the (leg|set)/i.test(game.message || '') || isDraw(game)) return null
+  if (game.over || game.asking || game.bull || !visit.length || /wins the (leg|set)/i.test(game.message || '') || isDraw(game)) return null
   const thrower = game.players[lastThrower(game)]
   if (!thrower || thrower.is_ai) return null
   const total = visit.reduce((sum, d) => sum + (d.points || 0), 0)

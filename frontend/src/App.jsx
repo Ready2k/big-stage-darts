@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useGame } from './hooks/useGame'
 import { useDecor } from './hooks/useDecor'
-import { isDraw } from './gameInfo'
+import { useLimitCalls } from './hooks/useLimitCalls'
 import { useConfig } from './hooks/useConfig'
 import { useThrowAnimation } from './hooks/useThrowAnimation'
 import { ThrowState } from './config/timing'
@@ -16,7 +16,6 @@ import CinematicDemo from './cinematic/CinematicDemo'
 import CinematicGame from './cinematic/CinematicGame'
 import { unlockAudio, sound } from './cinematic/audio'
 import { GAME_SHOT, visitCall } from './cinematic/scoreSpeech'
-import { GAME_DRAWN, LEG_DRAWN } from './cinematic/showSpeech'
 import { SCRIPTS } from './cinematic/scripts'
 import Play from './screens/Play'
 import Lobby from './screens/Lobby'
@@ -75,6 +74,7 @@ function App() {
   const [animatingTurn, setAnimatingTurn] = useState(null)
   const [displayedGame, setDisplayedGame] = useState(game)
   const uiGame = displayedGame || game
+  useLimitCalls(uiGame)
   // Latest mode, read by the animation-driven sound effect without re-subscribing.
   const gameModeRef = useRef(uiGame?.mode)
   useEffect(() => { gameModeRef.current = uiGame?.mode }, [uiGame?.mode])
@@ -102,7 +102,9 @@ function App() {
       // with a non-empty display_turn means the visit just finished.
       const turnOver = (capturedGame.turn?.length ?? 1) === 0
       const isX01 = (capturedGame.mode ?? 'X01') === 'X01'
-      if (turnOver && dispTurn.length > 0) {
+      if (displayedGame.bull) {
+        pendingAnnouncement.current = null   // not a score: useLimitCalls has the words
+      } else if (turnOver && dispTurn.length > 0) {
         const visitTotal = dispTurn.reduce((sum, d) => sum + (d.points || 0), 0)
         const isBust = capturedGame.message?.includes('BUST') ?? false
         const isLegWon = capturedGame.message?.includes('wins') ?? false
@@ -112,7 +114,6 @@ function App() {
             ...visitCall(visitTotal, { bust: isBust, legWon: isLegWon }),
             visitTotal,
             legWon: isLegWon,
-            then: isDraw(capturedGame) ? (capturedGame.over ? GAME_DRAWN : LEG_DRAWN) : null,
           }
         } else if (!capturedGame.practice && (isLegWon || capturedGame.over)) {
           // Other modes: the dart face-values aren't the score, so never read
@@ -174,7 +175,6 @@ function App() {
         if (ann.legWon) sound.cheer(true)
         else if (ann.visitTotal >= 100) sound.cheer(false)
         sound.say(ann.text, { delivery: ann.delivery, priority: ann.legWon })
-        if (ann.then) sound.say(ann.then.text, { ...ann.then, priority: true })
       }
     } else if (animState === ThrowState.CELEBRATING) {
       sound.cheer(true)

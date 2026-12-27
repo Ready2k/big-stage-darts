@@ -1,7 +1,7 @@
 import Caricature from '../art/Caricature'
 import { CoachSays } from '../components/Drill'
 import { getAvatar } from '../config/avatars'
-import { gameTitle, newWalkOns, signed, winStats } from '../gameInfo'
+import { gameTitle, howItEnded, newWalkOns, signed, winStats } from '../gameInfo'
 import Figures from './Figures'
 import { useAsk } from './useAsk'
 
@@ -27,7 +27,7 @@ export default function PhoneResult({ ask, name, party, game, avatars, mayStart,
         <p className="text-mute font-semibold">{gameTitle(game)}</p>
         <h1 className="title break-words">{title}</h1>
       </div>
-      {game.drawn && <p>Nobody finished in {game.draw_after * 3} darts each.</p>}
+      {howItEnded(game) && <p>{howItEnded(game)}</p>}
       <Figures items={winStats(game, shown)} />
       {rating && <p>Your friendly rating: <strong className="font-semibold">{rating[0]}</strong> ({signed(rating[1])})</p>}
       {myTour && game.tour.says && <CoachSays text={`${game.tour.says[0]}. ${game.tour.says[1]}${newWalkOns(game)}`} />}

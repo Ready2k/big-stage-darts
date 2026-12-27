@@ -7,7 +7,7 @@ import { ROOMS } from '../frontend/src/cinematic/rooms.js'
 import { TUNES } from '../frontend/src/cinematic/tunes.js'
 import { VENUES, venueOf } from '../frontend/src/config/venues.js'
 import { TUNE_NAMES, WALK_ONS, WALK_ON_FROM, walkOnOf, walkOnsFrom } from '../frontend/src/config/walkons.js'
-import { drawSoon, reactionTo, rematchPayload } from '../frontend/src/gameInfo.js'
+import { bullText, howItEnded, limitSoon, reactionTo, settleOptions, rematchPayload } from '../frontend/src/gameInfo.js'
 
 let failed = 0
 const check = (name, ok) => { console.log(`  ${ok ? 'OK  ' : 'FAIL'}  ${name}`); if (!ok) failed++ }
@@ -29,7 +29,22 @@ check('a bust gets an aww', visit([T20], { message: 'BUST!' })?.sound === 'aww')
 check('a leg gets a roar', visit([D(40, 'Double 20')], { message: 'Sam wins the leg!' })?.sound === 'roar')
 check('a draw gets a hand', visit([D(20)], { message: 'The game is a draw', over: true, drawn: true })?.sound === 'applause'
   && visit([D(20)], { message: 'BUST. The leg is a draw' })?.sound === 'applause')
-check('the last visits are announced', [4, 3, 1, null].map((n) => drawSoon({ visits_left: n })).join('|') === '|3 visits left before a draw|Last visit before a draw|')
+check('the last visits are announced', [4, 3, 1, null].map((n) => limitSoon({ visits_left: n, darts_limit: 60 })).join('|')
+  === '|3 visits left before the 60-dart limit|Last visit before the 60-dart limit|')
+{
+  const asking = game(4, { asking: { lowest: null }, display_turn: [T20, T20, T20], last_thrower: 0 })
+  const more = { ...asking, asking: null, choices: 1, message: '9 more darts each' }
+  const bull = { ...more, message: 'Nearest the bull wins', bull: { order: [0, 1], darts: [] } }
+  check('answering doesn’t cheer the last visit again', crowdReaction(asking, more)?.sound === 'cheer' && reactionTo(asking, more) === null)
+  check('the lowest score is only offered when there is one', settleOptions(asking).length === 3
+    && settleOptions({ ...asking, asking: { lowest: 1 } })[2][2] === 'Alex, with 301 left')
+  const one = { ...bull, dart_seq: 5, current: 1, display_turn: [D(0, 'Miss')], bull: { order: [0, 1], darts: [{ player: 0, mm: 12 }] } }
+  check('a dart at the bull is no missed double', crowdReaction(bull, one)?.sound === 'ooh' && reactionTo(bull, one) === null)
+  check('it says how near it was', bullText(one) === 'Sam: 12 mm from the bull. Alex, one dart at the bull')
+  const won = { ...one, dart_seq: 6, last_thrower: 1, bull: null, decided: { by: 'bull', winner: 0 }, message: 'Sam wins the leg' }
+  check('the nearest celebrates, not the last to throw', reactionTo(one, won)?.index === 0 && crowdReaction(one, won)?.fan === 0)
+  check('the result says why', howItEnded({ ...won, darts_limit: 60 }).endsWith('Nearest the bull won it.') && howItEnded(won.players) === null)
+}
 const on40 = game(3)
 on40.players[0] = { ...on40.players[0], score: 40 }
 check('a missed double gets an ooh', crowdReaction(on40, game(4, { display_turn: [D(20)], turn: [D(20)] }))?.sound === 'ooh')

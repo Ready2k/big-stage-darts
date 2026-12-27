@@ -1,7 +1,7 @@
 """Undo history and dart corrections, shared by every game engine.
 
-Each undo snapshot also holds the action that followed it: a dart, or the end
-of a short visit. So any recent dart can be changed by going back to the
+Each undo snapshot also holds the action that followed it: a dart, the end of a
+short visit, or a choice (game.py's settle()). So any recent dart can be changed by going back to the
 snapshot before it and playing everything after it again.
 
 The engine provides `_snapshot()`, `undo()`, `record_hit()`, `_end_turn()`,
@@ -19,11 +19,12 @@ VISITS_SHOWN = 2      # how many visits by people can be corrected from the UI
 class Corrections:
     leg_won_at = None   # time.monotonic() when the last leg ended: ai.py waits a while after it
 
-    def _push_undo(self, hit=None, position=None, confidence=None):
-        """Remember the state before a dart, or before ending a short visit
-        when there is no `hit`."""
+    def _push_undo(self, hit=None, position=None, confidence=None, choice=None):
+        """Remember the state before a dart, before a `choice`, or before ending
+        a short visit when there is neither."""
         snap = copy.deepcopy(self._snapshot())
         snap["action"] = hit and (hit, position, confidence)
+        snap["choice"] = choice
         self._undo_stack.append(snap)
         if hit:
             self._note_throw(hit, position)
@@ -56,12 +57,13 @@ class Corrections:
         for snap in reversed(self._undo_stack):
             if not snap["action"] or self.players[snap["current"]].is_ai:
                 continue
-            if snap["visit_no"] not in visits:
+            key = snap["visit_no"], snap["current"]     # the throw for the bull is one visit for all
+            if key not in visits:
                 if len(visits) == VISITS_SHOWN:
                     break
-                visits[snap["visit_no"]] = {"player": snap["current"], "darts": []}
+                visits[key] = {"player": snap["current"], "darts": []}
             hit, position, confidence = snap["action"]
-            visits[snap["visit_no"]]["darts"].insert(0, {
+            visits[key]["darts"].insert(0, {
                 "seq": snap["dart_seq"] + 1, "label": hit.label, "points": hit.points,
                 "pos": list(position) if position else None, "confidence": confidence})
         return list(visits.values())[::-1]
@@ -121,6 +123,9 @@ class Corrections:
                 event = self.record_hit(again, where, confidence=confidence)
                 was = thrown[snap["dart_seq"]]
                 self.throws[self.dart_seq - 1].update(at=was["at"], by=was["by"])
+            elif snap["choice"]:
+                if not self.settle(snap["choice"]):
+                    break
             else:
                 self._push_undo()
                 self._end_turn()
@@ -130,6 +135,7 @@ class Corrections:
 
     @staticmethod
     def _stage(snap):
-        """Who is throwing, in which leg (and which half of Scram)."""
+        """Who is throwing, in which leg (and which half of Scram), and whether
+        that leg has reached its limit."""
         return (snap["current"], [(p["legs"], p["sets"]) for p in snap["players"]],
-                snap.get("legs_drawn"), snap.get("scram", {}).get("half"))
+                snap.get("legs_drawn"), snap.get("asking"), bool(snap.get("bull")), snap.get("scram", {}).get("half"))

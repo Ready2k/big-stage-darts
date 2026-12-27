@@ -17,9 +17,19 @@ from corrections import Corrections
 from dartboard import Hit, is_double, is_master
 
 
-# Visits each before a leg nobody can finish is a draw: 60 darts. Cups and the tour
-# play on, because somebody has to go through.
-DRAW_AFTER = 20
+# A house rule: after 60 darts each without a finish, the players are asked how to
+# settle the leg. Not in cups and the tour (see detect.new_game).
+VISIT_LIMIT = 20
+MORE_VISITS = 3       # what carrying on adds: 9 darts each
+CHOICES = ("bull", "lowest", "more", "draw")
+
+
+def from_bull(hit, position):
+    """How far a dart is from the middle of the bull, in whole mm. Without a
+    position, going by what it hit."""
+    if position:
+        return round((position[0] ** 2 + position[1] ** 2) ** 0.5)
+    return {"INNER_BULL": 0, "OUTER_BULL": 11, "MISS": 999}.get(hit.ring, 100)
 
 
 class Player:
@@ -77,7 +87,7 @@ class Player:
 class X01Game(Corrections):
     def __init__(self, player_names, start_score=501,
                  double_in=False, double_out=True,
-                 legs_to_win=1, sets_to_win=1, check_in=None, draw_after=None):
+                 legs_to_win=1, sets_to_win=1, check_in=None, visit_limit=None):
         if not player_names:
             raise ValueError("need at least one player")
         self.start_score = start_score
@@ -90,8 +100,8 @@ class X01Game(Corrections):
         self.double_out  = double_out
         self.legs_to_win = legs_to_win
         self.sets_to_win = sets_to_win
-        # A player on their own has nobody to draw with.
-        self.draw_after  = draw_after if len(player_names) > 1 else None
+        # A player on their own has nobody to settle it with.
+        self.visit_limit = visit_limit if len(player_names) > 1 else None
 
         self.players = []
         for p in player_names:
@@ -112,6 +122,11 @@ class X01Game(Corrections):
         self.drawn = False            # the match ended with no winner
         self.legs_drawn = 0           # legs of this set that nobody won
         self.leg_visits = 0           # visits finished in the current leg, by everyone
+        self.more_visits = 0          # added to the limit in this leg
+        self.asking = False           # the limit is reached: waiting for settle()
+        self.bull = None              # the throw for the bull: {"order": [...], "darts": [...]}
+        self.choices = []             # every answer: {"after": darts thrown, "visit", "choice"}
+        self.decided = None           # how the leg just ended without a finish: {"by", "winner"}
         self.message = ""             # last human-readable event
         self.last_finish = None       # feat data for the most recent leg won
 
@@ -157,8 +172,18 @@ class X01Game(Corrections):
     @property
     def visits_left(self):
         """Visits the active player still has in this leg, this one included,
-        before it is a draw. None without a limit."""
-        return None if not self.draw_after or self.over else self.draw_after - self.leg_visits // len(self.players)
+        before the limit. None without a limit, or once it is reached."""
+        if not self.visit_limit or self.over or self.asking or self.bull:
+            return None
+        return self._limit() - self.leg_visits // len(self.players)
+
+    def _limit(self):
+        return self.visit_limit + self.more_visits
+
+    def lowest(self):
+        """Index of the player with the least left, or None when it's shared."""
+        scores = [p.score for p in self.players]
+        return scores.index(min(scores)) if scores.count(min(scores)) == 1 else None
 
     @property
     def darts_left(self):
@@ -166,7 +191,7 @@ class X01Game(Corrections):
 
     def checkout_hint(self):
         """Suggested finish for the active player, or None."""
-        if self.over:
+        if self.over or self.asking or self.bull:
             return None
         return checkout_mod.suggest(
             self.player.score, self.darts_left, self.player.double_out)
@@ -190,8 +215,14 @@ class X01Game(Corrections):
         if self.over:
             return self._event(hit, bust=False, turn_over=False,
                                message="Game over")
+        if self.asking:
+            return self._event(hit, bust=False, turn_over=False,
+                               message="Choose how to settle the leg first")
 
         self._push_undo(hit, position, confidence)
+        self.decided = None
+        if self.bull:
+            return self._bull_dart(hit, position, confidence)
         p = self.player
 
         # Check-in: darts before the required opening hit score nothing.
@@ -340,19 +371,82 @@ class X01Game(Corrections):
         p.total_points += scored
         p.total_darts  += len(self.turn)
         self.leg_visits += 1
-        if self.draw_after and self.leg_visits >= self.draw_after * len(self.players):
-            self._draw_leg(bust)
-        else:
-            self._advance_player()
+        self._advance_player()
+        if self.visit_limit and self.leg_visits >= self._limit() * len(self.players):
+            self.asking = True
+            self.message = ("BUST. " if bust else "") + f"Nobody has finished in {self._limit() * 3} darts each"
+            if all(q.is_ai for q in self.players):     # nobody to ask
+                self._settle("draw")
 
-    def _draw_leg(self, bust):
-        """Everyone has had their visits and nobody finished. In a longer match
-        the leg counts for nobody and the next one starts."""
-        self.drawn = self.legs_to_win == 1 and self.sets_to_win == 1
-        self.message = ("BUST. " if bust else "") + f"The {'game' if self.drawn else 'leg'} is a draw"
-        if self.drawn:
-            self._advance_player()
+    # ── the limit: nobody has finished ─────────────────────────────────────
+
+    def settle(self, choice):
+        """The players' answer when the limit is reached, one of CHOICES: throw for
+        the bull, the lowest score wins, three more visits each, or a draw. Returns
+        whether it could be done."""
+        if not self.asking or choice not in CHOICES or (choice == "lowest" and self.lowest() is None):
+            return False
+        self._push_undo(choice=choice)
+        self.choices.append({"after": self.dart_seq, "visit": self.visit_no, "choice": choice})
+        self._settle(choice)
+        return True
+
+    def _settle(self, choice):
+        self.asking = False
+        self.decided = None
+        if choice == "more":
+            self.more_visits += MORE_VISITS
+            self.message = f"{MORE_VISITS * 3} more darts each"
+        elif choice == "bull":
+            n = len(self.players)
+            self._throw_for_bull([(self.current + i) % n for i in range(n)])
+            self.message = "Nearest the bull wins"
+        elif choice == "lowest":
+            self._decide(self.lowest(), "lowest")
         else:
+            self._draw_leg()
+
+    def _throw_for_bull(self, order):
+        self.bull = {"order": order, "darts": []}
+        self.current = order[0]
+
+    def _bull_dart(self, hit, position, confidence):
+        """One dart each and the nearest wins; whoever is level throws again. These
+        darts all belong to one visit, so they can stay in the board, and they
+        count for nobody's average."""
+        self.throws[-1]["bull"] = True
+        p, order, darts = self.player, self.bull["order"], self.bull["darts"]
+        self.dart_seq += 1
+        self.last_dart_label = hit.label
+        self.last_dart_pos = list(position) if position else None
+        self._last_visit_turn, self._last_visit_pos, self._last_visit_conf = [hit], [position], [confidence]
+        darts.append({"player": self.current, "mm": from_bull(hit, position), "label": hit.label,
+                      "points": hit.points, "pos": self.last_dart_pos})
+        self.message = f"{p.name}: {hit.label}"
+        if len(darts) < len(order):
+            self.current = order[len(darts)]
+            return self._event(hit, bust=False, turn_over=False, message=self.message)
+        best = min(d["mm"] for d in darts)
+        nearest = [d["player"] for d in darts if d["mm"] == best]
+        if len(nearest) > 1:
+            self._throw_for_bull(nearest)
+            self.message = "Level! Throw again"
+            return self._event(hit, bust=False, turn_over=False, message=self.message)
+        set_won, match_won = self._decide(nearest[0], "bull")
+        return self._event(hit, bust=False, turn_over=True, leg_won=True, set_won=set_won,
+                           match_won=match_won, message=self.message)
+
+    def _decide(self, winner, by):
+        """Give the leg to a player who didn't finish it."""
+        self.bull = None
+        self.decided = {"by": by, "winner": winner}
+        return self._award_leg(self.players[winner])
+
+    def _draw_leg(self):
+        """In a longer match the leg counts for nobody and the next one starts."""
+        self.drawn = self.legs_to_win == 1 and self.sets_to_win == 1
+        self.message = f"The {'game' if self.drawn else 'leg'} is a draw"
+        if not self.drawn:
             self.legs_drawn += 1
             self.leg_won_at = time.monotonic()
             self._start_new_leg()
@@ -390,8 +484,15 @@ class X01Game(Corrections):
         self.turn.append(hit)
         self.turn_pos.append(position)
         self.turn_conf.append(confidence)
-        p.legs += 1
+        set_won, match_won = self._award_leg(p)
+        return self._event(hit, bust=False, turn_over=True,
+                           leg_won=True, set_won=set_won, match_won=match_won,
+                           message=self.message)
 
+    def _award_leg(self, p):
+        """Count a leg for `p` and start the next one, unless that was the match.
+        Returns (set_won, match_won)."""
+        p.legs += 1
         set_won = match_won = False
         if p.legs >= self.legs_to_win:
             p.sets += 1
@@ -403,29 +504,26 @@ class X01Game(Corrections):
                 self.winner = p
                 match_won = True
                 self.message = f"{p.name} wins the match!"
-                return self._event(hit, bust=False, turn_over=True,
-                                   leg_won=True, set_won=True, match_won=True,
-                                   message=self.message)
+                return set_won, match_won
             self.message = f"{p.name} wins the set"
         else:
             self.message = f"{p.name} wins the leg"
         self.leg_won_at = time.monotonic()
 
         self._start_new_leg()
-        return self._event(hit, bust=False, turn_over=True,
-                           leg_won=True, set_won=set_won, match_won=match_won,
-                           message=self.message)
+        return set_won, match_won
 
     def _start_new_leg(self):
         self.visit_no += 1
-        self._last_visit_turn = list(self.turn)
-        self._last_visit_pos = list(self.turn_pos)
-        self._last_visit_conf = list(self.turn_conf)
+        if self.turn:         # not after settle(): the last visit is there already
+            self._last_visit_turn = list(self.turn)
+            self._last_visit_pos = list(self.turn_pos)
+            self._last_visit_conf = list(self.turn_conf)
         for q in self.players:
             q.score = q.start
             q.opened = False
             q.leg_darts = 0
-        self.leg_visits = 0
+        self.leg_visits = self.more_visits = 0
         self.leg_starter = (self.leg_starter + 1) % len(self.players)
         self.current = self.leg_starter
         self.turn = []
@@ -448,6 +546,11 @@ class X01Game(Corrections):
             "drawn": self.drawn,
             "legs_drawn": self.legs_drawn,
             "leg_visits": self.leg_visits,
+            "more_visits": self.more_visits,
+            "asking": self.asking,
+            "bull": copy.deepcopy(self.bull),
+            "choices": list(self.choices),
+            "decided": self.decided,
             "message": self.message,
             "dart_seq": self.dart_seq,
             "visit_no": self.visit_no,
@@ -477,6 +580,11 @@ class X01Game(Corrections):
         self.drawn = snap["drawn"]
         self.legs_drawn = snap["legs_drawn"]
         self.leg_visits = snap["leg_visits"]
+        self.more_visits = snap["more_visits"]
+        self.asking = snap["asking"]
+        self.bull = copy.deepcopy(snap["bull"])
+        self.choices = list(snap["choices"])
+        self.decided = snap["decided"]
         self.message = snap["message"]
         self.dart_seq = snap.get("dart_seq", self.dart_seq)
         self.visit_no = snap["visit_no"]
@@ -551,8 +659,12 @@ class X01Game(Corrections):
             "winner": self.winner.name if self.winner else None,
             "drawn": self.drawn,
             "legs_drawn": self.legs_drawn,
-            "draw_after": self.draw_after,
+            "darts_limit": self._limit() * 3 if self.visit_limit else None,
             "visits_left": self.visits_left,
+            "asking": {"lowest": self.lowest()} if self.asking else None,
+            "bull": self.bull,
+            "choices": len(self.choices),
+            "decided": self.decided,
             "players": [p.to_dict() for p in self.players],
             "review": self.review,
             "last_finish": self.last_finish,

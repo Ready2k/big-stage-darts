@@ -28,7 +28,7 @@ def _shanghai(mode, v):
 def _visits(game):
     """Every visit as {p, set, leg, score, darts, made, won}. `made` is what it
     added to the thrower's points, `won` whether it won the leg."""
-    darts = game.throws[:game.dart_seq]
+    darts = [d for d in game.throws[:game.dart_seq] if not d.get("bull")]     # those settle a leg, not a visit
     visits = []
     for i, d in enumerate(darts):
         said = d["said"] if i + 1 < len(darts) else game.message

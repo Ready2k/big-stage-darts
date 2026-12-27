@@ -6,7 +6,7 @@ import { wearKit } from '../config/looks'
 import { post } from '../config/api'
 import { COACH_LOOK, COACH_NAME } from '../config/coach'
 import { load } from '../config/storage'
-import { cupKit, gameTitle, isCupTie, newWalkOns, rematchPayload, shortLabel, signed, winStats } from '../gameInfo'
+import { cupKit, gameTitle, howItEnded, isCupTie, newWalkOns, rematchPayload, shortLabel, signed, winStats } from '../gameInfo'
 
 // The end of a match, in both views. `onHighlights` shows the best moments again,
 // if there are any; `onReplay` (broadcast only) the winning dart.
@@ -45,8 +45,7 @@ export default function Winner({ game, avatarMap, onNavigate, onHighlights, onRe
           <h1 className="font-score font-bold text-[clamp(3.5rem,9vw,8rem)] leading-[0.9] break-words">
             {player ? `${player.name} wins` : 'It’s a draw'}
           </h1>
-          {!player && <p className="text-xl mt-3">Nobody finished in {game.draw_after * 3} darts each.</p>}
-          {player && lastDart && <p className="text-xl mt-3">Won it with {shortLabel(lastDart.label)}.</p>}
+          {howItEnded(game) ? <p className="text-xl mt-3">{howItEnded(game)}</p> : lastDart && <p className="text-xl mt-3">Won it with {shortLabel(lastDart.label)}.</p>}
         </div>
 
         <dl className="flex flex-wrap gap-x-10 gap-y-4">

@@ -143,6 +143,27 @@ cc.on_message(state("Takeout started", "Takeout in progress", [D20, T20]), gc)
 check("match stays won, score unchanged after stray darts",
       (gc.over, gc.players[0].score), (True, 0))
 
+# ── throwing for the bull: one dart each, all in the board together ──
+def at(x, y):
+    return {"segment": {"name": "Bull", "number": 25, "bed": "Double", "multiplier": 2}, "coords": {"x": x, "y": y}}
+
+gn = X01Game(["A", "B"], start_score=501, visit_limit=1)
+cn = ad.AutodartsConsumer()
+for who in range(2):
+    for i in range(1, 4):
+        cn.on_message(state("Throw detected", "Throw", [T7] * i), gn)
+    if who == 0:
+        cn.on_message(state("Takeout finished", "Throw", []), gn)
+check("the limit is reached", gn.asking, True)
+gn.settle("bull")
+cn.on_message(state("Throw detected", "Takeout", [T7] * 3), gn)
+check("old darts still in the board aren't thrown again", len(gn.bull["darts"]), 0)
+cn.on_message(state("Takeout finished", "Throw", []), gn)
+cn.on_message(state("Throw detected", "Throw", [at(0.05, 0)]), gn)
+check("then the other player throws", (gn.current, len(gn.bull["darts"])), (1, 1))
+cn.on_message(state("Throw detected", "Throw", [at(0.05, 0), at(0.01, 0)]), gn)
+check("the nearest wins", (gn.over, gn.winner and gn.winner.name), (True, "B"))
+
 # ── full scripted game via the mock's real-schema messages → our engine ────────
 import mock_autodarts
 g4 = X01Game(["A"], start_score=501)

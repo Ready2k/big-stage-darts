@@ -478,6 +478,18 @@ def undo_game():
     return {"ok": ok, "game": detect.game_state()}
 
 
+@app.post("/api/game/settle")
+async def settle_game(request: Request):
+    """301, 501 and 701: what to do when nobody has finished in 60 darts each.
+    Body: {"choice": "bull" | "lowest" | "more" | "draw"}; see X01Game.settle()."""
+    data = await _json_object(request)
+    with detect.GAME_LOCK:
+        ok = bool(getattr(detect.GAME, "asking", False)) and detect.GAME.settle(data.get("choice"))
+    if ok:
+        detect.dbg.event("settle", choice=data.get("choice"))
+    return {"ok": ok, "game": detect.game_state()}
+
+
 @app.post("/api/game/pause")
 async def pause_game(request: Request):
     """Pause/resume the live game. Body `{paused: bool}` sets it explicitly;
@@ -501,7 +513,7 @@ def _start_current_tie():
         return False
     t = tournament.state()
     cfg = dict(t.get("config") or {})
-    detect.new_game(players=[cm["a"], cm["b"]], mode=t.get("mode"), draw=False, **cfg)
+    detect.new_game(players=[cm["a"], cm["b"]], mode=t.get("mode"), limit=False, **cfg)
     return True
 
 
@@ -838,7 +850,7 @@ async def simulate_hit(request: Request):
     hit = dartboard.score_detail(x_mm, y_mm)
     with detect.GAME_LOCK:
         if detect.GAME:
-            if not detect.GAME.over:
+            if not detect.GAME.over and not getattr(detect.GAME, "asking", False):
                 detect.GAME.record_hit(hit, (x_mm, y_mm))
                 detect.GAME.mark_by_hand("clicked")
             
