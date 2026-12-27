@@ -3,10 +3,11 @@
 // board position in mm.
 
 import { useRef } from 'react'
+import { SEGMENTS } from '../boardMm'
 import { SIZE, C, SCALE } from './geometry'
 import { DART_TIP_Y, DartShape } from '../art/Caricature'
 
-const SEGMENTS = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5]
+export const NUMBER_R = 226
 
 const R = {
   bull: 6.35 * SCALE,
@@ -15,7 +16,7 @@ const R = {
   t1: 107 * SCALE,
   d0: 162 * SCALE,
   d1: 170 * SCALE,
-  numbers: 226,
+  numbers: NUMBER_R,
   surround: 248,
 }
 
@@ -66,14 +67,28 @@ function Dart({ d }) {
   )
 }
 
+// One bed, or a whole ring of them, lit more brightly than a number: it is a lot smaller.
+function Bed({ bed, color }) {
+  const lit = { fill: color, stroke: color, strokeWidth: 2.5, className: 'bb-target-bed', style: { '--tcol': color } }
+  if (bed === 'DBull') return <circle cx={C} cy={C} r={R.bull + 2} {...lit} />
+  if (bed === 'Bull') return <circle cx={C} cy={C} r={(R.bull + R.bulls) / 2} {...lit} fill="none" strokeWidth={R.bulls - R.bull} />
+  const [ri, ro] = bed[0] === 'D' ? [R.d0, R.d1] : [R.t0, R.t1]
+  if (bed[1] === '*') return <circle cx={C} cy={C} r={(ri + ro) / 2} {...lit} fill="none" strokeWidth={ro - ri} />
+  const i = SEGMENTS.indexOf(Number(bed.slice(1))), t0 = deg(i * 18 - 9), t1 = deg(i * 18 + 9)
+  if (bed[0] === 'S') return <path d={`${sector(R.bulls, R.t0, t0, t1)} ${sector(R.t1, R.d0, t0, t1)}`} {...lit} className="bb-target-seg" />
+  return <path d={sector(ri, ro, t0, t1)} {...lit} />
+}
+
 // Target highlight overlays. `targets` is a list of board numbers the active
-// player needs (1-20, or 25 for the bull); they pulse in the player's accent
+// player needs (1-20, or 25 for the bull) or beds ('S5', 'D5', 'T5', 'Bull', 'DBull',
+// and 'D*' or 'T*' for all of them); they pulse in the player's accent
 // colour so a Cricket / Around-the-Clock / Shanghai player can see their aim.
 function TargetHighlights({ targets, color = '#e2c044' }) {
   if (!targets || !targets.length) return null
   return (
     <g className="bb-targets" pointerEvents="none">
       {targets.map((n) => {
+        if (typeof n === 'string') return <Bed key={n} bed={n} color={color} />
         if (n === 25) {
           return (
             <circle key="bull" cx={C} cy={C} r={R.bulls + 3} fill="none"
@@ -95,7 +110,8 @@ function TargetHighlights({ targets, color = '#e2c044' }) {
   )
 }
 
-export default function BroadcastBoard({ darts = [], pops = [], targets = [], targetColor, onPick }) {
+// `under` and `over` are drawn below and above the darts, in the board's own units.
+export default function BroadcastBoard({ darts = [], pops = [], targets = [], targetColor, onPick, under, over }) {
   const ref = useRef(null)
   const pick = (e) => {
     // The inverse screen matrix copes with letterboxing and any CSS transform.
@@ -184,7 +200,9 @@ export default function BroadcastBoard({ darts = [], pops = [], targets = [], ta
 
       {numbers}
 
+      {under}
       {darts.map((d) => <Dart key={d.id} d={d} />)}
+      {over}
 
       {pops.map((p) => {
         const x = C + p.x * SCALE
@@ -241,6 +259,14 @@ export default function BroadcastBoard({ darts = [], pops = [], targets = [], ta
           fill-opacity: 0.16;
           filter: drop-shadow(0 0 8px var(--tcol, #e2c044));
           animation: bb-target-pulse 1.5s ease-in-out infinite;
+        }
+        .bb-target-bed {
+          filter: drop-shadow(0 0 8px var(--tcol, #e2c044));
+          animation: bb-bed-pulse 1.1s ease-in-out infinite;
+        }
+        @keyframes bb-bed-pulse {
+          0%, 100% { fill-opacity: 0.45; stroke-opacity: 0.6; }
+          50%      { fill-opacity: 0.95; stroke-opacity: 1; }
         }
         @keyframes bb-target-pulse {
           0%, 100% { fill-opacity: 0.10; stroke-opacity: 0.65; }

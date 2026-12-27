@@ -5,10 +5,11 @@
 // The hand is moved by changing the elements, not by React state: it is redrawn on
 // every frame.
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { DART_TIP_Y, DartShape } from '../art/Caricature'
+import { DART_TIP_Y } from '../art/Caricature'
 import { dartTilt } from '../cinematic/geometry'
 import { load, store } from '../config/storage'
-import Hand, { DART_IN_HAND, GRIP } from './Hand'
+import { isHot } from '../play/read'
+import Hand, { DART_IN_HAND, GRIP, HotDart } from './Hand'
 import { HANDS, canThrow, handLevel, isSteady, isTiring, land, looseness, noteOwn, swayAt } from './aim'
 
 const FLIGHT = 340         // ms
@@ -31,6 +32,7 @@ export default function Oche({ game, look, half, below = 0, wait = false, onThro
   const [learning, setLearning] = useState(() => load(KEY, 0) < LEARNING)
   if (flying && game.dart_seq !== flying.seq) setFlying(null)
   const ready = canThrow(game) && !wait && !flying
+  const hot = !game.pub && !game.practice && isHot(game, game.current)
   const live = useRef(null)
   if (live.current == null) live.current = { aim: [30, half * 0.45], at: [30, half * 0.45], since: null, away: 1, out: null, seen: false }
 
@@ -147,7 +149,7 @@ export default function Oche({ game, look, half, below = 0, wait = false, onThro
       aria-label="Throw a dart. Move to aim, hold to steady your hand, let go to throw. The space bar works too."
       className="absolute inset-0 z-20 w-full h-full overflow-visible select-none"
       style={{ touchAction: ready ? 'none' : undefined, pointerEvents: 'none', WebkitTouchCallout: 'none' }}>
-      <g ref={dart} pointerEvents="none">{flying && <DartShape look={look} />}</g>
+      <g ref={dart} pointerEvents="none">{flying && <HotDart look={look} hot={hot} />}</g>
       <g ref={sight} pointerEvents="none" style={{ display: 'none' }}>
         <g ref={ring}>
           <circle r="40" fill="currentColor" fillOpacity="0.12" stroke="#000" strokeOpacity="0.6" strokeWidth="5.5" />
@@ -155,7 +157,7 @@ export default function Oche({ game, look, half, below = 0, wait = false, onThro
         </g>
         <circle r="2.6" fill="currentColor" stroke="#000" strokeWidth="1.2" />
       </g>
-      <g ref={hand} pointerEvents="none" style={{ visibility: 'hidden' }}><Hand look={look} /></g>
+      <g ref={hand} pointerEvents="none" style={{ visibility: 'hidden' }}><Hand look={look} hot={hot} /></g>
       {ready && learning && (
         <g pointerEvents="none" className="font-score" transform={`translate(0 ${half - 16})`}>
           <rect x={-half * 0.82} y="-13" width={half * 1.64} height="27" rx="6" fill="#0a1a13" fillOpacity="0.88" />

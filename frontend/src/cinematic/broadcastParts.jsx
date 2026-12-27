@@ -9,6 +9,7 @@ import BroadcastBoard from './BroadcastBoard'
 import { mmToPct } from './geometry'
 import { THEME_CSS, themeFor } from './modeThemes'
 import { shortLabel } from '../gameInfo'
+import Flame from '../play/Flame'
 import { LOOKS } from '../config/looks'
 
 export const HEART = 'M12,21 C5,16 2,11 2,7.5 C2,4.5 4.5,2.5 7,2.5 C9,2.5 10.8,3.6 12,5.4 ' +
@@ -102,7 +103,7 @@ export function RulesCard({ rules, players = [], onStart, theme }) {
 // `h2h` is the /api/h2h payload ({a_wins, b_wins, meetings, last_winner,
 // never_met}); `a`/`b` are the cinPlayers (a = h2h.a). Degrades gracefully when
 // h2h is null (renders nothing) — the caller must guard the phase too.
-export function Panel({ pl, score, sub, legs = 0, legsToWin = 1, sets = 0, setsToWin = 1, stat, active, visitDarts, won, mirror = false }) {
+export function Panel({ pl, score, sub, legs = 0, legsToWin = 1, sets = 0, setsToWin = 1, stat, active, visitDarts, won, hot: onFire, mirror = false }) {
   const avg = stat.darts ? ((3 * stat.pts) / stat.darts).toFixed(1) : '–'
   const hot = active || won
   return (
@@ -115,7 +116,7 @@ export function Panel({ pl, score, sub, legs = 0, legsToWin = 1, sets = 0, setsT
       </div>
       <div className="min-w-0 max-w-full sm:flex-1">
         <h2 className="font-score font-bold text-2xl leading-tight truncate">
-          {pl.name} {won && <Trophy className="inline w-5 h-5 -mt-1" />}
+          {pl.name} {onFire && <Flame className="w-5 h-7 -mt-1" />} {won && <Trophy className="inline w-5 h-5 -mt-1" />}
         </h2>
         <p className={`truncate ${hot ? 'text-dim' : 'text-mute'}`}>{sub ?? `Average ${avg}`}</p>
         <div className={`flex gap-1.5 mt-1 ${mirror ? 'sm:justify-end' : ''}`}>

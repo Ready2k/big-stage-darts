@@ -6,12 +6,14 @@
 import { useState, useEffect, useEffectEvent, useReducer, useRef, useCallback } from 'react'
 import { Volume2, VolumeX, Move, Pause, Play, Maximize2, Minimize2, Undo2 } from 'lucide-react'
 import HandHere from '../arcade/HandHere'
-import BroadcastBoard from './BroadcastBoard'
+import GameBoard from '../play/GameBoard'
+import { isHot, stakeOf } from '../play/read'
 import { CSS, RulesCard, SideChar, Panel, WinReplay } from './broadcastParts'
 import { themeFor } from './modeThemes'
 import { BOARD_HALF, dartTilt, toBoardDarts } from './geometry'
 import KillerSpin from './KillerSpin'
-import { cinPlayersOf, COLORS } from './cinPlayers'
+import { cinPlayersOf } from './cinPlayers'
+import { COLORS } from './colors'
 import { sound } from './audio'
 import * as hall from './hall'
 import ShowStage from './ShowStage'
@@ -42,7 +44,7 @@ import EndGame from '../components/EndGame'
 import CorrectBar from '../components/CorrectBar'
 import { useBoardInput } from '../hooks/useBoardInput'
 import { useReaction } from '../hooks/useReaction'
-import { analyzeCheckoutAttempt, boardTargets, bullText, checkoutText, dartsPulled, gameTitle, hasModeBoard, SETTLED, isDraw, lastThrower, leftToGo, legNews, legWinner, limitSoon, panelScore, panelSub, step, winStats } from '../gameInfo'
+import { analyzeCheckoutAttempt, bullText, checkoutText, dartsPulled, gameTitle, hasModeBoard, SETTLED, isDraw, lastThrower, leftToGo, legNews, legWinner, limitSoon, panelScore, panelSub, step, winStats } from '../gameInfo'
 
 // How a leg was won without a finish.
 
@@ -770,6 +772,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   if (!game || players.length < 1) return null
   const theme = themeFor(game.mode ?? 'X01')
 
+  const stake = stakeOf(game)
   const activeColor = COLORS[Math.max(0, activeIdx)] || COLORS[0]
   // Between visits, keep the finished visit on the board until its darts are
   // pulled. While a dart is being corrected, show the visit it was in.
@@ -867,7 +870,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
           <div className="cin-stage flex-1 relative flex items-center justify-center min-h-0">
             <div className="cin-board-glow" />
             <div className="cin-zoom cin-board relative z-10">
-              <BroadcastBoard darts={darts} targets={boardTargets(game)} targetColor={activeColor} onPick={input.onPick} />
+              <GameBoard game={game} quiet darts={darts} targetColor={activeColor} onPick={input.onPick} />
               <HandHere input={input} game={game} avatarMap={avatarMap} half={BOARD_HALF} wait={!live || legBreak || !!winScene} />
             </div>
             {/* Flanking caricatures. For 1-2 players, left=P1 / right=P2. For 3+
@@ -889,9 +892,9 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
             <CorrectBar input={input} players={players} className="z-30 self-center justify-center mx-4 mb-1.5 px-4 py-2 rounded-lg bg-panel" />
           ) : legBreak ? (
             <p role="status" className="cin-hint self-center"><LegBreak key={step(game)} game={game} /></p>
-          ) : activeIdx >= 0 && (game.checkout || game.bull || limitSoon(game)) && (
+          ) : activeIdx >= 0 && (game.checkout || game.bull || limitSoon(game) || stake) && (
             <p role="status" className="cin-hint self-center">
-              {game.bull ? bullText(game) : [game.checkout && `Finish  ${checkoutText(game)}`, limitSoon(game)].filter(Boolean).join('. ')}
+              {game.bull ? bullText(game) : [game.checkout && `Finish  ${checkoutText(game)}`, limitSoon(game), stake?.text].filter(Boolean).join('. ')}
             </p>
           )}
 
@@ -902,7 +905,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
               <Panel key={i} pl={cp} score={panelScore(game, players[i])} sub={panelSub(game, players[i])}
                 legs={players[i].legs} legsToWin={game.legs_to_win}
                 sets={players[i].sets} setsToWin={game.sets_to_win} stat={stat(players[i])}
-                mirror={players.length === 2 && i === 1} active={activeIdx === i} won={winnerIdx === i}
+                hot={isHot(game, i)} mirror={players.length === 2 && i === 1} active={activeIdx === i} won={winnerIdx === i}
                 visitDarts={activeIdx === i ? visit : []} />
             ))}
           </div>

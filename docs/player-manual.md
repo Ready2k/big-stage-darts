@@ -21,15 +21,16 @@ in the [getting started guide](getting-started.md).
 5. [The games](#the-games)
 6. [Playing the computer](#playing-the-computer)
 7. [Playing with phones](#playing-with-phones)
-8. [Arcade mode](#arcade-mode)
-9. [Your character](#your-character)
-10. [The tour](#the-tour)
-11. [Cups](#cups)
-12. [Stats](#stats)
-13. [The coach](#the-coach)
-14. [Settings](#settings)
-15. [If something goes wrong](#if-something-goes-wrong)
-16. [Darts words](#darts-words)
+8. [On the board](#on-the-board)
+9. [Arcade mode](#arcade-mode)
+10. [Your character](#your-character)
+11. [The tour](#the-tour)
+12. [Cups](#cups)
+13. [Stats](#stats)
+14. [The coach](#the-coach)
+15. [Settings](#settings)
+16. [If something goes wrong](#if-something-goes-wrong)
+17. [Darts words](#darts-words)
 
 ## Your first game
 
@@ -504,6 +505,19 @@ Come back another day with the same name, and your character and stats are waiti
 twelve phones can join, and up to six people can play at once. Press **Close to phones**
 when you're done.
 
+## On the board
+
+In every game but the [party games](#party-games), the board on the screen helps you along:
+
+- **What to aim at** is lit up. That is one bed when only one will do: the double to finish
+  on, the last bed for a Shanghai, or what would send somebody back to zero in Gotcha.
+- **The numbers tell the story.** In Killer each player's number has their colour and their
+  lives. In Around the Clock a hand points at the next number, and the ones you have turn
+  green. Dead numbers in Cricket and Scram are crossed out.
+- **Every dart gets an answer** where it lands: *Closed!*, *Home run!*, *−2 Tom*.
+- **On fire:** three darts in a row that count, and there's a flame by your name. In 301, 501,
+  701, Count Up and Gotcha a dart counts from 40 points. It's only for show.
+
 ## Arcade mode
 
 No dartboard nearby? Start the program with `./start.sh --demo` (`start.bat --demo` on
@@ -525,6 +539,14 @@ phone still needs the computer to be running, on the same Wi-Fi.
 
 Every game works, and so do the computer players, the tour, cups and the coach. The darts
 come out by themselves after each visit.
+
+Everybody's score stays above the board while you throw. Under it is what to go for, or what
+you're about to lose.
+
+![Arcade mode on the phone: Killer, a score being halved, and a player on fire](manual/arcade-games.webp)
+
+The phone makes small sounds for your own darts. Turn them off with **Sound on**, under the
+board.
 
 **Too easy, or too hard?** Choose a *Steady*, *Normal* or *Shaky* hand under **Settings** on
 the computer, or under **My player** on a phone. Each has its own.

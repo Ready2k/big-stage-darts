@@ -20,6 +20,7 @@ import random
 import time
 
 import checkout
+import heat
 from corrections import Corrections
 from dartboard import Hit
 
@@ -162,6 +163,7 @@ class BaseGame(Corrections):
         points, msg = self._apply(p, hit)
         p.total_points += points
 
+        heat.note(self, self._undo_stack[-1], points)
         self.dart_seq += 1
         self.last_dart_label = hit.label
         self.last_dart_pos = list(position) if position else None
@@ -368,6 +370,7 @@ class BaseGame(Corrections):
             "sets_to_win": self.sets_to_win,
             "current": self.current,
             "round": self.round_no,
+            "heat": heat.of(self),
             "visits": self.recent_visits(),
             "last_thrower": self.last_thrower(),
             "darts_left": self.darts_left,
