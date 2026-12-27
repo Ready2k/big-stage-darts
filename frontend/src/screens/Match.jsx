@@ -5,7 +5,7 @@ import AutodartsStatus from '../components/AutodartsStatus'
 import Avatar from '../components/Avatar'
 import CameraDialog from '../components/CameraDialog'
 import CorrectBar from '../components/CorrectBar'
-import Dialog from '../components/Dialog'
+import EndGame from '../components/EndGame'
 import LimitCard from '../components/LimitCard'
 import LegBreak from '../components/LegBreak'
 import ModeBoard from '../components/ModeBoard'
@@ -113,7 +113,7 @@ function statusLine({ game, config, input }) {
 }
 
 export default function Match({ game, config, avatarMap, throwing, onBroadcast, onNavigate }) {
-  const [dialog, setDialog] = useState(null)   // 'end' | 'cameras' | 'highlights' | null
+  const [dialog, setDialog] = useState(null)   // 'cameras' | 'highlights' | null
   const input = useBoardInput(game, config)
   const reaction = useReaction(game)
   const legBreak = useLegBreak(game)
@@ -140,6 +140,7 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
     return (
       <div className="relative h-dvh">
         <KillerSpin game={game} auto onConfirm={() => setDrawn(true)} />
+        <div className="absolute top-4 right-4 z-30"><EndGame game={game} onNavigate={onNavigate} /></div>
       </div>
     )
   }
@@ -193,7 +194,7 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
         </button>
         <JibeSwitch party={game.party} />
         <button type="button" className="btn" onClick={onBroadcast}>Broadcast view</button>
-        <button type="button" className="btn" onClick={() => setDialog('end')}>End game</button>
+        <EndGame game={game} onNavigate={onNavigate} />
       </header>
 
       <main className={`flex-1 min-h-0 lg:[container-type:size] grid grid-cols-2 gap-3 ${game.paused ? 'opacity-40' : ''} ${
@@ -235,15 +236,6 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
 
       {game.asking && !game.paused && !input.correcting && <LimitCard game={game} />}
       {dialog === 'cameras' && <CameraDialog kind="detect" onClose={() => setDialog(null)} />}
-      {dialog === 'end' && (
-        <Dialog title="End this game?" onClose={() => setDialog(null)}>
-          <p className="text-mute">{game.tour ? 'The match stops here and doesn’t count. You can play it again.' : 'The game stops here and no result is saved.'}</p>
-          <div className="flex flex-wrap gap-3">
-            <button type="button" className="btn-go text-[1.375rem]" onClick={() => { post('/game/end'); onNavigate(homeScreen(game)) }}>End game</button>
-            <button type="button" className="btn" onClick={() => setDialog(null)}>Keep playing</button>
-          </div>
-        </Dialog>
-      )}
     </div>
   )
 }

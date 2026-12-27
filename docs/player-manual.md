@@ -89,7 +89,11 @@ The buttons along the top:
 | **Correct a dart** | Fixes a dart that was read wrongly. See below. |
 | **Pause** | Holds the game. The computer waits, and Autodarts throws don't count until you press **Resume**. |
 | **Broadcast view** | Switches to the big show, and **Scoreboard view** switches back. |
-| **End game** | Stops the game. Nothing is saved. |
+| **End game** | Stops the game, after asking if you're sure. Nothing is saved. |
+
+**To quit a game**, press **End game**. It's at the top right in both views, from the walk-ons to
+the last dart, and on the pause screen. On a phone it's at the bottom of the **Game** page, for
+the players and whoever joined first.
 
 **No cameras?** You can still play. Throw as normal, then click the board on the screen
 where each dart landed.
