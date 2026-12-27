@@ -232,6 +232,16 @@ export const lastThrower = (game) => game.last_thrower ?? game.current
 
 // Who has just won a leg: whoever threw last, unless it was settled another way.
 export const legWinner = (game) => game.decided?.winner ?? lastThrower(game)
+// How a leg was settled, when it wasn't by finishing.
+export const SETTLED = { bull: 'Nearest!', lowest: 'Lowest!' }
+
+// The leg or set that has just ended: its number, and what comes next.
+export function legNews(game) {
+  const count = (what) => game.players.reduce((sum, p) => sum + (p[what] ?? 0), 0)
+  const set = /wins the set/.test(game.message || '')
+  const n = set ? count('sets') : count('legs') + (game.legs_drawn ?? 0)
+  return { what: set ? 'set' : 'leg', n, winner: legWinner(game), title: SETTLED[game.decided?.by] ?? 'Game shot' }
+}
 
 // True once Autodarts says the last visit's darts are out of the board. A
 // computer player's darts were never in it, so they stay on show.

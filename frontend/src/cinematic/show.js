@@ -1,4 +1,4 @@
-// The big moments of broadcast view: walk-ons, the face-off, winning a set and
+// The big moments of broadcast view: walk-ons, the face-off, winning a leg, a set and
 // winning the match, and the highlights after it. Each is a short script. Every step waits for the voice
 // before it, so nothing talks over anything else and no card leaves while its
 // line is still being read. ShowStage.jsx draws what this asks for.
@@ -369,11 +369,11 @@ export function makeShow({ ui, getArena, getActors }) {
     await x.wait(1700)
     actors[0].dress({ pose: 'celebrate', hop: true })
     const before = sets.map((n, i) => (i === winner ? n - 1 : n))
-    x.show({ slate: { sets: before, won: null } })
+    x.show({ slate: { label: 'Sets', score: before, won: null } })
     x.drop(me.theme, true)
     await x.say(wonLine('set', sets.reduce((sum, n) => sum + n, 0)))
     await x.say(nameLine(me.name), 100)
-    x.show({ slate: { sets, won: winner } })
+    x.show({ slate: { label: 'Sets', score: sets, won: winner } })
     hall.thud()
     a.cannon([hot, CREAM], 110)
     await x.wait(2200)
@@ -391,6 +391,41 @@ export function makeShow({ ui, getArena, getActors }) {
     x.shout('applause', 0.7)
     await x.wait(1500)
     hall.fade(0.5)
+  }
+
+  // ── A leg ─────────────────────────────────────────────────────────────────
+  // Shorter than a set, to fit the break between legs: the crowd, the winner's
+  // tune and the score in legs. `quiet` is for a computer player: only applause.
+  // useLegBreak.js calls up whoever throws first after it.
+  async function leg(x, { players, winner, legs, n, title, quiet }) {
+    const me = players[winner], hot = me.cardBg, { arena: a, actors } = x
+    const other = players.length === 2 ? 1 - winner : null
+    const before = legs.map((k, i) => (i === winner ? k - 1 : k))
+    clear(x)
+    x.show({ cast: [winner, other], slate: { label: 'Legs', score: before, won: null } })
+    a.style = 'set'
+    a.tint = hot
+    a.set({ dark: quiet ? 0.45 : 0.32, snap: true, beams: { a: quiet ? 0.12 : 0.26, colours: [hot, CREAM], speed: 0.8 } })
+    a.spot = { x: 800, y: 660, r: 330 }
+    a.screen = { text: title.toUpperCase(), colour: hot, ink: inkOn(hot) }
+    actors[0].place(800, 868, 1.4)
+    actors[0].dress({ pose: quiet ? 'proud' : 'celebrate', hop: !quiet })
+    if (other != null) { actors[1].place(winner ? 330 : 1270, 850, 0.95); actors[1].dress({ pose: 'idle', dim: true }) }
+    hall.murmur(0.5)
+    a.feel(quiet ? 'clap' : 'cheer', { fan: winner, hold: 3 })
+    x.shout(quiet ? 'applause' : 'roar', quiet ? 0.7 : 0.9)
+    if (!quiet) { hall.boom(0.5); a.cannon([hot, CREAM], 90); x.drop(me.theme, true) }
+    await x.wait(900)
+    await x.say(wonLine('leg', n))
+    x.show({ giant: { text: me.name, colour: hot }, slate: { label: 'Legs', score: legs, won: winner } })
+    hall.thud()
+    if (!quiet) { a.feel('bounce'); a.cannon([hot, CREAM], 90); x.shout('cheer', 0.7) }
+    await x.say(nameLine(me.name))
+    await x.wait(quiet ? 900 : 2600)
+    a.feel('clap')
+    if (!quiet) x.shout('applause', 0.6)
+    hall.fade(0.8)
+    await x.wait(700)
   }
 
   // ── The match ─────────────────────────────────────────────────────────────
@@ -530,7 +565,7 @@ export function makeShow({ ui, getArena, getActors }) {
     await x.wait(1400)
   }
 
-  const scenes = { walk, face, set, final, reel }
+  const scenes = { walk, face, leg, set, final, reel }
   return {
     // Plays a scene to its end. True if it got there, false if something else
     // took its place.

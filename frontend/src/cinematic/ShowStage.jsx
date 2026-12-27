@@ -95,8 +95,8 @@ const Versus = ({ players: [a, b], h2h }) => (
 
 const Slate = ({ players, slate }) => (
   <div className="show-slate">
-    {players.map((p, i) => <div key={p.name} className={slate.won === i ? 'won' : ''}><b>{p.name}</b><strong key={slate.sets[i]}>{slate.sets[i]}</strong></div>)}
-    <span>Sets</span>
+    {players.map((p, i) => <div key={p.name} className={slate.won === i ? 'won' : ''}><b>{p.name}</b><strong key={slate.score[i]}>{slate.score[i]}</strong></div>)}
+    <span>{slate.label}</span>
   </div>
 )
 

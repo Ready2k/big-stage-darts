@@ -8,6 +8,7 @@ import CorrectBar from '../components/CorrectBar'
 import Dialog from '../components/Dialog'
 import LimitCard from '../components/LimitCard'
 import LegBreak from '../components/LegBreak'
+import LegWon from '../components/LegWon'
 import ModeBoard from '../components/ModeBoard'
 import StreamViewer from '../components/StreamViewer'
 import Winner from '../components/Winner'
@@ -23,7 +24,7 @@ import { useIntroStage } from '../hooks/useIntroStage'
 import { useLegBreak } from '../hooks/useLegBreak'
 import { useReaction } from '../hooks/useReaction'
 import { post } from '../config/api'
-import { allSpun, boardTargets, bullText, checkoutText, cupKit, dartsPulled, gameTitle, hasModeBoard, homeScreen, limitSoon, panelScore, panelSub, shortLabel, lastThrower, step } from '../gameInfo'
+import { allSpun, boardTargets, bullText, checkoutText, cupKit, dartsPulled, gameTitle, hasModeBoard, homeScreen, isDraw, limitSoon, panelScore, panelSub, shortLabel, lastThrower, step } from '../gameInfo'
 
 function DartSlots({ darts, active }) {
   return (
@@ -212,6 +213,7 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
       </main>
 
       {duel && table}
+      {legBreak && !isDraw(game) && <LegWon key={step(game)} game={game} avatarMap={avatarMap} />}
 
       <footer className="flex items-center gap-3 rounded-lg bg-panel p-2 pl-4 min-h-16">
         {input.correcting ? <CorrectBar input={input} players={players} className="flex-1" /> : (
