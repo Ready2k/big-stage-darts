@@ -38,7 +38,7 @@ import Winner from '../components/Winner'
 import CorrectBar from '../components/CorrectBar'
 import { useBoardInput } from '../hooks/useBoardInput'
 import { useReaction } from '../hooks/useReaction'
-import { analyzeCheckoutAttempt, boardTargets, checkoutText, dartsPulled, gameTitle, hasModeBoard, lastThrower, leftToGo, panelScore, panelSub, winStats } from '../gameInfo'
+import { analyzeCheckoutAttempt, boardTargets, checkoutText, dartsPulled, drawSoon, gameTitle, hasModeBoard, isDraw, lastThrower, leftToGo, panelScore, panelSub, winStats } from '../gameInfo'
 
 const RULES_DWELL = 9000   // ms the rules stay up when nobody is there to press the button
 
@@ -184,6 +184,7 @@ function rulesFor(game) {
           `First player to reach exactly zero${game?.handicap ? '' : ` from ${game?.start_score ?? 501}`}.`,
           `${ci}${game?.double_out ? ', and you must finish on a double.' : '.'}`,
           'Three darts a visit — go bust and the visit is wiped.',
+          ...(game?.draw_after ? [`Nobody finished after ${game.draw_after * 3} darts each? It’s a draw.`] : []),
           ...(game?.handicap ? [`Head starts: ${game.players.map((p) =>
             `${p.name} ${p.start}${game.double_out && !p.double_out ? ' (any finish)' : ''}`).join(', ')}.`] : []),
         ],
@@ -456,10 +457,13 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
     })
   })
   // The best moments of the match follow its celebration.
+  const afterFinal = () => (moments.length && highlightsOn() ? 'reel' : 'result')
   const sceneOver = useEffectEvent((scene) => {
     if (scene === 'set') setCelebrating(null)
-    else setWinScene((w) => w && { ...w, step: scene === 'final' && moments.length && highlightsOn() ? 'reel' : 'result' })
+    else setWinScene((w) => w && { ...w, step: scene === 'final' ? afterFinal() : 'result' })
   })
+  // Nobody has won a draw, so there is no celebration.
+  const showDraw = useEffectEvent(() => setWinScene({ winnerIdx: -1, pos: null, step: arrivedLate ? 'result' : afterFinal() }))
   useEffect(() => {
     if (celebration) {
       playScene().then((done) => { if (done) sceneOver(celebration) })
@@ -552,7 +556,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
     // X01 only — Gotcha also exposes a checkout, but its finishes are straight
     // out so the double-bed analysis below doesn't apply.
     if ((game.mode ?? 'X01') === 'X01' &&
-        wasOnCheckout && !game.over && !/wins the (leg|set)/i.test(msg)) {
+        wasOnCheckout && !game.over && !isDraw(game) && !/wins the (leg|set)/i.test(msg)) {
       const n = players.length
       const thrower = n ? players[(((game.current ?? 0) - 1) % n + n) % n] : null
       const isBust = msg.includes('BUST')
@@ -590,12 +594,14 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
     if (feat) {
       call = feat
     }
+    // App.jsx has the caller say it.
+    else if (isDraw(game)) call = { text: game.drawn ? 'It’s a draw' : 'Leg drawn', sub: `${game.draw_after * 3} darts each`, leg: true, draw: true }
     else if (game.over) {
       call = { ...th.win }
       line = pickLine('win', { name: game.winner || 'The winner' })
     }
     else if (/wins the leg/i.test(msg)) {
-      const n = game.players.reduce((sum, p) => sum + (p.legs ?? 0), 0)
+      const n = game.players.reduce((sum, p) => sum + (p.legs ?? 0), game.legs_drawn ?? 0)
       call = { text: 'Game shot', sub: `${nth(n).replace(/^./, (c) => c.toUpperCase())} leg, ${thrower}`, leg: n }
     }
     else if (/SHANGHAI/i.test(msg)) call = { text: 'SHANGHAI', sub: 'INSTANT WIN' }
@@ -656,7 +662,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
       clearTimeout(setTimer.current)
       setTimer.current = setTimeout(() => setCelebrating(seq), call ? 3000 : 0)
     }
-    if (call?.leg) {
+    if (call?.leg && !call.draw) {
       // A moment later, because App.jsx has yet to queue "Game shot!".
       setTimeout(() => {
         for (const l of [wonLine('leg', call.leg), nameLine(thrower)]) sound.say(l.text, { ...l, priority: true })
@@ -686,10 +692,10 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   // it. The commentary's `win` line owns the audio.
   const winTimerRef = useRef(null)
   useEffect(() => {
-    if (!game || !game.over || game.winner == null) {
+    if (!game?.over || (game.winner == null && !game.drawn)) {
       // New / ongoing game → clear the guard and any lingering or pending scene.
       clearTimeout(winTimerRef.current)
-      if (winFiredRef.current && (!game?.over || game?.winner == null)) {
+      if (winFiredRef.current) {
         winFiredRef.current = null
         setWinScene(null)
       }
@@ -699,6 +705,11 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
     if (winFiredRef.current === sigOver) return
     winFiredRef.current = sigOver
 
+    if (game.drawn) {
+      clearTimeout(winTimerRef.current)
+      winTimerRef.current = setTimeout(showDraw, arrivedLate ? 0 : 3600)
+      return
+    }
     const wIdx = players.findIndex((p) => p.name === game.winner)
     if (wIdx < 0) return
     // Winning-dart board position: prefer the explicit last_dart_pos; else the
@@ -1020,8 +1031,10 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
             <CorrectBar input={input} players={players} className="z-30 self-center justify-center mx-4 mb-1.5 px-4 py-2 rounded-lg bg-panel" />
           ) : legBreak ? (
             <p role="status" className="cin-hint self-center"><LegBreak key={game.dart_seq} game={game} /></p>
-          ) : game.checkout && activeIdx >= 0 && (
-            <p role="status" className="cin-hint self-center">{`Finish  ${checkoutText(game)}`}</p>
+          ) : activeIdx >= 0 && (game.checkout || drawSoon(game)) && (
+            <p role="status" className="cin-hint self-center">
+              {[game.checkout && `Finish  ${checkoutText(game)}`, drawSoon(game)].filter(Boolean).join('. ')}
+            </p>
           )}
 
           <div className="flex max-sm:flex-wrap gap-3 items-stretch px-4 pb-4 pt-2 z-30">

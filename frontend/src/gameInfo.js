@@ -87,6 +87,16 @@ export function panelSub(game, p) {
 // that players with different starts can be compared.
 export const leftToGo = (game, p) => (game.handicap ? p.score * game.start_score / p.start : p.score)
 
+// Whether the dart just thrown ended the match, or a leg of it, in a draw.
+export const isDraw = (game) => /is a draw/.test(game?.message || '')
+
+// 301, 501 and 701: a warning when a leg is about to run out of darts, or null.
+export function drawSoon(game) {
+  const n = game.visits_left
+  if (n == null || n > 3) return null
+  return n === 1 ? 'Last visit before a draw' : `${n} visits left before a draw`
+}
+
 // Killer: whether everyone has drawn a number on the wheel.
 export const allSpun = (game) => game.players.every((p) => p.state?.spun)
 
@@ -242,6 +252,7 @@ export function reactionTo(prev, game) {
   if (game.turn?.length || !visit.length) return null
   const index = lastThrower(game)
   if (/wins the (leg|set)/.test(game.message || '')) return { index, pose: 'celebrate' }
+  if (isDraw(game)) return null
   const player = game.players[index]
   if (/BUST(?!S)/.test(game.message || '')) return { index, pose: 'wince' }
   if (MODE(game) !== 'X01') return null

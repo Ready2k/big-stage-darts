@@ -17,6 +17,11 @@ from corrections import Corrections
 from dartboard import Hit, is_double, is_master
 
 
+# Visits each before a leg nobody can finish is a draw: 60 darts. Cups and the tour
+# play on, because somebody has to go through.
+DRAW_AFTER = 20
+
+
 class Player:
     def __init__(self, name, start_score, is_ai=False, ai_level=None, double_out=True):
         self.name = name
@@ -72,7 +77,7 @@ class Player:
 class X01Game(Corrections):
     def __init__(self, player_names, start_score=501,
                  double_in=False, double_out=True,
-                 legs_to_win=1, sets_to_win=1, check_in=None):
+                 legs_to_win=1, sets_to_win=1, check_in=None, draw_after=None):
         if not player_names:
             raise ValueError("need at least one player")
         self.start_score = start_score
@@ -85,6 +90,8 @@ class X01Game(Corrections):
         self.double_out  = double_out
         self.legs_to_win = legs_to_win
         self.sets_to_win = sets_to_win
+        # A player on their own has nobody to draw with.
+        self.draw_after  = draw_after if len(player_names) > 1 else None
 
         self.players = []
         for p in player_names:
@@ -102,6 +109,9 @@ class X01Game(Corrections):
         self.turn_conf = []           # detection confidence per dart (confirmed/provisional/...)
         self.turn_start_score = self.players[0].score
         self.winner = None            # Player who won the match, or None
+        self.drawn = False            # the match ended with no winner
+        self.legs_drawn = 0           # legs of this set that nobody won
+        self.leg_visits = 0           # visits finished in the current leg, by everyone
         self.message = ""             # last human-readable event
         self.last_finish = None       # feat data for the most recent leg won
 
@@ -142,7 +152,13 @@ class X01Game(Corrections):
 
     @property
     def over(self):
-        return self.winner is not None
+        return self.winner is not None or self.drawn
+
+    @property
+    def visits_left(self):
+        """Visits the active player still has in this leg, this one included,
+        before it is a draw. None without a limit."""
+        return None if not self.draw_after or self.over else self.draw_after - self.leg_visits // len(self.players)
 
     @property
     def darts_left(self):
@@ -266,8 +282,8 @@ class X01Game(Corrections):
         self.review = None
         if self.turn:
             self._push_undo()
+            self.message = "Visit confirmed"
             self._end_turn(bust=False)
-        self.message = "Visit confirmed"
         return self._event(self.last_hit_placeholder(), bust=False, turn_over=True,
                            message=self.message)
 
@@ -311,7 +327,7 @@ class X01Game(Corrections):
         turn_over = bust or len(self.turn) >= 3
         if turn_over:
             self._end_turn(bust)
-        return self._event(hit, bust=bust, turn_over=turn_over, message=message)
+        return self._event(hit, bust=bust, turn_over=turn_over, message=self.message)
 
     def _end_turn(self, bust=False):
         p = self.player
@@ -323,7 +339,23 @@ class X01Game(Corrections):
             p.maxima += 1
         p.total_points += scored
         p.total_darts  += len(self.turn)
-        self._advance_player()
+        self.leg_visits += 1
+        if self.draw_after and self.leg_visits >= self.draw_after * len(self.players):
+            self._draw_leg(bust)
+        else:
+            self._advance_player()
+
+    def _draw_leg(self, bust):
+        """Everyone has had their visits and nobody finished. In a longer match
+        the leg counts for nobody and the next one starts."""
+        self.drawn = self.legs_to_win == 1 and self.sets_to_win == 1
+        self.message = ("BUST. " if bust else "") + f"The {'game' if self.drawn else 'leg'} is a draw"
+        if self.drawn:
+            self._advance_player()
+        else:
+            self.legs_drawn += 1
+            self.leg_won_at = time.monotonic()
+            self._start_new_leg()
 
     def _advance_player(self):
         self.visit_no += 1
@@ -364,6 +396,7 @@ class X01Game(Corrections):
         if p.legs >= self.legs_to_win:
             p.sets += 1
             set_won = True
+            self.legs_drawn = 0
             for q in self.players:
                 q.legs = 0
             if p.sets >= self.sets_to_win:
@@ -392,6 +425,7 @@ class X01Game(Corrections):
             q.score = q.start
             q.opened = False
             q.leg_darts = 0
+        self.leg_visits = 0
         self.leg_starter = (self.leg_starter + 1) % len(self.players)
         self.current = self.leg_starter
         self.turn = []
@@ -411,6 +445,9 @@ class X01Game(Corrections):
             "turn_conf": list(self.turn_conf),
             "turn_start_score": self.turn_start_score,
             "winner": self.winner.name if self.winner else None,
+            "drawn": self.drawn,
+            "legs_drawn": self.legs_drawn,
+            "leg_visits": self.leg_visits,
             "message": self.message,
             "dart_seq": self.dart_seq,
             "visit_no": self.visit_no,
@@ -437,6 +474,9 @@ class X01Game(Corrections):
         self.turn_conf = list(snap.get("turn_conf", [None] * len(snap["turn"])))
         self.turn_start_score = snap["turn_start_score"]
         self.winner = next((p for p in self.players if p.name == snap["winner"]), None)
+        self.drawn = snap["drawn"]
+        self.legs_drawn = snap["legs_drawn"]
+        self.leg_visits = snap["leg_visits"]
         self.message = snap["message"]
         self.dart_seq = snap.get("dart_seq", self.dart_seq)
         self.visit_no = snap["visit_no"]
@@ -509,6 +549,10 @@ class X01Game(Corrections):
             "message": self.message,
             "over": self.over,
             "winner": self.winner.name if self.winner else None,
+            "drawn": self.drawn,
+            "legs_drawn": self.legs_drawn,
+            "draw_after": self.draw_after,
+            "visits_left": self.visits_left,
             "players": [p.to_dict() for p in self.players],
             "review": self.review,
             "last_finish": self.last_finish,

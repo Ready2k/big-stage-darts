@@ -126,5 +126,12 @@ for mode in ("X01", "Cricket", "Around the Clock", "Shanghai", "Count Up", "Kill
         print("     ", [f"{names[m['player']]}: {m['title']} ({m['note']})" for m in top])
     check(mode, ok)
 
+print("a draw")
+g = X01Game(["Ann", "Bo"], draw_after=2)
+play(g, "T20 T20 T20", "S20 S20 S20", "S1 S1 S1", "S5 S5 S5")
+check("shown without a winning visit", (titles(g), [m["win"] for m in highlights.pick(g)]), (["180", "60"], [False, False]))
+g = play(X01Game(["Ann", "Bo"], start_score=121, legs_to_win=2, draw_after=1), "T20 S1 S1", "S20 S20 S5", "T20 T19 D2", "S1 S1 S1")
+check("a drawn leg has no winner either", [v["won"] for v in highlights._visits(g)][:2], [False, False])
+
 print(f"\n{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

@@ -84,6 +84,7 @@ function Results({ picked, onPick, onNavigate }) {
   const tiles = [
     ['Matches played', row.played],
     ['Won', `${row.won} (${Math.round(row.win_rate)}%)`],
+    ...(row.drawn ? [['Drawn', row.drawn]] : []),
     ['Best average', averages.length ? Math.max(...averages.map((a) => a.avg)).toFixed(1) : '–'],
     ['180s', mine.reduce((n, m) => n + (m.me.maxima || 0), 0)],
     ['Darts thrown', mine.reduce((n, m) => n + (m.me.darts || 0), 0).toLocaleString()],
@@ -148,8 +149,8 @@ function Results({ picked, onPick, onNavigate }) {
               <li key={i} className="flex flex-wrap items-baseline gap-x-3 px-4 py-2.5">
                 <span className="font-semibold">{isX01(m) ? m.start_score : m.mode}</span>
                 <span className="flex-1">
-                  {m.players.length > 1
-                    ? `${m.winner} beat ${m.players.filter((p) => p.name !== m.winner).map((p) => p.name).join(', ')}`
+                  {m.players.length > 1 && !m.winner ? `${m.players.map((p) => p.name).join(', ')}: a draw`
+                    : m.players.length > 1 ? `${m.winner} beat ${m.players.filter((p) => p.name !== m.winner).map((p) => p.name).join(', ')}`
                     : `${m.winner} solo${isX01(m) ? `, average ${m.players[0].avg.toFixed(1)}` : ''}`}
                   {m.players.some((p) => p.start) && <span className="text-mute"> (handicap)</span>}
                 </span>

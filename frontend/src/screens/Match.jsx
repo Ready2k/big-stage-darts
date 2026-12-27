@@ -22,7 +22,7 @@ import { useIntroStage } from '../hooks/useIntroStage'
 import { useLegBreak } from '../hooks/useLegBreak'
 import { useReaction } from '../hooks/useReaction'
 import { post } from '../config/api'
-import { allSpun, boardTargets, checkoutText, cupKit, dartsPulled, gameTitle, hasModeBoard, homeScreen, panelScore, panelSub, shortLabel, lastThrower } from '../gameInfo'
+import { allSpun, boardTargets, checkoutText, cupKit, dartsPulled, drawSoon, gameTitle, hasModeBoard, homeScreen, panelScore, panelSub, shortLabel, lastThrower } from '../gameInfo'
 
 function DartSlots({ darts, active }) {
   return (
@@ -100,9 +100,11 @@ function PlayerPanel({ game, player, avatar, pose, active, darts, compact, chars
 function statusLine({ game, config, input }) {
   const player = game.players[game.current]
   const finish = checkoutText(game)
-  if (finish) return `${player.name} can finish: ${finish}`
-  if (/BUST|wins|HALVED|GOTCHA|KNOCKS|OUT|EXTRA|SWAP/.test(game.message || '')) return game.message
+  const warning = drawSoon(game)
+  if (finish) return `${player.name} can finish: ${finish}${warning ? `. ${warning}` : ''}`
+  if (/BUST|wins|is a draw|HALVED|GOTCHA|KNOCKS|OUT|EXTRA|SWAP/.test(game.message || '')) return game.message
   if (config.source !== 'autodarts' && config.awaiting_clear) return 'Take out your darts.'
+  if (warning) return `${player.name} to throw. ${warning}`
   if (input.manual && input.onPick) return `${player.name} to throw. Click the board to score each dart.`
   return `${player.name} to throw`
 }

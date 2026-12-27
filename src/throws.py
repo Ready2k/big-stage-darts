@@ -32,7 +32,7 @@ THROWS_DIR = Path("throws")
 
 # What create_game() or X01Game() needs to set the same match up again.
 _RULES = ("start_score", "check_in", "double_out", "legs_to_win", "sets_to_win",
-          "rounds", "lives0", "arm_mode", "target_score")
+          "rounds", "lives0", "arm_mode", "target_score", "draw_after")
 
 _saved = {"game": None, "id": None, "rules": None, "text": None}
 

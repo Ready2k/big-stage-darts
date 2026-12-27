@@ -295,10 +295,10 @@ LEG_BREAK = 11
 
 
 def between_legs(game):
-    """A leg has just been won: time to hear the call and fetch the darts. It ends
+    """A leg has just been won, or drawn: time to hear the call and fetch the darts. It ends
     early when somebody throws, or when the winning dart is undone."""
     return (game.leg_won_at is not None and time.monotonic() - game.leg_won_at < LEG_BREAK
-            and "wins the" in game.message)
+            and ("wins the" in game.message or "is a draw" in game.message))
 
 
 def _must_wait():

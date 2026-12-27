@@ -16,17 +16,19 @@ import { useMoment } from './useMoment'
 import { usePhone } from './usePhone'
 
 const TABS = ['Game', 'Tour', 'Coach', 'Stats', 'My player']
-const SHOUTS = { 180: ['180!', 'proud'], bust: ['Bust!', 'wince'], leg: ['Game shot!', 'celebrate'], set: ['Game shot, and the set!', 'celebrate'], win: ['Game shot!', 'celebrate'] }
+const SHOUTS = { 180: ['180!', 'proud'], bust: ['Bust!', 'wince'], leg: ['Game shot!', 'celebrate'], set: ['Game shot, and the set!', 'celebrate'], win: ['Game shot!', 'celebrate'],
+  draw: ['It’s a draw!', 'idle'], legDraw: ['Leg drawn!', 'idle'] }
 
-function Shout({ moment, mine, avatars }) {
-  const persona = getAvatar(avatars[moment.name])
+// `me` is shown when a moment is nobody's.
+function Shout({ moment, me, avatars }) {
+  const persona = getAvatar(avatars[moment.name ?? me])
   const [text, pose] = SHOUTS[moment.kind]
   return (
     <div role="status" className="animate-pop fixed inset-0 z-50 flex flex-col items-center justify-center text-center text-ink p-6" style={{ background: persona.bg }}>
       <Caricature look={persona.look} pose={pose} className="h-[48dvh] max-w-full" />
       <p className="mt-4 rounded-lg bg-sisal px-6 py-3">
         <span className={`block font-score font-bold leading-none ${text.length > 12 ? 'text-5xl' : 'text-7xl'}`}>{text}</span>
-        <span className="block font-score font-bold text-2xl mt-1">{mine ? 'That was you' : moment.name}</span>
+        {moment.name && <span className="block font-score font-bold text-2xl mt-1">{moment.name === me ? 'That was you' : moment.name}</span>}
       </p>
     </div>
   )
@@ -97,7 +99,7 @@ export default function PhoneApp() {
             className={`min-h-12 px-2 rounded-md font-semibold ${t === tab ? 'bg-sisal text-ink' : 'text-sisal'}`}>{t}</button>
         ))}
       </nav>
-      {moment && <Shout moment={moment} mine={moment.name === name} avatars={shared.avatars} />}
+      {moment && <Shout moment={moment} me={name} avatars={shared.avatars} />}
     </div>
   )
 }

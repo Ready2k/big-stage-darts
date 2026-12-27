@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useGame } from './hooks/useGame'
 import { useDecor } from './hooks/useDecor'
+import { isDraw } from './gameInfo'
 import { useConfig } from './hooks/useConfig'
 import { useThrowAnimation } from './hooks/useThrowAnimation'
 import { ThrowState } from './config/timing'
@@ -15,6 +16,7 @@ import CinematicDemo from './cinematic/CinematicDemo'
 import CinematicGame from './cinematic/CinematicGame'
 import { unlockAudio, sound } from './cinematic/audio'
 import { GAME_SHOT, visitCall } from './cinematic/scoreSpeech'
+import { GAME_DRAWN, LEG_DRAWN } from './cinematic/showSpeech'
 import { SCRIPTS } from './cinematic/scripts'
 import Play from './screens/Play'
 import Lobby from './screens/Lobby'
@@ -110,6 +112,7 @@ function App() {
             ...visitCall(visitTotal, { bust: isBust, legWon: isLegWon }),
             visitTotal,
             legWon: isLegWon,
+            then: isDraw(capturedGame) ? (capturedGame.over ? GAME_DRAWN : LEG_DRAWN) : null,
           }
         } else if (!capturedGame.practice && (isLegWon || capturedGame.over)) {
           // Other modes: the dart face-values aren't the score, so never read
@@ -171,6 +174,7 @@ function App() {
         if (ann.legWon) sound.cheer(true)
         else if (ann.visitTotal >= 100) sound.cheer(false)
         sound.say(ann.text, { delivery: ann.delivery, priority: ann.legWon })
+        if (ann.then) sound.say(ann.then.text, { ...ann.then, priority: true })
       }
     } else if (animState === ThrowState.CELEBRATING) {
       sound.cheer(true)

@@ -23,6 +23,7 @@ def get_leaderboard():
                     "played": 0,
                     "won": 0,
                     "lost": 0,
+                    "drawn": 0,
                     "total_darts": 0,
                     "total_points_implied": 0.0,
                     "highest_checkout": None,  # Not tracked currently
@@ -34,6 +35,8 @@ def get_leaderboard():
             st["played"] += 1
             if name == winner:
                 st["won"] += 1
+            elif winner is None:
+                st["drawn"] += 1
             else:
                 st["lost"] += 1
                 
@@ -61,6 +64,7 @@ def get_leaderboard():
             "played": st["played"],
             "won": st["won"],
             "lost": st["lost"],
+            "drawn": st["drawn"],
             "win_rate": round(win_rate, 1),
             "avg": None if overall_avg is None else round(overall_avg, 1),
             "highest_checkout": st["highest_checkout"],

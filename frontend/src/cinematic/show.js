@@ -459,6 +459,7 @@ export function makeShow({ ui, getArena, getActors }) {
   async function reel(x, { players, moments, winner }) {
     clear(x)
     const { arena: a } = x
+    const star = players[winner] ?? players[moments[0].player]   // nobody won a draw
     const said = {}
     const remark = (kind) => {
       const lines = REEL_REMARKS[kind] ?? REEL_REMARKS.best
@@ -469,10 +470,10 @@ export function makeShow({ ui, getArena, getActors }) {
     for (const l of [REEL_OPEN, ...moments.map(caller), REEL_LAST]) if (l) sound.prepare(l.text, l)
     hall.ready('roar', 'cheer', 'applause', 'ooh')
     a.screen = { text: 'HIGHLIGHTS', colour: '#e2b53c', ink: INK }
-    a.set({ dark: 0.5, snap: true, beams: { a: 0.14, colours: [players[winner].cardBg, CREAM], speed: 0.5 } })
+    a.set({ dark: 0.5, snap: true, beams: { a: 0.14, colours: [star.cardBg, CREAM], speed: 0.5 } })
     a.feel('clap')
     hall.murmur(0.5)
-    hall.waitFor(players[winner].theme, x.on)
+    hall.waitFor(star.theme, x.on)
     const now = { n: 0, of: moments.length, moment: null, darts: [], view: viewOf([]), pose: 'idle', done: false }
     const show = (patch) => { Object.assign(now, patch); x.show({ reel: { ...now } }) }
     show({})

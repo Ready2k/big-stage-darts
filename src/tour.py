@@ -263,7 +263,7 @@ def _new(name):
 
 def _begin(players, legs, debug, **live):
     game = detect.new_game(players=players, mode="X01", start_score=501, check_in="straight", double_in=False,
-                           double_out=True, legs_to_win=legs, sets_to_win=1, debug=debug)
+                           double_out=True, legs_to_win=legs, sets_to_win=1, debug=debug, draw=False)
     _live.update(game=game, **live)
 
 
