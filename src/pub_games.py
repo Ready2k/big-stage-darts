@@ -437,6 +437,10 @@ class CellarGame(PubGame):
         return {"sleeper": self.sleeper, "inside": self.inside}
 
     def _deal(self):
+        # Drawn again for every game, a rematch too: who starts, the code, who works
+        # for the landlord and the tips. Anybody can be bent twice running, or the
+        # others could rule them out.
+        self.current = self.leg_starter = random.Random(f"{self.seed}/starter").randrange(len(self.players))
         r = random.Random(f"{self.seed}/code")
         self.code = r.sample(SEGMENTS, CODE)
         crew = [i for i, p in enumerate(self.players) if p.name in self.phones]

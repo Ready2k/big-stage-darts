@@ -89,6 +89,7 @@ function RulesCard({ game, onStart, auto, onNavigate }) {
       <div className="animate-pop w-full max-w-3xl rounded-lg bg-sisal text-ink p-6 sm:p-9 flex flex-col gap-5">
         <div><h2 className="font-score font-bold text-6xl leading-none">{game.mode}</h2><p className="text-xl mt-2">{PITCH[game.mode]}</p></div>
         <ol className="grid sm:grid-cols-2 gap-x-8 gap-y-3 text-lg leading-snug list-decimal pl-6">{howTo(game).map((r) => <li key={r}>{r}</li>)}</ol>
+        {game.mode === 'The Cellar Job' && <p className="text-lg">Drawn at random: <b>{game.players[game.current].name}</b> throws first.</p>}
         {extra && <p className="text-lg font-semibold">{extra}{game.table.watch ? ` ${INSIDE_MAN}` : ''}</p>}
         <div className="flex flex-wrap items-stretch gap-3">
           <button type="button" className="btn-go" onClick={onStart} autoFocus>Let’s play</button>

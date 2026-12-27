@@ -63,6 +63,10 @@ function Cellar({ game, index, secret, busy, error, send }) {
   }
   return (
     <section className="flex flex-col gap-4">
+      <div>
+        <h2 className="heading mb-1">{t.found ? `${t.found} of ${t.length} numbers unlocked` : 'The code: nothing unlocked yet'}</h2>
+        <Code code={t.code} found={t.found} length={t.length} over={!!t.outcome} />
+      </div>
       {secret?.tip && (
         // Covered until it is pressed, so a neighbour can't read it by accident.
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="rounded-lg bg-sisal text-ink p-4 text-left">
@@ -76,7 +80,6 @@ function Cellar({ game, index, secret, busy, error, send }) {
           ) : <span className="block">Tap to look. Tap again to hide it.</span>}
         </button>
       )}
-      <Code code={t.code} found={t.found} length={t.length} over={!!t.outcome} />
       <Landlord noise={t.noise} wakes={t.wakes} outcome={t.outcome} />
       <div><p className="text-mute text-center mb-1">It can still be:</p><CouldBe can={t.can} /></div>
     </section>
