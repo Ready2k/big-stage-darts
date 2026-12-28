@@ -63,7 +63,7 @@ Raise **Build** under the **General** tab in Xcode before each new upload.
 - Names are read out by the device's own voice. The caller's voice for everything else is
   recorded, but making one for names takes a model too big for a phone.
 - If you hear nothing, look at the silent switch and the volume, and at the loudspeaker button
-  at the top of the match. The upright pages on an iPhone have no sound.
+  at the top of the match. The upright pages on an iPhone only have the sounds of your own darts.
 - Friends can't join with their own phones. Several people can play by passing the device
   round, on an iPad or on an iPhone's side. Upright, an iPhone is for you against the computer.
 - What you win here stays here. Nothing is copied to or from the computer.
