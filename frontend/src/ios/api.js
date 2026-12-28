@@ -5,6 +5,7 @@ import { IS_PHONE, turn } from './device'
 
 export const API_URL = ''       // only for camera pictures, and there are none here
 export const IN_APP = true
+export const VERSION = __VERSION__        // from vite.ios.config.js
 export const holdUpright = IS_PHONE ? () => turn('upright') : null
 
 // Enough of a Response for what the pages do with one.

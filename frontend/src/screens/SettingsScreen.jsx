@@ -7,7 +7,7 @@ import VoicePicker from '../components/VoicePicker'
 import { commentaryOn, setCommentaryOn } from '../cinematic/commentary'
 import { finishCallsOn, setFinishCallsOn } from '../hooks/useFinishCall'
 import { highlightsOn, setHighlightsOn } from '../hooks/useHighlights'
-import { IN_APP, post } from '../config/api'
+import { IN_APP, VERSION, post } from '../config/api'
 import { load, store } from '../config/storage'
 import { WALK_LENGTHS, setWalkLength, walkLength } from '../config/walkons'
 
@@ -158,6 +158,8 @@ export default function SettingsScreen({ config, onSaveConfig, hasLiveGame, broa
 
       <div className="flex flex-col gap-5">
       {config.source === 'arcade' ? <Arcade /> : <Scoring config={config} onSave={onSaveConfig} />}
+
+      {VERSION && <p className="text-mute">Version {VERSION}</p>}
 
       {!IN_APP && <Section title="Fixing problems">
         <Row label="Record matches for debugging" hint="Saves every camera frame, so it fills the disk quickly">

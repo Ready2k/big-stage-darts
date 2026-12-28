@@ -5,6 +5,8 @@ const WS_URL = 'ws://localhost:8000/ws/game'
 
 export const IN_APP = false     // true in the iPhone and iPad app
 
+export const VERSION = null      // the app says which one it is
+
 export const holdUpright = null  // there it goes back to an iPhone's upright pages
 
 export const get = (path) => fetch(`${API_URL}${path}`)

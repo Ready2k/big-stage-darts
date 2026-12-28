@@ -8,6 +8,7 @@ import { load, store } from '../config/storage'
 import PhoneApp from '../phone/PhoneApp'
 import Welcome from './Welcome'
 import { IS_PHONE, fitPage, onTurn, sideways, turn } from './device'
+import { VERSION } from './api'
 import { ask, getMain, showing, startEngine } from './engine'
 import { savedSession, useGame } from './useGame'
 
@@ -67,7 +68,7 @@ export default function App() {
   return (
     <main role="status" className="min-h-dvh grid place-content-center justify-items-center gap-5 p-6 text-center">
       <img src={icon} alt="" className="w-32 h-32" />
-      {stage === 'loading' ? <p className="text-xl">Lighting the stage…</p> : (
+      {stage === 'loading' ? <><p className="text-xl">Lighting the stage…</p><p className="text-mute text-[15px]">Version {VERSION}</p></> : (
         <>
           <h1 className="heading">The game didn’t start</h1>
           <p>Close the app and open it again. Your saved games are safe.</p>

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -26,6 +27,13 @@ function pythonFiles() {
   add(path.join(ROOT, 'src'), 'src')
   add(path.join(ROOT, 'ios', 'python'), 'app')
   return files
+}
+
+// Which version this is, such as "9eac9ea, 28 Dec 2026", to see in the app whether an update arrived.
+function version() {
+  try {
+    return execFileSync('git', ['log', '-1', '--date=format:%d %b %Y', '--format=%h, %cd'], { cwd: ROOT, encoding: 'utf8' }).trim()
+  } catch { return 'unknown' }
 }
 
 // numpy isn't in Pyodide's npm package. The lock file there says which one fits.
@@ -71,6 +79,7 @@ const packGame = {
 
 export default defineConfig({
   plugins: [onDevice, react(), packGame],
+  define: { __VERSION__: JSON.stringify(version()) },
   publicDir: false,
   worker: { format: 'es', plugins: () => [noVoiceModel] },
   build: { outDir: OUT, emptyOutDir: true, target: 'safari17', rolldownOptions: { input: 'ios.html' } },

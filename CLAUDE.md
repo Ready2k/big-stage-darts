@@ -31,7 +31,7 @@ All application Python lives in **`src/`** (a flat module set — `import detect
 ./start.sh --production                  # same, but serve an optimised frontend build
 ./start.sh --demo                        # arcade mode: throw on the screen, no cameras (see "Arcade mode")
 start.bat / stop.bat                     # the same on Windows (see "Windows" below)
-./ios.sh                                 # pack the iPhone app and open it in Xcode (see "iPhone and iPad app")
+./ios.sh                                 # update, pack the iPhone app and open it in Xcode (see "iPhone and iPad app")
 ./stop.sh                                # stop all app processes (SIGTERM, then SIGKILL after 8s)
 
 # Web UI manual (two terminals)
@@ -59,6 +59,7 @@ python3 tests/test_coach.py              # practice drills, and what the coach p
 python3 tests/test_tour.py               # tour mode: opponents, nights, points, ranking, its API (needs `httpx`)
 python3 tests/test_ratings.py            # friendly ratings between people
 python3 tests/test_arcade.py             # arcade mode: who may throw, results kept apart (needs `httpx`)
+bash tests/test_ios_update.sh             # ./ios.sh updates and keeps the signing team Xcode wrote
 node tests/test_iphone_game.mjs           # the game as the iPhone app runs it (needs `npm run build:ios`)
 python3 tests/test_heat.py               # hot streaks: which darts count
 node tests/test_play.mjs                 # what the board says: 99 matches of random darts, played by Python
@@ -217,6 +218,7 @@ James asked for it on 2026-12-27: arcade mode on an iPhone without the Mac, and 
 - `PhoneApp` takes `useLink`, `Welcome` and `onShow` as props, so the app brings its own. `party.alone` tells the phone pages that there is no main screen.
 - The app itself is two small Swift files. `GameView.swift` serves the pages under `game://app/` (a new kind of file needs its type there) and keeps saved files in Application Support, since iOS may clear localStorage; settings in localStorage are copied to `settings.json` through `watchStored()`. No Capacitor or other wrapper, so nothing ties it to an Xcode version.
 - **Tests**: `node tests/test_iphone_game.mjs` (after packing) plays the packed game in Node. `.github/workflows/ios.yml` also builds the app on GitHub's Mac, where it plays by itself on a simulated iPhone and iPad (`tryout.js`, `tests/test_iphone.sh`), and saves screenshots with the run.
+- **Updating**: James ran an old version from Xcode without knowing it (2026-12-28), probably because Xcode writes the signing team into `project.pbxproj`, which makes `git pull` refuse. So `./ios.sh` pulls by itself and merges that file (`tests/test_ios_update.sh`), and the version is shown at the end of `ios.sh`, while the app starts and in its Settings.
 - To see it in a browser, serve `ios/web` with any web server that sends `.mjs` as JavaScript, and open `ios.html`; add `?try` to let it play by itself.
 
 ### Persistent state files

@@ -19,6 +19,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
+      - name: Updating keeps the signing team
+        run: bash tests/test_ios_update.sh
       - name: Pack the game
         run: npm ci && npm run build:ios
         working-directory: frontend

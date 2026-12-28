@@ -25,8 +25,8 @@ iPhone; an iPad works the same way.
 
 ## Put it on your iPhone
 
-1. In the folder of the game, run `./ios.sh`. It packs the game and opens Xcode. The first
-   time it downloads about 3 MB of extra parts.
+1. In the folder of the game, run `./ios.sh`. It fetches the newest version, packs the game and
+   opens Xcode. The first time it downloads about 3 MB of extra parts.
 2. In Xcode, choose **Settings > Accounts** and add your Apple account.
 3. Click **BigStageDarts** at the top of the list on the left, then **Signing &
    Capabilities**, and pick your name as the **Team**. If Xcode says the bundle identifier is
@@ -40,7 +40,11 @@ iPhone; an iPad works the same way.
 With a free Apple account the app stops opening after 7 days. Connect the phone and press the
 play button again to renew it. Don't delete the app first: that deletes your saved games.
 
-After any change to the game, run `./ios.sh` and press play again.
+## Update it
+
+Run `./ios.sh` and press play in Xcode again. It keeps the team you picked. It ends with the
+version it packed, and the app shows the same one while it starts and in **Settings**. If they
+differ, the update hasn't reached your device yet.
 
 ## TestFlight, to share it
 
