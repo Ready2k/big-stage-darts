@@ -1,3 +1,8 @@
 /* An app, not a web page: holding a finger down aims, it doesn't pick text. */
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 input, textarea { -webkit-user-select: text; user-select: text; }
+
+/* An iPhone on its side: keep clear of the camera and the round corners. */
+@media (orientation: landscape) and (max-height: 37rem) {
+  #root > div:not(.match-page) > header > div, #root > div:not(.match-page) > main { padding-inline: max(2rem, env(safe-area-inset-left)); }
+}

@@ -1,7 +1,8 @@
 #!/bin/bash
-# Puts the app, already built in ios/build, on a simulated iPhone, where it plays a
-# match by itself (frontend/src/ios/tryout.js). Then opens it again, as a player
-# would, to see that everything was kept. Mac only: .github/workflows/ios.yml.
+# Puts the app, already built in ios/build, on a simulated iPhone and iPad, where it
+# plays by itself (frontend/src/ios/tryout.js): a match in the broadcast show, and on
+# the iPhone one on the upright pages first. Then opens it again, as a player would, to
+# see that everything was kept. Mac only: .github/workflows/ios.yml.
 set -e
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 APP="ios/build/Build/Products/Debug-iphonesimulator/Big Stage Darts.app"
@@ -9,27 +10,33 @@ ID=com.ready2k.bigstagedarts
 SHOTS=ios/build/shots
 mkdir -p "$SHOTS"
 
-PHONE=$(xcrun simctl list devices available | grep -E '^ +iPhone' | head -1 | grep -oE '[0-9A-F-]{36}')
-xcrun simctl boot "$PHONE" || true
-xcrun simctl bootstatus "$PHONE" -b >/dev/null
-trap 'xcrun simctl shutdown "$PHONE"' EXIT
-xcrun simctl install "$PHONE" "$APP"
-SAVED="$(xcrun simctl get_app_container "$PHONE" $ID data)/Library/Application Support/saved"
+try() {     # iPhone or iPad
+    local kind=$1 device saved
+    device=$(xcrun simctl list devices available | grep -E "^ +$kind" | head -1 | grep -oE '[0-9A-F-]{36}')
+    xcrun simctl boot "$device" || true
+    xcrun simctl bootstatus "$device" -b >/dev/null
+    xcrun simctl install "$device" "$APP"
+    saved="$(xcrun simctl get_app_container "$device" $ID data)/Library/Application Support/saved"
 
-xcrun simctl launch "$PHONE" $ID -try
-for i in $(seq 1 48); do
-    [ "$i" = 5 ] && xcrun simctl io "$PHONE" screenshot "$SHOTS/match.png"
-    [ -f "$SAVED/tryout.json" ] && break
-    sleep 5
-done
-xcrun simctl io "$PHONE" screenshot "$SHOTS/after.png"
-find "$SAVED" -type f || true
-cat "$SAVED/tryout.json"; echo
-grep -q '"ok":true' "$SAVED/tryout.json"
-grep -q Tryout "$SAVED/arcade/match_history.json"
+    xcrun simctl launch "$device" $ID -try
+    for i in $(seq 1 60); do
+        [ $((i % 4)) = 0 ] && xcrun simctl io "$device" screenshot "$SHOTS/$kind-$i.png"
+        [ -f "$saved/tryout.json" ] && break
+        sleep 4
+    done
+    xcrun simctl io "$device" screenshot "$SHOTS/$kind-after.png"
+    find "$saved" -type f || true
+    # Shown with the run on GitHub.
+    echo "::notice title=$kind::$(cat "$saved/tryout.json")"
+    grep -q '"ok":true' "$saved/tryout.json"
+    grep -q '"winner"' "$saved/arcade/match_history.json"
 
-xcrun simctl terminate "$PHONE" $ID
-xcrun simctl launch "$PHONE" $ID
-sleep 25
-xcrun simctl io "$PHONE" screenshot "$SHOTS/again.png"
-echo "✅ The app plays, and keeps what was played"
+    xcrun simctl terminate "$device" $ID
+    xcrun simctl launch "$device" $ID
+    sleep 25
+    xcrun simctl io "$device" screenshot "$SHOTS/$kind-again.png"
+    xcrun simctl shutdown "$device"
+    echo "✅ The app plays on an $kind, and keeps what was played"
+}
+
+for kind in "${@:-iPhone}"; do try "$kind"; done

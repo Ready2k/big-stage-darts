@@ -23,6 +23,9 @@ struct GameView: UIViewRepresentable {
         config.setURLSchemeHandler(PackedFiles(), forURLScheme: "game")
         config.userContentController.addScriptMessageHandler(context.coordinator, contentWorld: .page, name: "files")
         config.userContentController.add(context.coordinator, name: "tap")
+        config.userContentController.add(context.coordinator, name: "turn")
+        config.allowsInlineMediaPlayback = true
+        config.mediaTypesRequiringUserActionForPlayback = []     // the crowd is there from the start
         let view = WKWebView(frame: .zero, configuration: config)
         view.navigationDelegate = context.coordinator
         view.isOpaque = false
@@ -45,7 +48,7 @@ final class PackedFiles: NSObject, WKURLSchemeHandler {
     private static let types = [
         "html": "text/html", "js": "text/javascript", "mjs": "text/javascript", "css": "text/css",
         "json": "application/json", "wasm": "application/wasm", "svg": "image/svg+xml",
-        "png": "image/png", "woff2": "font/woff2",
+        "png": "image/png", "woff2": "font/woff2", "mp3": "audio/mpeg",
     ]
     private let folder = Bundle.main.bundleURL.appendingPathComponent("web").standardizedFileURL
 
@@ -108,9 +111,13 @@ final class Keeper: NSObject, WKScriptMessageHandlerWithReply, WKScriptMessageHa
         try text.write(to: file, atomically: true, encoding: .utf8)
     }
 
-    /// A dart leaves the hand.
+    /// A dart leaves the hand, or the phone is to be used the other way round.
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        buzz.impactOccurred()
+        if message.name == "turn" {
+            Turner.turn(sideways: message.body as? String == "sideways", in: message.webView)
+        } else {
+            buzz.impactOccurred()
+        }
     }
 
     func webView(_ view: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {

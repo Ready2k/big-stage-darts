@@ -64,6 +64,31 @@ for (const mode of games) {
   check(`${mode}: rules, then a dart`, ok)
 }
 
+// The main screen's pages, as an iPad has them.
+const now = (check) => phone.until(() => phone.main && check(phone.main))
+const main = async (what, body) => (await phone.ask(what, body)).data
+phone.show('main')
+const pair = [{ name: 'Sam' }, { name: 'Ellie' }]
+check('the main screen hears of a game', (await main('game/new', { players: pair, mode: 'X01', start_score: 301, legs_to_win: 1, sets_to_win: 1, venue: 'club' })).venue === 'club'
+  && await now((s) => s.players?.length === 2))
+await nap(300)
+check('and shows its own introductions', phone.state.party.intro === null)
+await main('arcade/throw', { x_mm: 0, y_mm: 103, seq: 0 })
+check('a dart scores there', await now((s) => s.dart_seq === 1 && s.players[0].score === 241))
+await main('game/undo', {})
+check('and can be undone', await now((s) => s.dart_seq === 0))
+check('a stale dart is refused', (await phone.ask('arcade/throw', { x_mm: 0, y_mm: 0, seq: 7 })).error?.includes('can’t be thrown'))
+await main('game/new', { players: pair, mode: 'Barrel Hunt' })
+check('answers can depend on the address', (await main('game/secret?name=Sam')).barrels?.length > 0)
+await main('tournament/new', { players: pair, mode: 'X01', start_score: 301 })
+check('there are cups', await now((s) => s.tournament))
+for (const route of ['config', 'history?limit=5', 'leaderboard', 'stats/players', 'stats/player?name=Sam', 'coach/players', 'coach?name=Sam',
+  'tour?name=Sam', 'ratings', 'highlights', 'h2h?a=Sam&b=Ellie']) check(`/api/${route} answers`, 'data' in await phone.ask(route))
+await main('tournament/end', {})
+await main('game/end', {})
+await now((s) => !s.players)
+phone.show('phone')
+
 // The leg alone that the tour asks for first, up to its sixth dart.
 const { needs } = (await phone.ask('career')).data
 check('the tour starts', !(await phone.ask('career/play', { venue: null })).error)
