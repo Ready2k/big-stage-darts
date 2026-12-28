@@ -1,7 +1,6 @@
 // What a phone adds to the party games: secrets, and things to do while waiting.
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import Segmented from '../components/Segmented'
-import { step } from '../gameInfo'
 import { MyCellar } from '../pub/Barrels'
 import { MiniGreen } from '../pub/Course'
 import { FieldNumbers, MiniField } from '../pub/Field'
@@ -13,19 +12,7 @@ import { FlockScene, GolfScene } from '../pub/scenes'
 import { useAct } from '../pub/useAct'
 import { useCall } from '../pub/useCall'
 import { useAsk } from './useAsk'
-
-// Only the server knows it and only this phone may see it, so it is asked for
-// again whenever something has happened.
-function useSecret(ask, game, starts) {
-  const [secret, setSecret] = useState(null)
-  const at = `${starts}/${step(game)}/${game.over}`
-  useEffect(() => {
-    let current = true
-    ask('secret').then(({ data }) => { if (current && data) setSecret(data) })
-    return () => { current = false }
-  }, [ask, at])
-  return secret
-}
+import { useSecret } from './useSecret'
 
 function Golf({ game, index, busy, error, send }) {
   const act = useAct(game)
@@ -126,6 +113,14 @@ const PANELS = { 'Crazy Golf': Golf, 'The Cellar Job': Cellar, 'Barrel Hunt': Ba
 
 export default function PhonePub({ ask, name, party, game }) {
   const secret = useSecret(ask, game, party.starts)
+  const asking = useAsk(ask)
   const Panel = PANELS[game.mode]
-  return <Panel game={game} index={game.players.findIndex((p) => p.name === name)} secret={secret} {...useAsk(ask)} />
+  // In arcade mode the board above does what these two are for (PhoneThrow.jsx).
+  const there = game.arcade && ['Crazy Golf', 'Woolly Jumpers'].includes(game.mode)
+  return (
+    <>
+      {game.message && !game.over && !game.table.voting && <p role="status" className="font-score font-semibold text-2xl leading-tight">{game.message}</p>}
+      {!there && <Panel game={game} index={game.players.findIndex((p) => p.name === name)} secret={secret} {...asking} />}
+    </>
+  )
 }

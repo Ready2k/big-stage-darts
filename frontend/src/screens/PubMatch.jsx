@@ -14,8 +14,8 @@ import { Arena } from '../cinematic/arena'
 import { sound } from '../cinematic/audio'
 import { toBoardDarts } from '../cinematic/geometry'
 import * as hall from '../cinematic/hall'
-import { pubNoise, roll, whistle } from '../cinematic/pubSounds'
-import { pubCalls, pubMood, whistleCall } from '../cinematic/pubSpeech'
+import { endingNoise, pubNoise, roll, whistle } from '../cinematic/pubSounds'
+import { endingCall, pubCalls, pubMood, whistleCall } from '../cinematic/pubSpeech'
 import { ROOMS } from '../cinematic/rooms'
 import { post } from '../config/api'
 import { getAvatar } from '../config/avatars'
@@ -27,11 +27,13 @@ import PubBoard from '../pub/PubBoard'
 import PubSide from '../pub/PubSide'
 import { COLOURS, DIAL_HALF } from '../pub/geometry'
 import { INSIDE_MAN, PITCH, WITH_PHONES, holeText, howTo } from '../pub/rules'
+import Ending from '../pub/Ending'
+import Unlocked from '../pub/Unlocked'
+import { RESULT_MS, endingOf, unlocked } from '../pub/lastScene'
 import { useAct } from '../pub/useAct'
 import { useCall } from '../pub/useCall'
 
 const CARD_SECS = 25     // how long the rules stay up when nobody is at this screen
-const RESULT_MS = 2600   // the last dart is looked at before the result
 
 const POSES = { in: 'celebrate', mat: 'proud', dog: 'wince', beer: 'wince', safe: 'celebrate', open: 'proud', clang: 'wince', woken: 'wince', smashed: 'proud', own: 'wince', pen: 'celebrate', ram: 'wince', empty: 'sulk', miss: 'sulk', gone: 'sulk' }
 
@@ -135,7 +137,7 @@ export default function PubMatch({ game, config, avatarMap, throwing, broadcast,
     else if (game.dart_seq && !read) setRead(true)
   }
   const card = !read && !game.over
-  useIntroStage(card ? 'cards' : act?.moment.hole_over || act?.moment.caught ? 'show' : null, game.party?.go, () => setRead(true), game.mode)
+  useIntroStage(card ? 'cards' : act?.moment.hole_over || act?.moment.caught || act?.moment.end === 'open' ? 'show' : null, game.party?.go, () => setRead(true), game.mode)
 
   // Sounds and words, once the dart has done what it does. `cue` counts them.
   const [cue, setCue] = useState([0, step(game)])
@@ -143,7 +145,7 @@ export default function PubMatch({ game, config, avatarMap, throwing, broadcast,
   const speak = useEffectEvent(() => {
     pubNoise(moment)
     for (const line of pubCalls(game)) sound.say(line.text, { ...line, priority: game.over || moment.end === 'woken' })
-    if (game.over) sound.cheer(true)
+    if (game.over && !endingOf(game)) sound.cheer(true)
   })
   useEffect(() => { if (cue[0]) speak() }, [cue])
   useEffect(() => {
@@ -160,12 +162,23 @@ export default function PubMatch({ game, config, avatarMap, throwing, broadcast,
   const dog = useCall(game, mayCall, (first, last) => post('/game/whistle', { first, last }))
 
   const [settled, setSettled] = useState(game.over)
-  if (!game.over && settled) setSettled(false)
+  const [cast, setCast] = useState(null)       // the last scene, until it has been seen
+  if (!game.over && settled) { setSettled(false); setCast(null) }
   useEffect(() => {
     if (!game.over || settled || act) return undefined
-    const timer = setTimeout(() => setSettled(true), RESULT_MS)
+    const timer = setTimeout(() => { setCast(endingOf(game)); setSettled(true) }, RESULT_MS)
     return () => clearTimeout(timer)
+  // The game is over, so nothing in it changes any more.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game.over, settled, act])
+  const onBeat = (kind, n) => {
+    endingNoise(kind, n)
+    const line = endingCall(kind, n)
+    if (line) sound.say(line.text, { ...line, priority: true })
+    if (n === cast.beats.length - (kind === 'safe' ? 0 : 1)) sound.cheer(true)
+  }
+  useEffect(() => () => endingNoise(null), [])
+  if (cast) return <Ending cast={cast} players={players} avatars={avatarMap} onBeat={onBeat} onDone={() => { endingNoise(null); setCast(null) }} />
   if (game.over && settled) return <Winner game={game} avatarMap={avatarMap} onNavigate={onNavigate} />
 
   const before = moving ? act.from : game      // no spoilers while the ball rolls
@@ -237,6 +250,7 @@ export default function PubMatch({ game, config, avatarMap, throwing, broadcast,
         )}
       </footer>
 
+      {act?.stage === 1 && act.moment.end === 'open' && <Unlocked moment={unlocked(game)} />}
       {card && <RulesCard game={game} auto={handsFree} onStart={() => setRead(true)} onNavigate={onNavigate} />}
       {table.voting && !input.correcting && <Voting game={game} onNavigate={onNavigate} />}
       {dialog === 'cameras' && <CameraDialog kind="detect" onClose={() => setDialog(null)} />}

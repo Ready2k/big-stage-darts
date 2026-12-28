@@ -12,7 +12,8 @@ import PhoneResult from './PhoneResult'
 import PhoneStats from './PhoneStats'
 import PhoneTour from './PhoneTour'
 import PhonePlayer from './PhonePlayer'
-import Unlocked from './Unlocked'
+import Ending from '../pub/Ending'
+import Unlocked from '../pub/Unlocked'
 import { useMoment } from './useMoment'
 import { usePhone } from './usePhone'
 
@@ -51,7 +52,7 @@ export default function PhoneApp({ useLink = usePhone, Welcome = Join, onShow })
   const { session, setSession, state, online, ask } = useLink()
   const [tab, setTab] = useState('Game')
   const game = state?.game
-  const { moment, winning } = useMoment(game)
+  const { moment, winning, skip } = useMoment(game)
 
   // Start, end and result all happen on the Game tab, so go there for them.
   const stage = !game ? 'lobby' : game.practice ? 'practice' : game.over && !winning ? 'result'
@@ -106,7 +107,9 @@ export default function PhoneApp({ useLink = usePhone, Welcome = Join, onShow })
             className={`min-h-12 px-2 rounded-md font-semibold ${t === tab ? 'bg-sisal text-ink' : 'text-sisal'}`}>{t}</button>
         ))}
       </nav>
-      {moment?.kind === 'unlocked' ? <Unlocked moment={moment} me={name} /> : moment && <Shout moment={moment} me={name} avatars={shared.avatars} />}
+      {moment?.kind === 'unlocked' ? <Unlocked moment={moment} me={name} onSkip={skip} />
+        : moment?.kind === 'ending' ? <Ending cast={moment.cast} players={game.players} avatars={shared.avatars} onDone={skip} />
+        : moment && <Shout moment={moment} me={name} avatars={shared.avatars} />}
     </div>
   )
 }
