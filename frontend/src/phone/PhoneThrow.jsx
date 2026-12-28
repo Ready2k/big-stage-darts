@@ -11,7 +11,7 @@ import PubBoard from '../pub/PubBoard'
 import PubStatus from '../pub/PubStatus'
 import { COLOURS, DIAL_HALF, at } from '../pub/geometry'
 import { useAct } from '../pub/useAct'
-import { landed, thrown, thud, wake } from './noise'
+import { landed, thrown, thud, wakeOnTouch } from './noise'
 import { useCall } from '../pub/useCall'
 import { useAsk } from './useAsk'
 import { useSecret } from './useSecret'
@@ -23,13 +23,14 @@ export function HandOnPhone({ ask, name, game, avatars, half, wait, room = '50dv
   const mine = game.players[game.current].name === name
   const news = useNews(game)
   const sound = news && game.players[news.who]?.name === name ? news : null
+  useEffect(wakeOnTouch, [])
   useEffect(() => { if (sound) landed(sound.end?.tone ?? sound.tone) }, [sound])
   const send = async (x_mm, y_mm, seq) => {
     navigator.vibrate?.(25)
     return !(await ask('throw', { x_mm, y_mm, seq })).error
   }
   return (
-    <div onPointerDown={wake} className="relative mx-auto shrink-0" style={{ width: `min(100%, ${room})`, touchAction: mine ? 'none' : undefined, aspectRatio: `${2 * half} / ${2 * half + (mine ? BELOW : 0)}` }}>
+    <div className="relative mx-auto shrink-0" style={{ width: `min(100%, ${room})`, touchAction: mine ? 'none' : undefined, aspectRatio: `${2 * half} / ${2 * half + (mine ? BELOW : 0)}` }}>
       <div className="relative aspect-square">{children}</div>
       {mine && <Oche game={game} look={getAvatar(avatars[name]).look} half={half} below={BELOW} wait={wait} onThrow={send} onRelease={thrown} onLand={thud} />}
     </div>
