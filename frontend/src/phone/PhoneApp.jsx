@@ -22,6 +22,8 @@ const SHOUTS = { 180: ['180!', 'proud'], bust: ['Bust!', 'wince'], leg: ['Game s
   bull: ['Nearest wins!', 'celebrate'], lowest: ['Lowest wins!', 'celebrate'],
   pubOver: ['That’s the game!', 'celebrate'], ace: ['Hole in one!', 'celebrate'], dog: ['You woke the dog!', 'wince'], woken: ['Who’s down there?', 'wince'],
   pen: ['What a pen!', 'celebrate'], ram: ['Not the ram!', 'wince'],
+  matchOver: ['That’s the match!', 'celebrate'], shanghai: ['Shanghai!', 'celebrate'], lastOne: ['Last one standing!', 'celebrate'],
+  knockout: ['Knocked out!', 'defeated'], bustOut: ['Bust out!', 'defeated'], caught: ['Back to zero!', 'wince'],
   draw: ['It’s a draw!', 'idle'], legDraw: ['Leg drawn!', 'idle'] }
 
 // `me` is shown when a moment is nobody's.
@@ -34,6 +36,7 @@ function Shout({ moment, me, avatars }) {
       <p className="mt-4 rounded-lg bg-sisal px-6 py-3">
         <span className={`block font-score font-bold leading-none ${text.length > 12 ? 'text-5xl' : 'text-7xl'}`}>{text}</span>
         {moment.name && <span className="block font-score font-bold text-2xl mt-1">{moment.name === me ? 'That was you' : moment.name}</span>}
+        {moment.by && moment.by !== moment.name && <span className="block font-semibold mt-1">{moment.by === me ? 'Your work' : `By ${moment.by}`}</span>}
       </p>
     </div>
   )
@@ -52,7 +55,7 @@ export default function PhoneApp({ useLink = usePhone, Welcome = Join, onShow })
   const { session, setSession, state, online, ask } = useLink()
   const [tab, setTab] = useState('Game')
   const game = state?.game
-  const { moment, winning, skip } = useMoment(game)
+  const { moment, winning, skip } = useMoment(game, session?.name)
 
   // Start, end and result all happen on the Game tab, so go there for them.
   const stage = !game ? 'lobby' : game.practice ? 'practice' : game.over && !winning ? 'result'
