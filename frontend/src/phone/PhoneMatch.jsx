@@ -128,7 +128,7 @@ export default function PhoneMatch({ ask, name, party, game, avatars, mayControl
       {game.arcade && !game.asking && !game.table?.voting && (
         <>
           {oche && <Stake game={game} name={name} finish={checkoutText(game)} />}
-          <PhoneThrow ask={ask} name={name} game={game} avatars={avatars} />
+          <PhoneThrow ask={ask} name={name} party={party} game={game} avatars={avatars} />
         </>
       )}
       {/* In arcade mode the board and the finger under it need the height. */}

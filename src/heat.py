@@ -12,7 +12,10 @@ _SHOWN = 9
 
 def note(game, before, points):
     """Mark the dart just scored, before `dart_seq` goes up. `before` is the undo snapshot
-    from just before it, and `points` what it added."""
+    from just before it, and `points` what it added. Only for show, so a dart that isn't
+    in the list is left alone rather than stopping the game."""
+    if game.dart_seq >= len(game.throws):
+        return
     if getattr(game, "mode", "X01") in _EVERY_DART_SCORES:
         did = points >= BIG
     else:
