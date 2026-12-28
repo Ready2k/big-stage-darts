@@ -5,16 +5,29 @@ import { load, store } from '../config/storage'
 
 const KEY = 'phoneSound'
 export const soundOn = () => load(KEY, true) !== false
-export const setSoundOn = (on) => { store(KEY, on); if (on) { wake(); landed('good') } }
+export function setSoundOn(on) {
+  store(KEY, on)
+  if (on) wake()?.then(() => landed('good'))      // so the switch can be heard to work
+  else audio?.suspend()
+}
 
 let audio = null
-// Phones only let a page make a sound once it has been touched, so call this from a touch.
-export function wake() {
-  if (!soundOn()) return
+// Phones only let a page make a sound from a touch, and an iPhone only from the end of
+// one: the finger going down doesn't count (WebKit bug 149367).
+function wake() {
+  if (!soundOn()) return null
   try {
+    // Otherwise an iPhone on silent mutes it, though it plays videos (WebKit bug 237322; iOS 17).
+    if (navigator.audioSession) navigator.audioSession.type = 'playback'
     audio ??= new (window.AudioContext || window.webkitAudioContext)()
-    if (audio.state !== 'running') audio.resume()?.catch?.(() => {})
-  } catch { /* this phone can't */ }
+    return Promise.resolve(audio.state === 'running' ? null : audio.resume()).catch(() => {})
+  } catch { return null /* this phone can't */ }
+}
+// Any touch will do, and each one: a call or another app can put the sound to sleep again.
+const TOUCHES = ['touchend', 'pointerup', 'click']
+export function wakeOnTouch() {
+  for (const t of TOUCHES) window.addEventListener(t, wake, true)
+  return () => { for (const t of TOUCHES) window.removeEventListener(t, wake, true) }
 }
 
 function tone(at, from, to, long, { type = 'triangle', loud = 0.25 } = {}) {
