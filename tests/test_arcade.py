@@ -1,5 +1,6 @@
 """Arcade mode: who may throw and when, and that real matches are never touched.
 Needs `httpx` (TestClient). Run: python3 tests/test_arcade.py"""
+import asyncio
 import json
 import os
 import sys
@@ -15,7 +16,9 @@ os.environ["DARTS_PHONE_HOST"] = "192.168.1.20"
 
 from fastapi.testclient import TestClient
 
+import ai
 import arcade
+import dartboard
 import detect
 import party as party_module
 import server
@@ -85,6 +88,52 @@ check("the main screen's throw is closed to phones", phones.post("/api/arcade/th
 new([{"name": "Bot", "is_ai": True, "ai_level": "Pro"}, {"name": "Sam"}])
 check("nobody throws for the computer", throw(0, 0, 0) == 409)
 
+# ── nobody rewrites a throw ──
+new(PAIR)
+throw(0, 0, 0)
+check("a throw can't be undone", main.post("/api/game/undo").status_code == 409)
+check("or corrected", main.post("/api/game/correct", json={"x_mm": 0, "y_mm": 103}).status_code == 409)
+check("or taken away", main.post("/api/game/correct", json={"remove": True}).status_code == 409)
+check("or fixed from a phone", phones.post("/api/fix", json={"dart": "T20"}, headers={"x-phone-token": token["Sam"]}).status_code == 409)
+check("so it stands", detect.GAME.dart_seq == 1 and detect.GAME.player.score == 251)
+
+# ── the computer doesn't keep anybody waiting ──
+hurry = lambda: main.post("/api/arcade/hurry").json()["ok"]
+check("no hurrying a person", not hurry())
+
+
+async def visit(tap=False):
+    """Seconds the computer takes for a visit."""
+    new([{"name": "Bot", "is_ai": True, "ai_level": "Pro"}, {"name": "Sam"}], start_score=501)
+    loop, start, asked = asyncio.ensure_future(ai.ai_loop()), time.monotonic(), None
+    while detect.GAME.player.is_ai and time.monotonic() - start < 15:
+        if tap and asked is None and detect.GAME.dart_seq == 1:
+            asked = arcade.hurry(detect.GAME)
+            start = time.monotonic()
+        await asyncio.sleep(0.02)
+    loop.cancel()
+    return time.monotonic() - start
+
+usual, tapped = asyncio.run(visit()), asyncio.run(visit(tap=True))
+print(f"  a visit takes {usual:.1f} s, and {tapped:.1f} s more after a tap")
+check("three darts in three seconds or so", 1.8 < usual < 3.6)
+check("a tap gets the rest over with", tapped < 1)
+check("only that visit", not arcade.rushed(detect.GAME.players[0]))
+detect.GAME.throws[-1]["at"] = time.time() - arcade.FETCH_RUSHED
+check("and its darts are out sooner", detect.game_state()["arcade"]["pulled"])
+new([{"name": "Bot", "is_ai": True}, {"name": "Sam"}], start_score=301, legs_to_win=2)
+bot = detect.GAME.player
+bot.score = 40
+check("a dart for the leg isn't one for the match", not ai.could_win(detect.GAME))
+bot.legs = 1
+check("a dart for the match takes longer", ai.could_win(detect.GAME))
+bot.score = 41
+check("not before it can win", not ai.could_win(detect.GAME))
+phone_hurry = lambda t: phones.post("/api/hurry", json={}, headers={"x-phone-token": t})
+check("a phone can hurry it too", phone_hurry(token["Sam"]).json() == {"ok": True} and phone_hurry("nobody").status_code == 401)
+new([{"name": "Bot", "is_ai": True}, {"name": "Sam"}], mode="Woolly Jumpers")
+check("party games have a story to show", not hurry() and not ai.is_brisk(detect.GAME))
+
 # ── a whole game, with the server's own watcher saving it ──
 with main:
     new(PAIR, start_score=101)
@@ -106,6 +155,9 @@ check(f"nothing was written next to it {real}", not set(real) - {"phone_players.
 arcade.ON = False
 new(PAIR)
 check("outside arcade mode nothing can be thrown", throw(0, 103, 0) == 409 and phone_throw(token["Sam"], 0) == 409)
+check("nor is the computer hurried", not hurry() and not ai.is_brisk(detect.GAME))
+detect.GAME.record_hit(dartboard.score_detail(0, 0), (0, 0))
+check("and a misread dart can be put right", main.post("/api/game/correct", json={"x_mm": 0, "y_mm": 103}).json()["ok"] and main.post("/api/game/undo").json()["ok"])
 check("or is said about it", "arcade" not in detect.game_state() and "arcade" not in server.current_state())
 
 print(f"\n{passed} passed, {failed} failed")

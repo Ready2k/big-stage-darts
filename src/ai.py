@@ -5,6 +5,7 @@ import random
 import time
 from pathlib import Path
 
+import arcade
 import detect
 import dartboard
 from checkout import suggest
@@ -309,6 +310,36 @@ def _must_wait():
     return time.monotonic() < detect.STATUS.get("ai_waits_until", 0)
 
 
+# Seconds the computer takes: to step up to the oche once the board is clear, and to
+# aim each dart. Keep the aiming comfortably longer than the throw animation (about
+# 1.1 s to SCORING, and TIMING.QUICK of that in arcade mode), so each dart has landed
+# on the screen before the next is thrown.
+STEP_UP, AIM = 2.0, (1.4, 2.2)
+# In arcade mode nobody walks anywhere, and everybody is waiting for their own turn.
+# The party games act out what a dart did, so they keep the time above.
+ARCADE_STEP_UP, ARCADE_AIM = 0.6, (0.5, 0.7)
+MATCH_DART = 1.5            # more, for a dart that could win it
+RUSHED = 0.2                # a dart, once somebody has tapped to get on with it
+
+
+def is_brisk(game):
+    return arcade.ON and not getattr(game, "pub", False)
+
+
+def could_win(game):
+    """Whether the next dart can win an X01 match."""
+    p, route = game.player, game.checkout_hint()
+    return bool(route and len(route) == 1
+                and p.legs + 1 >= game.legs_to_win and p.sets + 1 >= game.sets_to_win)
+
+
+async def _take_time(seconds, player):
+    """Wait, unless a tap has said not to."""
+    end = time.monotonic() + seconds
+    while (left := end - time.monotonic()) > 0 and not arcade.rushed(player):
+        await asyncio.sleep(min(0.05, left) if arcade.ON else left)
+
+
 async def ai_loop():
     """
     Background loop that continually watches the game.
@@ -319,7 +350,7 @@ async def ai_loop():
     stepped_up = False      # have we done the once-per-visit "step up to the oche" pause?
     while True:
         try:
-            await asyncio.sleep(0.5)
+            await asyncio.sleep(0.1 if arcade.ON else 0.5)
 
             # Game paused → the AI holds its turn (no step-up, no throw).
             if detect.STATUS.get("paused"):
@@ -363,18 +394,19 @@ async def ai_loop():
 
                 level = level_of(game.player.name, game.player.ai_level)
                 need_step_up = not stepped_up
+                thrower, brisk = game.player, is_brisk(game)
+                tension = MATCH_DART if brisk and could_win(game) else 0
 
-            # Once per visit, after the board is clear, pause ~2s to mimic the
+            # Once per visit, after the board is clear, pause to mimic the
             # player walking up to the oche before their first dart.
             if need_step_up:
-                await asyncio.sleep(2.0)
+                await _take_time(ARCADE_STEP_UP if brisk else STEP_UP, thrower)
                 stepped_up = True
 
-            # Outside the lock, wait a realistic per-dart aiming time. Keep this
-            # comfortably longer than the throw animation (~1.1s to SCORING) so
-            # each dart's animation lands before the next is thrown.
-            delay = random.uniform(1.4, 2.2)
-            await asyncio.sleep(delay)
+            # Outside the lock, wait a realistic per-dart aiming time.
+            await _take_time(random.uniform(*(ARCADE_AIM if brisk else AIM)) + tension, thrower)
+            if arcade.rushed(thrower):
+                await asyncio.sleep(RUSHED)
 
             with detect.GAME_LOCK:
                 # Check state again after sleep in case game was reset,
@@ -387,7 +419,9 @@ async def ai_loop():
                 if game.darts_left <= 0:
                     continue
 
+                thrower = game.player
                 execute_ai_throw(game, level)
+                arcade.thrown(game, thrower)
                 detect.STATUS["game_gen"] += 1
                 if getattr(game, "pub", False) and game.moment.get("end") == "herded":
                     stepped_up = False      # let the sheepdog finish its run

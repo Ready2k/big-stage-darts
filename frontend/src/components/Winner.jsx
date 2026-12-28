@@ -106,7 +106,7 @@ export default function Winner({ game, avatarMap, onNavigate, onHighlights, onRe
               <RotateCcw className="w-4 h-4" /> Replay the last dart
             </button>
           )}
-          {!settled && <button type="button" onClick={() => post('/game/undo')} className="inline-flex items-center gap-2 min-h-11 font-semibold underline underline-offset-4">
+          {!settled && !game.arcade && <button type="button" onClick={() => post('/game/undo')} className="inline-flex items-center gap-2 min-h-11 font-semibold underline underline-offset-4">
             <Undo2 className="w-4 h-4" /> Wrong dart? Undo it
           </button>}
         </div>

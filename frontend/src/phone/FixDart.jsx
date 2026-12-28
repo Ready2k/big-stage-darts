@@ -14,7 +14,7 @@ export default function FixDart({ ask, game }) {
   // Undefined closes the sheet, also when somebody undoes that dart.
   const wrong = visits.flatMap((v) => v.darts).find((d) => d.seq === seq)
   const fix = async (body) => { if (await send('fix', { seq, ...body })) setSeq(null) }
-  if (!visits.length) return null
+  if (!visits.length || game.arcade) return null      // thrown on the screen, so never misread
   return (
     <>
       <button type="button" className="btn" onClick={() => setSeq(visits.at(-1).darts.at(-1).seq)}>Fix a dart</button>

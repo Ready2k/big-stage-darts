@@ -139,6 +139,7 @@ function App({ openOn = 'play' }) {
           dartResult: newDart,
           mode: 'detected',
           landed: isOwn(newDart.pos),
+          quick: !!capturedGame.arcade && !capturedGame.pub,
           onScored: () => {
             setAnimatingTurn(null)
             setDisplayedGame(capturedGame)

@@ -206,10 +206,12 @@ export default function PubMatch({ game, config, avatarMap, throwing, broadcast,
         <h1 className="heading px-1 mr-auto">{gameTitle(game)}</h1>
         {game.autodarts && !ownCameras && <AutodartsStatus status={game.autodarts} />}
         <button type="button" className="btn" onClick={() => setDialog('rules')}>Rules</button>
-        <button type="button" className="btn" onClick={input.undo}><Undo2 className="w-4 h-4" /> Undo dart</button>
-        <button type="button" className={`btn ${input.correcting ? 'bg-sisal border-sisal text-ink' : ''}`} disabled={!input.canCorrect} onClick={input.toggleCorrect} aria-pressed={input.correcting}>
-          {input.correcting ? 'Cancel correction' : 'Correct a dart'}
-        </button>
+        {input.mayFix && <>
+          <button type="button" className="btn" onClick={input.undo}><Undo2 className="w-4 h-4" /> Undo dart</button>
+          <button type="button" className={`btn ${input.correcting ? 'bg-sisal border-sisal text-ink' : ''}`} disabled={!input.canCorrect} onClick={input.toggleCorrect} aria-pressed={input.correcting}>
+            {input.correcting ? 'Cancel correction' : 'Correct a dart'}
+          </button>
+        </>}
         <button type="button" className="btn" onClick={() => post('/game/pause', { paused: !game.paused })}>
           {game.paused ? <><Play className="w-4 h-4" /> Resume</> : <><Pause className="w-4 h-4" /> Pause</>}
         </button>
