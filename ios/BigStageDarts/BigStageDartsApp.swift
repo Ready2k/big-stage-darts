@@ -23,7 +23,22 @@ final class Turner: NSObject, UIApplicationDelegate {
     private static var allowed = UIInterfaceOrientationMask.allButUpsideDown
 
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
-        UIDevice.current.userInterfaceIdiom == .pad ? .all : Self.allowed
+        UIDevice.current.userInterfaceIdiom == .pad ? .landscape : Self.allowed
+    }
+
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        NotificationCenter.default.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { note in
+            (note.object as? UIWindowScene).map(Self.fill)
+        }
+        return true
+    }
+
+    /// An iPad shows apps in windows, and gives a new version the size the old one had. The
+    /// game is made for the whole screen, sideways.
+    private static func fill(_ scene: UIWindowScene) {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return }
+        scene.sizeRestrictions?.minimumSize = scene.screen.bounds.size
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscape))
     }
 
     /// Sideways holds until `turn(sideways: false)`; a phone locked upright would turn back.

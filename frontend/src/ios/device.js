@@ -1,6 +1,7 @@
 // An iPad always has the main screen. An iPhone has it while it is held sideways,
 // and the phone pages while it is upright.
-export const IS_PHONE = Math.min(window.screen.width, window.screen.height) < 600
+// The app says which it is (GameView.swift); a browser can only go by its size.
+export const IS_PHONE = window.DEVICE ? window.DEVICE !== 'iPad' : Math.min(window.screen.width, window.screen.height) < 600
 
 const SIDEWAYS = window.matchMedia('(orientation: landscape)')
 export const sideways = () => SIDEWAYS.matches

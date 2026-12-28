@@ -24,6 +24,9 @@ struct GameView: UIViewRepresentable {
         config.userContentController.addScriptMessageHandler(context.coordinator, contentWorld: .page, name: "files")
         config.userContentController.add(context.coordinator, name: "tap")
         config.userContentController.add(context.coordinator, name: "turn")
+        // In a small window an iPad says its screen is that small, so the page can't tell by itself.
+        let device = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
+        config.userContentController.addUserScript(WKUserScript(source: "window.DEVICE = '\(device)'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []     // the crowd is there from the start
         let view = WKWebView(frame: .zero, configuration: config)
