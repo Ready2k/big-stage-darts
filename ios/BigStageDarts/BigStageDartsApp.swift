@@ -17,8 +17,8 @@ struct BigStageDartsApp: App {
     }
 }
 
-/// An iPad only shows the game sideways, and an iPhone turns. Held sideways it shows the broadcast. It turns with
-/// the phone, but many phones are locked upright, so the pages have buttons for it too.
+/// An iPad only shows the game sideways. An iPhone turns, and shows the broadcast when held sideways.
+/// Many phones are locked upright, so the pages have buttons for it too.
 final class Turner: NSObject, UIApplicationDelegate {
     private static var allowed = UIInterfaceOrientationMask.allButUpsideDown
 

@@ -42,22 +42,3 @@ jobs:
         with:
           name: iphone
           path: ios/build/shots
-  probe:
-    runs-on: macos-26
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - uses: actions/setup-node@v4
-        with: { node-version: lts/* }
-      - run: |
-          root=$PWD
-          pack() { (cd "$1/frontend" && npm ci >/dev/null && npm run build:ios -- --logLevel error); }
-          make() {
-            (cd "$1" && xcodebuild -project ios/BigStageDarts.xcodeproj -scheme BigStageDarts -configuration Debug -sdk iphonesimulator \
-              -destination 'generic/platform=iOS Simulator' -derivedDataPath "/tmp/$2" -quiet build)
-          }
-          git worktree add -q /tmp/wold 57b32fd; git worktree add -q /tmp/wnow 9eac9ea
-          pack /tmp/wold & pack /tmp/wnow & pack "$root" & wait
-          make /tmp/wold old; make /tmp/wnow now; make "$root" new
-      - run: bash tests/probe.sh
