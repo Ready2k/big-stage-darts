@@ -553,7 +553,8 @@ you're about to lose.
 ![Arcade mode on the phone: Killer, a score being halved, and a player on fire](manual/arcade-games.webp)
 
 The phone makes small sounds for your own darts. Turn them off with **Sound on**, under the
-board.
+board; turning them on again plays two notes, so you can hear that it works. The caller, the crowd
+and everybody else's darts are only heard from the computer.
 
 **Too easy, or too hard?** Choose a *Steady*, *Normal* or *Shaky* hand under **Settings** on
 the computer, or under **My player** on a phone. Each has its own.
@@ -754,6 +755,7 @@ stopping the program at the end of the night (**Stop the server**).
 | … with our own cameras | With the board empty, open **Settings**, press **Check the picture**, close it and go back to the match. The cameras start afresh, so wait about fifteen seconds before you throw. The score is kept. |
 | Many darts are wrong | A camera has probably moved. Line it up again in **Settings**, or in Autodarts if that watches your board. |
 | No sound | Look for the speaker button in the broadcast view, and check the computer's volume |
+| No sound from the phone in arcade mode | Turn up its volume, and tap **Sound on** under the board twice: you should hear two notes. On an iPhone with iOS 16 or older, take it off silent. |
 | "The server isn’t running" | Start the program again with `./start.sh`, or `start.bat` on Windows |
 | A phone is missing something new after an update, or has no board in arcade mode | Reload the page on the phone. It should do this by itself when it joins again, but an older page can't. |
 | A phone can't open the page | Check it is on the same Wi-Fi, not on mobile data or a guest network. The [README](../README.md#play-with-phones) has more. |
