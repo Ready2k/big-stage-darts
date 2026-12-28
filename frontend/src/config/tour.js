@@ -1,7 +1,7 @@
 // The computer players on the tour. Who they are and how well they play is
 // decided in src/tour.py, which knows them by the same ids; this is how they
 // look and walk on. `name` is what the announcer calls them.
-import { LOOKS } from './looks'
+import { LOOKS } from './looks.js'
 
 const plain = { ...LOOKS.pubguy, hat: 'none', beard: 'none' }
 const PEOPLE = {

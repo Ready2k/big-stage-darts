@@ -21,6 +21,10 @@ import { BLANK, makeShow } from './show'
 import { rulesFor } from '../gameRules'
 import { nameLine, nickLine } from './showSpeech'
 import { commentaryOn, commentatorLines, pickLine } from './commentary'
+import { turnLine } from './turnSpeech'
+import {
+  bustOut, CHOPPED, DEAD_NUMBER, EXTRA_INNINGS, GOTCHA, OPEN_NUMBER, RULES_RATE, ROLES_SWAP, SPIN, TOO_MANY, highFinish, nineDarter,
+} from './gameSpeech'
 import { GAME_ON } from './scoreSpeech'
 import { callsFinish, useFinishCall } from '../hooks/useFinishCall'
 import { useCrowd } from '../hooks/useCrowd'
@@ -59,45 +63,6 @@ function poseForState(animState) {
     case ThrowState.IMPACT: return 'throw'
     case ThrowState.CELEBRATING: return 'celebrate'
     default: return 'idle'
-  }
-}
-
-// Per-turn spoken intro: what the active player needs this visit. Mode-aware so
-// every game gets a quick "{player} needs …" call when their turn comes around.
-function turnIntro(game, i) {
-  const p = game?.players?.[i]
-  if (!p) return null
-  const name = p.name || 'Player'
-  const st = p.state || {}
-  switch (game.mode ?? 'X01') {
-    case 'Around the Clock': {
-      const t = st.target
-      return t ? `${name} needs ${t === 'Bull' ? 'bull' : t}` : `${name} to throw`
-    }
-    case 'Shanghai':
-      return `${name} needs ${st.target ?? game.round}`
-    case 'Killer':
-      if (st.out) return null
-      return st.killer ? `${name}, you're a killer` : `${name}, arm on ${st.number ?? 'your number'}`
-    case 'Cricket':
-    case 'Count Up':
-      return `${name} to throw`
-    case 'Halve It':
-      return `${name} — ${game.target ?? 'the target'}, or lose half`
-    case 'Gotcha': {
-      const need = (game.target_score ?? 0) - (p.score ?? 0)
-      return need > 0 ? `${name} needs ${need}` : `${name} to throw`
-    }
-    case 'Baseball':
-      return `${name}, inning ${game.target ?? game.round}`
-    case "Bob's 27":
-      return st.out ? null : `${name} needs ${game.target ?? 'the double'}`
-    case 'Scram':
-      return st.role === 'blocker'
-        ? `${name}, kill the board`
-        : `${name}, fill your boots`
-    default: // X01
-      return `${name} needs ${p.score}`
   }
 }
 
@@ -231,7 +196,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   const showRules = () => {
     intro.current++
     setPhase('rules')
-    sound.say(rulesFor(game).say, { rate: 0.96, priority: true })
+    sound.say(rulesFor(game).say, { rate: RULES_RATE, priority: true })
   }
 
   // Every player walks on, two of them then face each other, and the rules follow.
@@ -275,7 +240,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
     factsRef.current = Promise.race([known, new Promise((r) => setTimeout(r, 1500, { records: [], h2h: null }))])
     // Lines with these names in them take a while to make, so start now.
     if (walkLength() !== 'off') for (const pl of cinPlayers) for (const l of [nickLine(pl.nick), nameLine(pl.name)]) sound.prepare(l.text, l)
-    sound.prepare(rulesFor(game).say, { rate: 0.96 })
+    sound.prepare(rulesFor(game).say, { rate: RULES_RATE })
     for (const p of players) {
       if (!p.is_ai) sound.prepare(`${p.name}.`, { delivery: 'tense' })
       if (commentaryOn()) for (const l of commentatorLines(p.name, p.is_ai)) sound.prepare(l.text, l)
@@ -362,7 +327,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
     intro.current++
     if (phase !== 'rules') sound.stop()
     if ((game?.mode) === 'Killer') {
-      sound.say('<speak><prosody rate="fast" pitch="+2st">Spin for your numbers!</prosody></speak>', { delivery: 'lift', priority: true })
+      sound.say(SPIN, { delivery: 'lift', priority: true })
       setPhase('spin')
       return
     }
@@ -447,10 +412,10 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
     if (x01 && lf && legWon && (lf.seq ?? -1) === game.dart_seq && !game.decided) {
       if (lf.leg_darts === 9 && !game.handicap) {
         feat = { text: 'NINE DARTER', sub: 'PERFECT LEG', feat: true }
-        priorityLine = true; line = `<speak><prosody rate="slow" pitch="+3st">Nine darter!</prosody> <break time="300ms"/> <emphasis level="strong">${lf.player}</emphasis> — <prosody pitch="+2st">a perfect leg!</prosody></speak>`
+        priorityLine = true; line = nineDarter(lf.player)
       } else if (lf.checkout >= 100) {
         feat = { text: String(lf.checkout), sub: 'HIGH CHECKOUT', feat: true }
-        priorityLine = true; line = `<speak>What a <prosody pitch="+2st">finish!</prosody> <break time="200ms"/> <emphasis level="strong">${lf.checkout} checkout!</emphasis></speak>`
+        priorityLine = true; line = highFinish(lf.checkout)
       }
     }
 
@@ -473,7 +438,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
       call = { text: 'HALVED!', sub: m ? `${m[1]} · DOWN TO ${m[2]}` : 'DOWN THE DRAIN', elim: true }
       line = m
         ? pickLine('halved', { name: m[1], score: m[2] })
-        : '<speak><prosody pitch="-2st" rate="slow">Halved!</prosody></speak>'
+        : CHOPPED
     }
     // Gotcha: a player got caught and reset to zero.
     else if (mode === 'Gotcha' && /GOTCHA! .* catches/.test(msg)) {
@@ -481,30 +446,28 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
       call = { text: 'GOTCHA!', sub: m ? `${m[1].toUpperCase()} BACK TO ZERO` : 'BACK TO ZERO', elim: true }
       line = m
         ? pickLine('gotchaCatch', { victim: m[1] })
-        : '<speak><prosody pitch="+2st">Gotcha!</prosody></speak>'
+        : GOTCHA
     }
     // Gotcha: an overshoot wiped the visit.
     else if (mode === 'Gotcha' && /BUST!/.test(msg)) {
       call = { text: 'BUST', sub: 'VISIT WIPED' }
-      line = '<speak><prosody pitch="-2st" rate="slow">Too many!</prosody></speak>'
+      line = TOO_MANY
     }
     // Bob's 27: a player's gauntlet ends.
     else if (mode === "Bob's 27" && /BUSTS OUT/.test(msg)) {
       const m = msg.match(/^(.+?) BUSTS OUT/)
       call = { text: 'BUST OUT', sub: m ? m[1].toUpperCase() : 'GONE', elim: true }
-      line = m
-        ? `<speak><prosody pitch="-2st" rate="slow">And that's the end of the road</prosody> for ${m[1]}.</speak>`
-        : null
+      line = m ? bustOut(m[1]) : null
     }
     // Scram: the board is dead and the roles flip.
     else if (mode === 'Scram' && /ROLES SWAP/.test(msg)) {
       call = { text: 'HALF TIME', sub: 'ROLES SWAP' }
-      line = '<speak><prosody pitch="+1st">Board\'s dead!</prosody> <break time="250ms"/> <prosody rate="slow">Swap ends — blocker becomes scorer.</prosody></speak>'
+      line = ROLES_SWAP
     }
     // Baseball: tied after the last scheduled inning.
     else if (mode === 'Baseball' && /EXTRA INNINGS/.test(msg)) {
       call = { text: 'EXTRA INNINGS', sub: 'ALL TIED UP' }
-      line = '<speak><prosody pitch="+1st">All square!</prosody> <prosody rate="slow">We\'re going to extra innings.</prosody></speak>'
+      line = EXTRA_INNINGS
     }
     // Killer: announce an elimination (not a win) with the knocked-out player.
     else if (mode === 'Killer' && /KNOCKS OUT/.test(msg)) {
@@ -633,9 +596,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
             const name = players[i]?.name || 'Player'
             sound.kerching()   // success cue: a number just closed
             const head = pickLine('cricketClose', { name, label })
-            const tail = scoreable
-              ? '<prosody rate="fast" pitch="+1st">Open for points!</prosody>'
-              : '<prosody pitch="-1st">Dead number.</prosody>'
+            const tail = scoreable ? OPEN_NUMBER : DEAD_NUMBER
             // head may itself be SSML — splice the tail inside the </speak> if so,
             // otherwise wrap both in a single speak block.
             if (!head) return   // commentary is switched off
@@ -692,7 +653,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
       const introLine = callsFinish(game) ? null : mode === 'X01'
         // Straight after a leg the caller has just said who throws first.
         ? (np && legEnd(game) == null ? pickLine('turnIntro', { name: np.name || 'Player', need: np.score }) : null)
-        : turnIntro(game, cur)
+        : turnLine(game, cur)
       // Defer the next-player call: the just-completed visit's total ("62") is
       // enqueued by App's throw-animation effect, which runs *after* this child
       // effect in the same commit — speaking immediately would put "Here comes

@@ -6,7 +6,9 @@ import { IN_APP } from '../config/api'
 import { audioContext as ac } from './context'
 import * as hall from './hall'
 import { shapeVoice } from './shapeVoice'
-import { DELIVERY, KOKORO_VOICES, asSpoken, voiceFor } from './voices'
+import { findClip } from './clips'
+import { partsOf } from './ssml'
+import { DELIVERY, KOKORO_VOICES, voiceFor } from './voices'
 
 let noiseBuf = null
 let enabled = true
@@ -111,7 +113,7 @@ function _askWorker(message) {
 
 let _initPromise = null
 function _initKokoro() {
-  // The app has the recordings but no model: the device's own voice says the rest.
+  // The app has recordings but no model.
   if (IN_APP) return Promise.resolve()
   if (_initPromise) return _initPromise
   _kokoroError = null
@@ -272,46 +274,64 @@ function _playVoice(clip, item) {
 
 // What is picked in Settings: 'kokoro:<id>', one of this computer's voices, or
 // '' for whichever of this computer's voices sounds best.
-const _voiceURI = () => getSelectedVoiceURI() ?? DEFAULT_VOICE
+const _voiceURI = () => {
+  const uri = getSelectedVoiceURI() ?? DEFAULT_VOICE
+  return IN_APP && !uri.startsWith('kokoro:') ? DEFAULT_VOICE : uri   // the app offers no others
+}
 const _callerId = () => _voiceURI().slice(7)
 const _isKokoroVoiceSelected = () => _voiceURI().startsWith('kokoro:')
 
 // Scores and finishes are recorded in advance (scripts/make_caller_pack.py):
 // making one here takes seconds. A pack is mp3 clips end to end, decoded singly.
-const _packs = new Map()   // voice → promise of { index, bytes }, or null if it has none
-function _pack(voice) {
-  if (!KOKORO_VOICES.find((v) => v.id === voice)?.pack) return Promise.resolve(null)
-  if (!_packs.has(voice)) {
-    const get = (type) => fetch(`/voices/${voice}.${type}`).then((r) => { if (!r.ok) throw new Error(r.status); return r })
-    _packs.set(voice, Promise.all([get('json').then((r) => r.json()), get('bin').then((r) => r.arrayBuffer())])
+// The app has no voice model, so it brings recordings of its own (ios/voices),
+// names among them, and takes a line at another speed than asked for rather than leave it out.
+const _packs = new Map()   // file → promise of { index, bytes }, or null if there is none
+function _pack(file) {
+  if (!_packs.has(file)) {
+    const get = (type) => fetch(`/voices/${file}.${type}`).then((r) => { if (!r.ok) throw new Error(r.status); return r })
+    _packs.set(file, Promise.all([get('json').then((r) => r.json()), get('bin').then((r) => r.arrayBuffer())])
       .then(([index, bytes]) => ({ index, bytes }))
-      .catch((e) => { console.warn(`No recordings for ${voice}:`, e); return null }))
+      .catch((e) => { console.warn(`No recordings in ${file}:`, e); return null }))
   }
-  return _packs.get(voice)
+  return _packs.get(file)
 }
 
-async function _fromPack(voice, line) {
+async function _fromPack(voice, speed, text) {
+  if (!RECORDED.includes(voice)) return null
   const pack = await _pack(voice)
-  const [at, length] = pack?.index[line] ?? []
-  if (!length) return null
+  let clip = pack?.index[`${speed}|${text}`], from = pack
+  if (!clip && IN_APP) {
+    const extra = await _pack(`${voice}.app`)
+    ;[clip, from] = findClip([pack, extra], speed, text) ?? []
+  }
+  if (!clip) return null
+  const [at, length] = clip
   try {
-    const buf = await new OfflineAudioContext(1, 1, 24000).decodeAudioData(pack.bytes.slice(at, at + length))
+    const buf = await new OfflineAudioContext(1, 1, 24000).decodeAudioData(from.bytes.slice(at, at + length))
     return { pcm: buf.getChannelData(0), rate: buf.sampleRate }
-  } catch (e) { console.warn(`Can't play the recording of “${line}”:`, e); return null }
+  } catch (e) { console.warn(`Can't play the recording of “${text}”:`, e); return null }
 }
 
-// How many lines were recordings, and which weren't, for the app's test (ios/tryout.js).
-export const heard = { recorded: 0, other: [] }
+// How many lines were heard, and which had no recording, for the app's test (ios/tryout.js).
+export const heard = { recorded: 0, missing: [] }
+
+// In the app only voices with recordings can speak, so the crowd borrows those.
+const RECORDED = KOKORO_VOICES.filter((v) => v.pack).map((v) => v.id)
+function _voiceOf(who) {
+  const voice = voiceFor(who, _callerId())
+  if (!IN_APP || RECORDED.includes(voice)) return voice
+  return RECORDED[(Number(who?.split(':')[1]) || 0) % RECORDED.length]
+}
 
 // Same line, same voice, same speed: prepared once, then kept.
 const _rendering = new Map()
 function _render(item) {
-  const voice = voiceFor(item.who, _callerId())
-  const speed = Math.round(Math.min(1.3, Math.max(0.7, item.speed)) * 100) / 100
+  const voice = _voiceOf(item.who)
+  const { speed } = item
   const key = _cacheKey(voice, speed, item.text)
   if (!_rendering.has(key)) {
     _rendering.set(key, (async () => {
-      const hit = _cacheGet(key) ?? await _fromPack(voice, `${speed}|${item.text}`) ?? await _cacheLookup(key)
+      const hit = _cacheGet(key) ?? await _fromPack(voice, speed, item.text) ?? await _cacheLookup(key)
       if (hit) { _cachePut(key, hit.pcm, hit.rate); return hit }
       await _initKokoro()
       if (!_kokoroReady) throw new Error('no voice for this line')
@@ -389,117 +409,6 @@ function pickVoice() {
   return cachedVoice
 }
 
-// ── Lightweight SSML parser ──────────────────────────────────────────────────
-// SpeechSynthesisUtterance doesn't parse SSML natively in browsers, so we do a
-// minimal parse: split on <break> tags into separate chained utterances, map
-// <prosody> / <emphasis> attributes onto rate/pitch adjustments, and strip all
-// remaining tags before passing plain text to the utterance.
-//
-// Returns Array<{text, rate, pitch, volume, delayBefore}>.
-// Each element becomes one queued utterance; delayBefore adds a silent gap.
-
-function parseSSML(raw) {
-  if (!raw || !raw.trim().startsWith('<speak>')) {
-    // Plain text — return a single segment with no adjustments.
-    return [{ text: raw || '', rate: 1, pitch: 1, volume: 1, delayBefore: 0 }]
-  }
-
-  // Strip outer <speak>…</speak>
-  let src = raw.replace(/^\s*<speak>\s*/i, '').replace(/\s*<\/speak>\s*$/i, '')
-
-  // Split on <break … /> into segments; each segment gets its own utterance
-  // with a preceding delay equal to the break time.
-  const breakRe = /<break(?:\s+time="(\d+(?:\.\d+)?)(ms|s)")?[^>]*\/>/gi
-  const rawSegments = []
-  let last = 0
-  let m
-  breakRe.lastIndex = 0
-  while ((m = breakRe.exec(src)) !== null) {
-    rawSegments.push({ markup: src.slice(last, m.index), delayBefore: 0 })
-    const val = m[1] ? parseFloat(m[1]) : 200
-    const unit = m[2] || 'ms'
-    const ms = unit === 's' ? val * 1000 : val
-    last = m.index + m[0].length
-    rawSegments.push({ markup: '', delayBefore: ms })   // silent gap segment
-  }
-  rawSegments.push({ markup: src.slice(last), delayBefore: 0 })
-
-  // Merge the zero-text gap delay into the next real segment so we don't enqueue
-  // empty utterances — just carry the delay forward.
-  const merged = []
-  let pendingDelay = 0
-  for (const seg of rawSegments) {
-    if (seg.markup.trim() === '') {
-      pendingDelay += seg.delayBefore
-    } else {
-      merged.push({ markup: seg.markup, delayBefore: pendingDelay + seg.delayBefore })
-      pendingDelay = 0
-    }
-  }
-  if (!merged.length) return [{ text: '', rate: 1, pitch: 1, volume: 1, delayBefore: 0 }]
-
-  // For each segment, parse prosody/emphasis and strip tags.
-  return merged.map(({ markup, delayBefore }) => {
-    let rate = 1, pitch = 1, volume = 1
-
-    // <prosody rate="fast|slow|0.9|…"> → rate multiplier
-    const prosodyRateMatch = markup.match(/rate="([^"]+)"/i)
-    if (prosodyRateMatch) {
-      const rv = prosodyRateMatch[1]
-      if (rv === 'fast' || rv === 'x-fast') rate *= 1.25
-      else if (rv === 'slow' || rv === 'x-slow') rate *= 0.75
-      else if (rv === 'medium') rate *= 1.0
-      else { const n = parseFloat(rv); if (!isNaN(n)) rate *= n }
-    }
-
-    // <prosody pitch="+2st"|"-1st"|"high"|"low"> → pitch adjust
-    const prosodyPitchMatch = markup.match(/pitch="([^"]+)"/i)
-    if (prosodyPitchMatch) {
-      const pv = prosodyPitchMatch[1]
-      if (pv === 'high' || pv === 'x-high') pitch += 0.15
-      else if (pv === 'low' || pv === 'x-low') pitch -= 0.15
-      else {
-        // "+2st" / "-1st" semitone notation → approx 6% per semitone
-        const stMatch = pv.match(/^([+-]?\d+(?:\.\d+)?)st$/)
-        if (stMatch) pitch += parseFloat(stMatch[1]) * 0.06
-        else { const n = parseFloat(pv); if (!isNaN(n)) pitch += n }
-      }
-    }
-
-    // <prosody volume="loud|soft|…"> → volume
-    const prosodyVolMatch = markup.match(/volume="([^"]+)"/i)
-    if (prosodyVolMatch) {
-      const vv = prosodyVolMatch[1]
-      if (vv === 'loud' || vv === 'x-loud') volume = 1.0
-      else if (vv === 'soft' || vv === 'x-soft') volume = 0.6
-      else { const n = parseFloat(vv); if (!isNaN(n)) volume = Math.min(1, Math.max(0, n)) }
-    }
-
-    // <emphasis level="strong|moderate|reduced"> → rate/pitch nudge
-    const emphMatch = markup.match(/emphasis[^>]+level="([^"]+)"/i)
-    if (emphMatch) {
-      const lv = emphMatch[1]
-      if (lv === 'strong') { rate *= 0.88; pitch += 0.08 }
-      else if (lv === 'moderate') { rate *= 0.94; pitch += 0.04 }
-      else if (lv === 'reduced') { rate *= 1.05; pitch -= 0.04 }
-    }
-
-    // Strip all remaining XML tags and decode common entities
-    const text = markup
-      .replace(/<[^>]+>/g, '')
-      .replace(/&amp;/g, '&')
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&apos;/g, "'")
-      .replace(/&quot;/g, '"')
-      .replace(/\s+/g, ' ')
-      .trim()
-
-    // Clamp to sensible utterance ranges
-    return { text, rate: Math.max(0.5, Math.min(2, rate)), pitch: Math.max(0.5, Math.min(2, pitch)), volume, delayBefore }
-  }).filter((s) => s.text.length > 0)
-}
-
 // ── Managed speech queue ─────────────────────────────────────────────────────
 // One line at a time, chained on its end. *Droppable* commentary that has waited
 // too long is skipped, so what's spoken stays in step with what's on screen.
@@ -523,11 +432,10 @@ function _clearSpeech() {
 
 // A line as queue items, one for each part between <break>s.
 function _items(text, { rate = 1, ttl = 3000, priority = false, who = 'caller', delivery = 'plain', tag } = {}) {
-  const how = DELIVERY[delivery] ?? DELIVERY.plain
   const now = Date.now()
-  return parseSSML(text).map((seg) => ({
-    text: asSpoken(seg.text), who, delivery, tag, ttl, t: now, drop: !priority,
-    speed: rate * how.speed * seg.rate,
+  return partsOf(text, { rate, delivery }).map((seg) => ({
+    text: seg.text, who, delivery, tag, ttl, t: now, drop: !priority,
+    speed: seg.speed,
     bend: seg.pitch,
     volume: seg.volume,
     delayBefore: seg.delayBefore,
@@ -543,8 +451,9 @@ async function _speakNeural(item, turn) {
   const clip = await Promise.race([Promise.all([_render(item), pause]).then(([c]) => c, () => null), late])
   if (turn !== _turn) return
   if (clip) { heard.recorded++; await _playVoice(clip, item); return }
-  heard.other.push(`${item.who}: ${item.text}`)
-  if (!item.drop || IN_APP) await _speakSystem({ ...item, delayBefore: 0 }, turn)
+  heard.missing.push(`${item.who}: ${item.text}`)
+  // In the app a missing line is left out: the device's own voice sounds like a robot.
+  if (!item.drop && !IN_APP) await _speakSystem({ ...item, delayBefore: 0 }, turn)
 }
 
 function _speakSystem(item, turn) {

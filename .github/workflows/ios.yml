@@ -15,12 +15,17 @@ jobs:
         with: { node-version: lts/* }
       - run: |
           root=$PWD
+          pack() { (cd "$1/frontend" && npm ci >/dev/null && npm run build:ios -- --logLevel error); }
           make() {  # folder, output, extra
-            (cd "$1/frontend" && { [ -d node_modules ] || npm ci >/dev/null; } && npm run build:ios -- --logLevel error) &&
-            (cd "$1" && xcodebuild -project ios/BigStageDarts.xcodeproj -scheme BigStageDarts -configuration Debug -sdk iphonesimulator \
-              -destination 'generic/platform=iOS Simulator' -derivedDataPath "/tmp/$2" -quiet $3 build)
+            out=$2; from=$1; shift 2
+            (cd "$from" && xcodebuild -project ios/BigStageDarts.xcodeproj -scheme BigStageDarts -configuration Debug -sdk iphonesimulator \
+              -destination 'generic/platform=iOS Simulator' -derivedDataPath "/tmp/$out" -quiet "$@" build)
           }
-          git worktree add -q /tmp/wold 57b32fd; git worktree add -q /tmp/wnow 9eac9ea
-          make /tmp/wold old & make /tmp/wnow now & wait
-          make "$root" fixed; make "$root" key INFOPLIST_KEY_UIRequiresFullScreen=YES
-      - run: bash tests/probe.sh
+          git worktree add -q /tmp/wold 57b32fd
+          pack /tmp/wold & pack "$root" & wait
+          make /tmp/wold old
+          make "$root" keyfill
+          make "$root" key 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG NOFILL'
+          make "$root" fill INFOPLIST_KEY_UIRequiresFullScreen=NO
+          make "$root" none INFOPLIST_KEY_UIRequiresFullScreen=NO 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG NOFILL'
+      - run: for v in keyfill key fill none; do bash tests/probe.sh $v; done

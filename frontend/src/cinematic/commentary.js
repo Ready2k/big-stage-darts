@@ -138,6 +138,31 @@ const LINES = {
   ],
 }
 
+// In the iPhone and iPad app every line has to be a recording, and only the
+// commonest names are (clips.js). So there a name is a part of its own, and the
+// line still makes sense when it is left out.
+const APART = {
+  turnIntro: ['<speak>{name}. <break time="50ms"/> To throw.</speak>', '<speak>{name}. <break time="50ms"/> To the oche!</speak>'],
+  visitTotal: ['<speak>What a visit! <break time="50ms"/> {name}!</speak>'],
+  supportLow: ['Shake it off. The next one’s yours.', 'Even the best have those. Head up.', 'Plenty of darts left. Stay with it.', '<speak>Come on, <break time="30ms"/> {name}!</speak>'],
+  supportGood: ['Nicely done. Keep that going.', '<speak>Lovely rhythm! <break time="50ms"/> {name}!</speak>'],
+  supportChase: ['Here comes the fightback!', 'Keep chipping away. It’s working.'],
+  supportBust: ['Too many, but the right idea. Next time.', 'Unlucky. It happens to the very best.', 'Shame. Reset and go again.'],
+  halved: ['<speak>Halved! <break time="150ms"/> {name}!</speak>', 'Ohh, the chop comes down!', 'Cut in half!', 'That’s brutal. Half of it, gone.', 'Nothing on the board. Halved!'],
+  gotchaCatch: ['<speak>Gotcha! <break time="150ms"/> {victim}! <break time="150ms"/> Back to zero.</speak>', 'Caught! They lose the lot!', 'Gotcha! All that work, gone.'],
+  leadChange: ['<speak>New leader! <break time="100ms"/> {leader}!</speak>', 'And there’s the lead change!'],
+  killerArm: ['<speak>{name}! <break time="100ms"/> Armed and dangerous!</speak>', 'Watch out! We have a killer!'],
+  eliminated: ['<speak>Lights out! <break time="150ms"/> {victim}!</speak>', '<speak>{victim}. <break time="100ms"/> Eliminated!</speak>', 'And that’s another one gone!'],
+  cricketClose: ['<speak>{label} closed!</speak>', '<speak>{name}. <break time="50ms"/> {label} shut down!</speak>'],
+  win: ['<speak>It’s all over! <break time="150ms"/> {name}! <break time="150ms"/> What a performance!</speak>', 'What a finish! That is a champion’s performance!'],
+}
+let split = false
+export const namesApart = () => split
+export const keepNamesApart = () => { split = true }
+
+const namesIn = (line) => /\{(name|victim|leader|foe)\}/.test(line)
+const bankOf = (event) => (split ? [...LINES[event].filter((l) => !namesIn(l)), ...(APART[event] ?? [])] : LINES[event])
+
 // The person can switch these extra lines off; score calls are not affected.
 let on = true
 try { on = localStorage.getItem('commentary') !== '0' } catch { /* storage blocked */ }
@@ -154,16 +179,21 @@ export const EVENT_DELIVERY = {
   turnIntro: 'plain', visitTotal: 'excited', supportGood: 'excited', supportChase: 'excited',
   checkoutMissClose: 'warm', checkoutMiss: 'warm', supportLow: 'warm', supportBust: 'warm',
 }
+const RARE = { halved: 'warm', gotchaCatch: 'warm', eliminated: 'warm', leadChange: 'excited', killerArm: 'excited', cricketClose: 'excited', nemesis: 'low', win: 'excited' }
+// Everything the app can say, without the names, for its recordings.
+export const appCommentary = () => Object.entries({ ...EVENT_DELIVERY, ...RARE }).flatMap(([event, delivery]) =>
+  [...LINES[event].filter((l) => !namesIn(l)), ...(APART[event] ?? [])]
+    .flatMap((l) => (l.includes('{label}') ? [20, 19, 18, 17, 16, 15, 'Bull'] : ['']).map((label) => ({ text: fill(l, { label }), delivery }))))
 export const commentatorLines = (name, isAi = false) => Object.entries(EVENT_DELIVERY).filter(([event]) => !isAi || /^(turn|visit)/.test(event)).flatMap(([event, delivery]) =>
-  LINES[event].filter((l) => l.includes('{name}') === (name != null))
+  bankOf(event).filter((l) => l.includes('{name}') === (name != null))
     .map((l) => ({ text: fill(l, { name }), delivery, who: event === 'turnIntro' ? 'caller' : 'mate' })))
 
 // Remember the last template index used per event so we never repeat it.
 const lastIdx = {}
 
 export function pickLine(event, ctx = {}) {
-  const bank = LINES[event]
-  if (!on || !bank || !bank.length) return ''
+  const bank = bankOf(event)
+  if (!on) return ''
   let i = Math.floor(Math.random() * bank.length)
   if (bank.length > 1 && i === lastIdx[event]) {
     i = (i + 1) % bank.length   // bump off a repeat

@@ -1,11 +1,13 @@
 import { createRoot } from 'react-dom/client'
 import '../index.css'
 import './ios.css'
+import { keepNamesApart } from '../cinematic/commentary'
 import { gearFor } from '../config/gear'
 import { watchStored } from '../config/storage'
 import App from './App'
 import { saveSettings } from './files'
 
+keepNamesApart()    // only the names themselves need a recording each
 gearFor(true)       // what arcade mode has earned
 watchStored(saveSettings)
 

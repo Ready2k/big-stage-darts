@@ -1,24 +1,16 @@
 #!/bin/bash
 # Temporary: what a simulated iPad does with the window.
-ID=com.ready2k.bigstagedarts
-ls -d /Applications/Xcode*; xcrun simctl list runtimes; xcrun simctl list devices available | grep iPad
-D=$(xcrun simctl list devices available | grep -E "^ +iPad Pro 11" | head -1 | grep -oE '[0-9A-F-]{36}')
-B=Build/Products/Debug-iphonesimulator
-shot() { sleep "$2"; xcrun simctl io "$D" screenshot /tmp/s.png >/dev/null 2>&1; sips -Z 420 -s format jpeg -s formatOptions 45 /tmp/s.png --out /tmp/s.jpg >/dev/null; echo "SHOT $1 $(base64 -i /tmp/s.jpg | tr -d '\n')"; }
-xcrun simctl boot "$D"; xcrun simctl bootstatus "$D" -b >/dev/null
-open -a Simulator; sleep 8
-osascript -e 'tell application "Simulator" to activate' -e 'delay 1' -e 'tell application "System Events" to key code 124 using command down' 2>&1
-for mode in false true; do
-  xcrun simctl spawn "$D" defaults write -g SBChamoisWindowingEnabled -bool $mode
-  xcrun simctl spawn "$D" defaults write com.apple.springboard SBChamoisWindowingEnabled -bool $mode
-  xcrun simctl spawn "$D" launchctl stop com.apple.SpringBoard; sleep 20
-  for new in now fixed key; do
-    xcrun simctl uninstall "$D" $ID
-    xcrun simctl install "$D" "/tmp/old/$B/Big Stage Darts.app"; xcrun simctl launch "$D" $ID; shot "w$mode-$new-0old" 12
-    xcrun simctl terminate "$D" $ID; xcrun simctl install "$D" "/tmp/$new/$B/Big Stage Darts.app"; xcrun simctl launch "$D" $ID -try; shot "w$mode-$new-1new" 16
-    saved="$(xcrun simctl get_app_container "$D" $ID data)/Library/Application Support/saved"
-    for i in $(seq 1 20); do [ -f "$saved/tryout.json" ] && break; sleep 3; done
-    shot "w$mode-$new-2end" 0; echo "RESULT w$mode-$new $(cat "$saved/tryout.json")"
-    xcrun simctl terminate "$D" $ID
-  done
-done
+ID=com.ready2k.bigstagedarts; B=Build/Products/Debug-iphonesimulator
+V=$1
+D=$(xcrun simctl create "p-$V" "iPad Pro 11-inch (M5)")
+look() { sleep "$2"; xcrun simctl io "$D" screenshot /tmp/$V.png >/dev/null 2>&1; sips -Z 420 -s format jpeg -s formatOptions 45 /tmp/$V.png --out /tmp/$V.jpg >/dev/null
+  echo "SHOT $V-$1 $(base64 -i /tmp/$V.jpg | tr -d '\n')"; echo "WIN $V-$1 $(cat "$(xcrun simctl get_app_container "$D" $ID data)/Documents/window.txt" 2>&1)"; }
+put() { xcrun simctl install "$D" "/tmp/$1/$B/Big Stage Darts.app"; xcrun simctl launch "$D" $ID >/dev/null; }
+xcrun simctl boot "$D"; xcrun simctl bootstatus "$D" -b >/dev/null; sleep 15
+put $V; look 1fresh 25
+xcrun simctl terminate "$D" $ID; xcrun simctl launch "$D" $ID >/dev/null; look 2again 15
+xcrun simctl uninstall "$D" $ID; put old; look 3old 15; xcrun simctl terminate "$D" $ID
+put $V; look 4over 25
+xcrun simctl terminate "$D" $ID; xcrun simctl launch "$D" $ID >/dev/null; look 5over-again 15
+xcrun simctl uninstall "$D" $ID; put $V; look 6deleted-first 25
+xcrun simctl shutdown "$D"

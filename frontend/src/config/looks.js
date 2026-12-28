@@ -2,7 +2,7 @@
 // part in PARTS and one hex colour per slot in COLOURS. art/Caricature.jsx draws
 // every option listed here, so add an option in both places.
 
-import { lockedBy } from './gear'
+import { lockedBy } from './gear.js'
 
 export const PARTS = {
   head: ['Head shape', { round: 'Round', square: 'Square', long: 'Long', jowl: 'Jowly', point: 'Pointed' }],

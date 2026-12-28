@@ -6,14 +6,18 @@ import {
 import { KOKORO_VOICES } from '../cinematic/voices'
 import { IN_APP } from '../config/api'
 
-const HERE = IN_APP ? 'device' : 'computer'
 const LANG = { 'en-GB': 'UK', 'en-US': 'US' }
+
+const chosen = () => {
+  const uri = getSelectedVoiceURI() ?? DEFAULT_VOICE
+  return IN_APP && !uri.startsWith('kokoro:') ? DEFAULT_VOICE : uri
+}
 
 // Neural (Kokoro) voices, listed in voices.js, are identified by a "kokoro:" prefix on the URI;
 // everything else is a browser speech voice.
 export default function VoicePicker() {
   const [systemVoices, setSystemVoices] = useState([])
-  const [selected, setSelected] = useState(() => getSelectedVoiceURI() ?? DEFAULT_VOICE)
+  const [selected, setSelected] = useState(chosen)
   const [testing, setTesting] = useState(false)
   const [status, setStatus] = useState(() => kokoroStatus())
   const [progress, setProgress] = useState(0)
@@ -21,7 +25,7 @@ export default function VoicePicker() {
   useEffect(() => {
     onVoicesReady(() => {
       setSystemVoices(getAvailableVoices())
-      setSelected(getSelectedVoiceURI() ?? DEFAULT_VOICE)
+      setSelected(chosen())
     })
   }, [])
 
@@ -59,11 +63,16 @@ export default function VoicePicker() {
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">
         <select value={selected} onChange={(e) => choose(e.target.value)} aria-label="Caller voice" className="field flex-[1_1_13.75rem]">
-          <option value="">Best voice on this {HERE}</option>
+          {!IN_APP && <option value="">Best voice on this computer</option>}
           <optgroup label="Match callers (recommended)">{KOKORO_VOICES.filter((v) => v.pack).map(caller)}</optgroup>
-          {!IN_APP && <optgroup label="More callers, slower to answer">{KOKORO_VOICES.filter((v) => !v.pack).map(caller)}</optgroup>}
-          {uk.length > 0 && <optgroup label={`Voices on this ${HERE}, UK`}>{uk.map(option)}</optgroup>}
-          {others.length > 0 && <optgroup label={`Voices on this ${HERE}, other`}>{others.map(option)}</optgroup>}
+          {/* The app has no voice model, and the device's own voices sound like robots. */}
+          {!IN_APP && (
+            <>
+              <optgroup label="More callers, slower to answer">{KOKORO_VOICES.filter((v) => !v.pack).map(caller)}</optgroup>
+              {uk.length > 0 && <optgroup label="Voices on this computer, UK">{uk.map(option)}</optgroup>}
+              {others.length > 0 && <optgroup label="Voices on this computer, other">{others.map(option)}</optgroup>}
+            </>
+          )}
         </select>
         <button type="button" className="btn" disabled={testing} onClick={test}>{testing ? 'Speaking…' : 'Test voice'}</button>
       </div>

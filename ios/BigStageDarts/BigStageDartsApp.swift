@@ -30,15 +30,27 @@ final class Turner: NSObject, UIApplicationDelegate {
         NotificationCenter.default.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { note in
             (note.object as? UIWindowScene).map(Self.fill)
         }
+        Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { _ in
+            for case let s as UIWindowScene in UIApplication.shared.connectedScenes {
+                let w = s.windows.first
+                let line = "full=\(s.isFullScreen) scene=\(s.coordinateSpace.bounds.size) window=\(w?.frame ?? .zero) root=\(w?.rootViewController?.view.frame ?? .zero) screen=\(s.screen.bounds.size) o=\(s.interfaceOrientation.rawValue) origin=\(w?.convert(CGPoint.zero, to: s.screen.coordinateSpace) ?? .zero)"
+                let f = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("window.txt")
+                try? line.write(to: f, atomically: true, encoding: .utf8)
+            }
+        }
         return true
     }
 
     /// An iPad shows apps in windows, and gives a new version the size the old one had. The
     /// game is made for the whole screen, sideways.
     private static func fill(_ scene: UIWindowScene) {
+        #if NOFILL
+        return
+        #else
         guard UIDevice.current.userInterfaceIdiom == .pad else { return }
         scene.sizeRestrictions?.minimumSize = scene.screen.bounds.size
         scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscape))
+        #endif
     }
 
     /// Sideways holds until `turn(sideways: false)`; a phone locked upright would turn back.

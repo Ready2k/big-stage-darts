@@ -50,7 +50,7 @@ export async function tryout(ask) {
     await press('One game')
     await press('Start 301')
     await until('the show', () => document.querySelector('canvas'))
-    await nap(25000)
+    await nap(25000)     // long enough to hear the names and the arena
     await press('Skip to rules')
     await press('Let’s play')
     await until('the board', () => document.querySelector('.cin-board'))
@@ -60,7 +60,10 @@ export async function tryout(ask) {
       edge: getComputedStyle(document.querySelector('.cin-bar')).paddingLeft }
     const game = await leg(getMain, name, (dart) => must('arcade/throw', dart))
     await until('the result', () => button('Play again') ?? button('Rematch') ?? button('Skip to the result'))
-    return game.winner === name && board.bottom <= innerHeight
+    // An iPad shows it sideways and fills the screen, whatever version was there before.
+    const long = Math.max(screen.width, screen.height), short = Math.min(screen.width, screen.height)
+    result.full = IS_PHONE || (innerWidth === long && innerHeight > short - 50)
+    return game.winner === name && board.bottom <= innerHeight && result.full
   }
 
   try {
@@ -81,7 +84,9 @@ export async function tryout(ask) {
     result.ok = await show(name) && result.upright !== false
     result.played = (await must('history')).length
     result.sound = (await fetch('/voices/bm_george.json')).ok && !!new AudioContext()
+    // Everything said was a recording, but for the made-up name.
     result.heard = heard
+    result.ok &&= heard.recorded > 5 && heard.missing.every((line) => line.includes(NAME))
     result.seconds = Math.round((Date.now() - begun) / 1000)
   } catch (e) {
     result.ok = false

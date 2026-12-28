@@ -6,7 +6,7 @@ player, the tour and the coach all work on a train.
 
 - **On an iPad** it has the same screens as the computer: the broadcast show with walk-ons,
   the crowd and the caller, or the plain scoreboard, for one to six players who pass it round.
-  Hold it sideways for the biggest board.
+  It is always sideways and fills the whole screen.
 - **On an iPhone** held upright it has the pages phones get, made for one hand. Turn it on its
   side for the broadcast show, also in the middle of a match. If your iPhone is locked
   upright, press **Big show**, and the button with a phone on it to go back.
@@ -64,8 +64,10 @@ Raise **Build** under the **General** tab in Xcode before each new upload.
 
 ## What is different from the computer
 
-- Names are read out by the device's own voice. The caller's voice for everything else is
-  recorded, but making one for names takes a model too big for a phone.
+- Everything you hear is a recording, because the model that makes the caller's voice is too
+  big for a phone. About 960 first names are recorded too. If yours isn't, the caller leaves
+  the name out, and a nickname or catchphrase you made up yourself is only shown.
+- The coach's tips are only shown, not said, since they are full of numbers.
 - If you hear nothing, look at the silent switch and the volume, and at the loudspeaker button
   at the top of the match. The upright pages on an iPhone only have the sounds of your own darts.
 - Friends can't join with their own phones. Several people can play by passing the device

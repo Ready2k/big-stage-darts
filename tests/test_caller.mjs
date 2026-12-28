@@ -7,10 +7,14 @@ import { THROWS_FIRST, faceOffLine, nextLine, nextUpLine, showLines, wonLine } f
 import { PUB, pubCalls } from '../frontend/src/cinematic/pubSpeech.js'
 import { GAMES } from '../frontend/src/config/games.js'
 import { HOW_TO, PITCH, isPub } from '../frontend/src/pub/rules.js'
-import { commentatorLines } from '../frontend/src/cinematic/commentary.js'
+import { appLines, nameParts, setLines } from '../frontend/src/cinematic/appSpeech.js'
+import { findClip } from '../frontend/src/cinematic/clips.js'
+import { commentatorLines, keepNamesApart, pickLine } from '../frontend/src/cinematic/commentary.js'
 import { shapeVoice } from '../frontend/src/cinematic/shapeVoice.js'
 import { supportFor } from '../frontend/src/cinematic/support.js'
-import { DELIVERY, KOKORO_VOICES, asSpoken, voiceFor } from '../frontend/src/cinematic/voices.js'
+import { partsOf } from '../frontend/src/cinematic/ssml.js'
+import { turnLine } from '../frontend/src/cinematic/turnSpeech.js'
+import { KOKORO_VOICES, asSpoken, voiceFor } from '../frontend/src/cinematic/voices.js'
 
 let failed = 0
 const check = (name, ok) => { console.log(`  ${ok ? 'OK  ' : 'FAIL'}  ${name}`); if (!ok) failed++ }
@@ -73,11 +77,38 @@ check('silence is safe', shapeVoice(new Float32Array(5000), 24000, { hold: 2 }).
 const routes = JSON.parse(execFileSync('python3', ['-c', `
 import json, sys; sys.path.insert(0, "src"); import checkout
 print(json.dumps(sorted({tuple(r) for o in (True, False) for s in range(1, 181) for d in (1, 2, 3) if (r := checkout.suggest(s, d, o))})))`]))
-const wanted = [...callerLines(routes), ...showLines(), ...commentatorLines()].map((l) => `${DELIVERY[l.delivery].speed}|${asSpoken(l.text)}`)
+const keyOf = (l) => `${l.speed}|${l.text}`
+const wanted = [...[...callerLines(routes), ...showLines(), ...commentatorLines()].flatMap((l) => partsOf(l.text, l)), ...setLines()].map(keyOf)
+const names = readFileSync('scripts/first_names.txt', 'utf8').trim().split(/\s+/)
 for (const { id } of KOKORO_VOICES.filter((v) => v.pack)) {
   const index = JSON.parse(readFileSync(`frontend/public/voices/${id}.json`))
   const missing = [...new Set(wanted)].filter((w) => !index[w])
   check(`${id} has every line recorded${missing.length ? ` (missing ${missing.length}, e.g. ${missing[0]})` : ''}`, !missing.length)
   check(`${id} is complete`, statSync(`frontend/public/voices/${id}.bin`).size === Object.values(index).reduce((n, [, size]) => n + size, 0))
+
+  // The iPhone and iPad app leaves out what it has no recording of.
+  const own = JSON.parse(readFileSync(`ios/voices/${id}.app.json`))
+  const packs = [{ index }, { index: own }]
+  const found = (l) => findClip(packs, l.speed, l.text)
+  const silent = [...appLines(), ...nameParts(names)].filter((l) => !found(l))
+  check(`${id} has the app's lines and names${silent.length ? ` (missing ${silent.length}, e.g. ${keyOf(silent[0])})` : ''}`, !silent.length)
+  check(`${id}'s own file for the app is complete`, statSync(`ios/voices/${id}.app.bin`).size === Object.values(own).reduce((n, [, size]) => n + size, 0))
+  const same = (a, b) => found({ speed: 1, text: a })?.[0] === own[b]
+  check(`${id} knows names`, same('SAM!', '0.85|sam!') && same('Sam Jones.', '0.94|sam.') && same('The Hammer.', '0.94|the hammer.') && !found({ speed: 1, text: 'Zzyzx.' }) && !found({ speed: 1, text: 'What a day!' }))
+}
+
+// In the app every line about a player has to survive without the name.
+keepNamesApart()
+{
+  const said = new Set([...appLines(), ...setLines(), ...callerLines([]).flatMap((l) => partsOf(l.text, l))].map((l) => l.text))
+  const whole = (text) => partsOf(text).every((p) => p.text.replace(/[.!]$/, '') === 'Sam' || said.has(p.text))
+  const ctx = { name: 'Sam', victim: 'Sam', leader: 'Sam', foe: 'Sam', label: 'Bull' }
+  const events = ['turnIntro', 'visitTotal', 'checkoutMissClose', 'checkoutMiss', 'supportLow', 'supportGood', 'supportChase', 'supportBust', 'halved', 'gotchaCatch', 'leadChange', 'killerArm', 'eliminated', 'cricketClose', 'nemesis', 'win']
+  const lost = events.flatMap((e) => Array.from({ length: 60 }, () => pickLine(e, ctx))).filter((l) => !l || !whole(l))
+  check(`the app's remarks are all recorded${lost.length ? ` (${lost[0]})` : ''}`, !lost.length)
+  const turns = [['Around the Clock', { target: 'Bull' }], ['Shanghai', { target: 20 }], ['Killer', { number: 7 }], ['Killer', { killer: true }], ['Cricket', {}],
+    ['Halve It', {}, { target: 'TRB' }], ['Gotcha', {}, { target_score: 301 }], ['Gotcha', {}, { target_score: 40 }], ['Baseball', {}, { target: 9 }], ["Bob's 27", {}, { target: 'DBull' }], ['Scram', { role: 'blocker' }]]
+  const unsaid = turns.map(([mode, state, game]) => turnLine({ mode, ...game, players: [{ name: 'Sam', state }] }, 0)).filter((l) => !whole(l))
+  check(`so is whose turn it is${unsaid.length ? ` (${unsaid[0]})` : ''}`, !unsaid.length)
 }
 process.exit(failed ? 1 : 0)

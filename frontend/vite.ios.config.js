@@ -73,6 +73,7 @@ const packGame = {
       fs.copyFileSync(path.join(PYODIDE, name), path.join(to, name))
     }
     for (const name of ['fonts', 'hall', 'voices']) fs.cpSync(path.join(HERE, 'public', name), path.join(OUT, name), { recursive: true })
+    fs.cpSync(path.join(ROOT, 'ios', 'voices'), path.join(OUT, 'voices'), { recursive: true })
     fs.writeFileSync(path.join(OUT, 'game.json'), JSON.stringify(pythonFiles()))
   },
 }

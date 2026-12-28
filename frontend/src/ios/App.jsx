@@ -59,7 +59,7 @@ export default function App() {
   }, [])
   // iOS only plays sound after a touch, wherever that was.
   useEffect(() => {
-    const unlock = () => { unlockAudio(); window.speechSynthesis?.speak(new SpeechSynthesisUtterance('')) }
+    const unlock = () => unlockAudio()
     window.addEventListener('pointerup', unlock, { once: true })
     return () => window.removeEventListener('pointerup', unlock)
   }, [])

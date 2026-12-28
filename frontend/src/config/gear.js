@@ -1,9 +1,9 @@
 // Special gear and walk-ons, earned by playing. Any human player on this computer
 // earns them for everyone here. Characters that already have a piece keep it.
 import { useSyncExternalStore } from 'react'
-import { load, store } from './storage'
-import { VENUES } from './venues'
-import { WALK_ONS, WALK_ON_FROM } from './walkons'
+import { load, store } from './storage.js'
+import { VENUES } from './venues.js'
+import { WALK_ONS, WALK_ON_FROM } from './walkons.js'
 
 const howToOpen = (step) =>
   (step === 'champion' ? 'Win the world final on the tour' : `Open ${VENUES.find((v) => v.id === step).name} on the tour`)

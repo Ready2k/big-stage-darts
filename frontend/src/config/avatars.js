@@ -4,9 +4,9 @@
 // walk-on tune and `walkOn` the entrance (config/walkons.js). The built-ins
 // below are fixed; players make their own in components/PersonaEditor.jsx, saved
 // in this browser's localStorage. See getAllPersonas().
-import { LOOKS, cleanLook } from './looks'
-import { TOUR_PERSONAS } from './tour'
-import { TUNE_NAMES, WALK_ONS, walkOnOf } from './walkons'
+import { LOOKS, cleanLook } from './looks.js'
+import { TOUR_PERSONAS } from './tour.js'
+import { TUNE_NAMES, WALK_ONS, walkOnOf } from './walkons.js'
 
 export const AVATARS = [
   { id: 'pubguy',   name: 'The Local',      look: LOOKS.pubguy,   bg: '#7fa8cf', theme: 'pub', walkOn: 'local' },
