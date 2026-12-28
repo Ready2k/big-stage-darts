@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { isDraw, reactionTo, step } from '../gameInfo'
+import { lastDartWins } from '../play/read'
+import { isDraw, lastThrower, reactionTo, step } from '../gameInfo'
 import { RESULT_MS, UNLOCKED_MS, endingOf, unlocked } from '../pub/lastScene'
 import { actMs } from '../pub/useAct'
 
@@ -24,27 +25,39 @@ function pubMoment(prev, game) {
   return found && { name: end === 'woken' ? undefined : game.players[who]?.name, ...found, wait: end === 'dog' ? DOG_WAIT : PUB_WAIT }
 }
 
-function momentIn(prev, game) {
+// What only some of the classic games have. Not on the phone of whoever is still
+// throwing: their board shows it, and this would be in the way.
+function modeMoment(prev, game, me) {
+  if (game.legs_to_win > 1 && /wins the (leg|set)/.test(game.message || '') || game.players[game.current].name === me) return null
+  const { players } = game, before = prev.players
+  const found = (kind, i) => (i >= 0 ? { kind, name: players[i].name, by: players[lastThrower(game)]?.name } : null)
+  if (step(game) <= step(prev) || before.length !== players.length) return null
+  if (game.mode === 'Killer' || game.mode === "Bob's 27") return found(game.mode === 'Killer' ? 'knockout' : 'bustOut', players.findIndex((p, i) => p.state.out && !before[i].state.out))
+  if (game.mode === 'Gotcha') return found('caught', players.findIndex((p, i) => i !== lastThrower(game) && !p.score && before[i].score > 0))
+  return null
+}
+
+function momentIn(prev, game, me) {
   if (!prev?.players || !game?.players || game.practice) return null
   if (isDraw(game) && step(game) > step(prev)) return { kind: game.over ? 'draw' : 'legDraw', over: game.over }
   if (game.pub) return pubMoment(prev, game)
-  if (game.over) return prev.over || game.winner == null ? null : { kind: game.decided?.by ?? 'win', name: game.winner, over: true }
+  if (game.over) return prev.over || game.winner == null ? null : { kind: game.decided?.by ?? (/SHANGHAI/.test(game.message || '') ? 'shanghai' : game.mode === 'Killer' ? 'lastOne' : lastDartWins(game) ? 'win' : 'matchOver'), name: game.winner, over: true }
   const r = reactionTo(prev, game)
   const kind = r?.pose === 'celebrate' ? game.decided?.by ?? (/wins the set/.test(game.message || '') ? 'set' : 'leg')
     : { proud: '180', wince: 'bust' }[r?.pose]
-  return kind ? { kind, name: game.players[r.index].name } : null
+  return kind ? { kind, name: game.players[r.index].name } : modeMoment(prev, game, me)
 }
 
 // The big moments a phone fills its screen with: a 180, a bust, a leg, a set, a draw, the win,
-// and in the party games a number found and the last scene. `moment`
+// somebody knocked out, and in the party games a number found and the last scene. `moment`
 // is { kind, name } while one shows (no name for a draw). `winning` stays true from the last dart
 // until its moment is over, so the result doesn't give it away.
-export function useMoment(game) {
+export function useMoment(game, me) {
   const [seen, setSeen] = useState(game)
   const [next, setNext] = useState(null)   // { kind, name, showing }
   if (game !== seen) {
     setSeen(game)
-    const found = momentIn(seen, game)
+    const found = momentIn(seen, game, me)
     if (found) setNext({ ...found, showing: false })
     else if (next && step(game) < step(seen)) setNext(null)
   }

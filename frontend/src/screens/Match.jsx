@@ -13,7 +13,9 @@ import LegWon from '../components/LegWon'
 import ModeBoard from '../components/ModeBoard'
 import StreamViewer from '../components/StreamViewer'
 import Winner from '../components/Winner'
-import BroadcastBoard from '../cinematic/BroadcastBoard'
+import GameBoard from '../play/GameBoard'
+import Flame from '../play/Flame'
+import { isHot, stakeOf } from '../play/read'
 import Highlights from '../cinematic/Highlights'
 import KillerSpin from '../cinematic/KillerSpin'
 import { BOARD_HALF, toBoardDarts } from '../cinematic/geometry'
@@ -25,7 +27,7 @@ import { useIntroStage } from '../hooks/useIntroStage'
 import { useLegBreak } from '../hooks/useLegBreak'
 import { useReaction } from '../hooks/useReaction'
 import { post } from '../config/api'
-import { allSpun, boardTargets, bullText, checkoutText, cupKit, dartsPulled, gameTitle, hasModeBoard, homeScreen, isDraw, limitSoon, panelScore, panelSub, shortLabel, lastThrower, step } from '../gameInfo'
+import { allSpun, bullText, checkoutText, cupKit, dartsPulled, gameTitle, hasModeBoard, homeScreen, isDraw, limitSoon, panelScore, panelSub, shortLabel, lastThrower, step } from '../gameInfo'
 
 function DartSlots({ darts, active }) {
   return (
@@ -63,14 +65,14 @@ function Legs({ game, player, active, stacked }) {
 
 // `compact` is for three players or more: on a wide screen the score sits beside
 // the name, unless the panel is tall enough to stack them. Sizes on a wide screen come from .score-panel in index.css.
-function PlayerPanel({ game, player, avatar, pose, active, darts, compact, chars }) {
+function PlayerPanel({ game, player, avatar, pose, active, hot, darts, compact, chars }) {
   const sub = panelSub(game, player) ?? (player.darts ? `Average ${player.avg.toFixed(1)}` : 'No average yet')
   const score = <div className="score font-score font-bold tabular-nums leading-[0.85] py-1">{panelScore(game, player)}</div>
   const quiet = active ? 'text-dim' : 'text-mute'
   const thrown = darts.reduce((sum, d) => sum + (d.points || 0), 0)
   const isX01 = (game.mode ?? 'X01') === 'X01'
   const face = <Avatar id={avatar} kit={cupKit(game, player.name)} pose={pose} className={`max-sm:hidden ${compact ? 'face w-10 h-10' : 'w-14 h-14 lg:w-[max(3rem,min(20cqw,15cqh))] lg:h-auto lg:aspect-square'}`} />
-  const name = <h2 className={`name font-score font-bold leading-tight truncate text-2xl ${compact ? '' : 'sm:text-4xl'}`}>{player.name}</h2>
+  const name = <h2 className={`name font-score font-bold leading-tight truncate text-2xl ${compact ? '' : 'sm:text-4xl'}`}>{player.name}{hot && <Flame className="h-[0.9em] w-[0.65em] ml-2 -mt-1" />}</h2>
   const slots = (active || darts.length > 0) && <DartSlots darts={darts} active={active} />
   return (
     <section aria-label={player.name} aria-current={active ? 'true' : undefined} style={{ '--chars': chars }}
@@ -111,7 +113,8 @@ function statusLine({ game, config, input }) {
   if (config.source !== 'autodarts' && config.awaiting_clear) return 'Take out your darts.'
   if (warning) return `${player.name} to throw. ${warning}`
   if (input.manual && input.onPick) return `${player.name} to throw. Click the board to score each dart.`
-  return `${player.name} to throw`
+  const stake = stakeOf(game)
+  return `${player.name} to throw${stake ? `. ${stake.text}` : ''}`
 }
 
 export default function Match({ game, config, avatarMap, throwing, onBroadcast, onNavigate }) {
@@ -162,7 +165,7 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
   const chars = Math.max(3, ...players.map((p) => String(panelScore(game, p)).length))
 
   const panel = (i) => (
-    <PlayerPanel key={i} game={game} player={players[i]} avatar={avatarMap[players[i].name]} active={i === current}
+    <PlayerPanel key={i} game={game} player={players[i]} avatar={avatarMap[players[i].name]} active={i === current} hot={isHot(game, i)}
       pose={reaction?.index === i ? reaction.pose : undefined}
       compact={!duel} chars={chars} darts={(i === shownFor || players.length === 1) && !(pulled && i === current) ? shown : []} />
   )
@@ -173,7 +176,7 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
     <div key="board" className="max-lg:col-span-2 max-lg:order-last flex flex-col items-center justify-center gap-2 min-w-0">
       <div className={`relative w-full aspect-square rounded-full max-w-[min(92vw,35rem)] lg:w-[min(48cqw,100cqh)] lg:max-w-none ${
         input.correcting ? 'ring-4 ring-treble' : ''}`}>
-        <BroadcastBoard darts={toBoardDarts(onBoard.darts, undefined, getAvatar(avatarMap[players[onBoard.player]?.name]).look)} targets={boardTargets(game)} onPick={input.onPick} />
+        <GameBoard game={game} darts={toBoardDarts(onBoard.darts, undefined, getAvatar(avatarMap[players[onBoard.player]?.name]).look)} onPick={input.onPick} />
         <HandHere input={input} game={game} avatarMap={avatarMap} half={BOARD_HALF} wait={legBreak} />
       </div>
     </div>

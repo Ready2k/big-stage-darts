@@ -2,6 +2,7 @@
 // darts. Drawn in mm with the grip on the barrel at (0,0) and the arm coming up
 // from below. `open` is just after the dart has gone.
 import { DART_TIP_Y, DartShape } from '../art/Caricature'
+import { FlameShape } from '../play/Flame'
 
 const INK = '#17130e'
 const round = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' }
@@ -23,7 +24,15 @@ const Crease = ({ d }) => <path d={d} stroke="rgba(0,0,0,0.28)" strokeWidth="2.4
 const ARM = 'M36,84C44,140 56,220 66,420'
 const PALM = [['M22,40L36,62', 46], ['M34,60L38,100', 40]]
 
-export default function Hand({ look }) {
+// The dart of a player on a hot streak is on fire.
+export const HotDart = ({ look, hot }) => (
+  <>
+    {hot && <g transform="translate(0 26) scale(1.25 1.9) rotate(180)"><FlameShape /></g>}
+    <DartShape look={look} />
+  </>
+)
+
+export default function Hand({ look, hot }) {
   const { skin } = look
   const sleeve = look.top === 'vest' ? '#f3efe4' : look.shirt
   return (
@@ -34,7 +43,7 @@ export default function Hand({ look }) {
       <g data-hand="shut">
         <Part colour={skin} strokes={[['M44,40L30,12L10,1', 16], ['M52,48L42,20L18,13', 15], ...PALM]} />
         <Wrist colour={skin} />
-        <g transform={`rotate(180) scale(${DART_IN_HAND}) translate(0 -39)`}><DartShape look={look} /></g>
+        <g transform={`rotate(180) scale(${DART_IN_HAND}) translate(0 -39)`}><HotDart look={look} hot={hot} /></g>
         <Crease d="M31,13q5,4 5,11M43,22q4,4 4,10" />
         <Part colour={skin} strokes={[['M14,50L-9,30L-3,5', 16]]} />
         <path d="M14,50L30,62" stroke={skin} strokeWidth="24" {...round} />

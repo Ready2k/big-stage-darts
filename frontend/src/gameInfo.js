@@ -153,38 +153,6 @@ export function howItEnded(game) {
 // Killer: whether everyone has drawn a number on the wheel.
 export const allSpun = (game) => game.players.every((p) => p.state?.spun)
 
-// Board segments the active player should aim for (25 = bull).
-export function boardTargets(game) {
-  const players = game?.players ?? []
-  const ap = players[game?.current ?? 0]
-  if (!ap || game.over || game.asking) return []
-  if (game.bull) return [25]
-  switch (MODE(game)) {
-    case 'Cricket':
-      return Object.entries(ap.state?.marks ?? {}).filter(([, m]) => m < 3).map(([k]) => Number(k))
-    case 'Around the Clock': {
-      const t = ap.state?.target
-      return [t === 'Bull' ? 25 : Number(t)].filter((n) => !Number.isNaN(n))
-    }
-    case 'Shanghai':
-    case 'Baseball':
-      return game.target ? [game.target] : []
-    case 'Killer':
-      if (!ap.state) return []
-      if (!ap.state.killer) return [ap.state.number]   // arm on your own number
-      // Rivals' numbers, and your own when it would heal you.
-      return players.filter((p, i) => !p.state?.out && (i !== game.current || p.state?.lives < game.lives))
-        .map((p) => p.state?.number).filter(Boolean)
-    case 'Halve It':
-    case "Bob's 27":
-      return game.target_seg ? [game.target_seg] : []
-    case 'Scram':
-      return Array.isArray(game.killed)
-        ? [20, 19, 18, 17, 16, 15, 25].filter((t) => !game.killed.includes(t)) : []
-    default: return []
-  }
-}
-
 // [label, value] pairs for the winner screen, only from fields the backend sends.
 export function winStats(game, p) {
   if (!p) return []
@@ -276,7 +244,7 @@ function getAdjacentNumbers(num) {
 
 // Backend hit labels are human strings: "Triple 20", "Double 16", "5",
 // "Bullseye" (D-bull), "Bull" (outer), "Miss".
-function parseHitLabel(label) {
+export function parseHitLabel(label) {
   if (!label) return null
   if (label === 'Bullseye') return { mult: 2, num: 25 }
   if (label === 'Bull') return { mult: 1, num: 25 }

@@ -13,6 +13,7 @@ import copy
 import time
 
 import checkout as checkout_mod
+import heat
 from corrections import Corrections
 from dartboard import Hit, is_double, is_master
 
@@ -347,6 +348,7 @@ class X01Game(Corrections):
     # ── turn / leg bookkeeping ─────────────────────────────────────────────
 
     def _finish_dart(self, hit, position, bust, scored, message, confidence=None):
+        heat.note(self, None, hit.points if scored else 0)
         self.dart_seq += 1
         self.player.leg_darts += 1
         self.last_dart_label = hit.label
@@ -478,6 +480,7 @@ class X01Game(Corrections):
             "checkout": self.turn_start_score,
             "seq": self.dart_seq + 1,
         }
+        heat.note(self, None, heat.BIG)              # a finish always counts
         self.dart_seq += 1
         self.last_dart_label = hit.label
         self.last_dart_pos = list(position) if position else None
@@ -639,6 +642,7 @@ class X01Game(Corrections):
             "sets_to_win": self.sets_to_win,
             "current": self.current,
             "darts_left": self.darts_left,
+            "heat": heat.of(self),
             "dart_seq": self.dart_seq,
             "turn": [
                 {"label": h.label, "points": h.points,
