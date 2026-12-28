@@ -33,7 +33,7 @@ final class Turner: NSObject, UIApplicationDelegate {
         Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { _ in
             for case let s as UIWindowScene in UIApplication.shared.connectedScenes {
                 let w = s.windows.first
-                let line = "full=\(s.isFullScreen) scene=\(s.coordinateSpace.bounds.size) window=\(w?.frame ?? .zero) root=\(w?.rootViewController?.view.frame ?? .zero) screen=\(s.screen.bounds.size) o=\(s.interfaceOrientation.rawValue) origin=\(w?.convert(CGPoint.zero, to: s.screen.coordinateSpace) ?? .zero)"
+                let line = "full=\(s.isFullScreen) scene=\(s.coordinateSpace.bounds.size) window=\(w?.frame ?? .zero) root=\(w?.rootViewController?.view.frame ?? .zero) screen=\(s.screen.bounds.size) o=\(s.interfaceOrientation.rawValue) restr=\(s.sizeRestrictions?.minimumSize ?? .zero) origin=\(w?.convert(CGPoint.zero, to: s.screen.coordinateSpace) ?? .zero)"
                 let f = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("window.txt")
                 try? line.write(to: f, atomically: true, encoding: .utf8)
             }
@@ -48,8 +48,13 @@ final class Turner: NSObject, UIApplicationDelegate {
         return
         #else
         guard UIDevice.current.userInterfaceIdiom == .pad else { return }
-        scene.sizeRestrictions?.minimumSize = scene.screen.bounds.size
-        scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscape))
+        let all = scene.screen.bounds.size
+        for wait in [0, 0.5, 2, 5] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
+                scene.sizeRestrictions?.minimumSize = CGSize(width: max(all.width, all.height), height: min(all.width, all.height))
+                scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscape))
+            }
+        }
         #endif
     }
 

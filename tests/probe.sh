@@ -9,9 +9,10 @@ put() { xcrun simctl terminate "$D" $ID 2>/dev/null; xcrun simctl install "$D" "
 spin() { osascript -e 'tell application "Simulator" to activate' -e 'delay 1' -e "tell application \"System Events\" to key code $1 using command down" 2>&1; }
 xcrun simctl boot "$D"; xcrun simctl bootstatus "$D" -b >/dev/null
 open -a Simulator --args -CurrentDeviceUDID "$D"; sleep 25; spin 124; sleep 3
-put old; look 1old 15
-put now; look 2now 15
-put $V; look 3over 20
+put $V; look 0fresh 25; xcrun simctl uninstall "$D" $ID
+put old; look 1old 12
+put now; look 2now 12
+put $V; look 3over-early 6; look 3over 14
 xcrun simctl terminate "$D" $ID; xcrun simctl launch "$D" $ID >/dev/null; look 4again 15
 spin 123; look 5upright 6; spin 124; look 6back 6
 xcrun simctl uninstall "$D" $ID; put $V; look 7deleted-first 20
