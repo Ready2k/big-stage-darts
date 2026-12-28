@@ -91,7 +91,7 @@ The AI picks mode-appropriate targets (checkout solver for X01, close-then-score
 - **Match highlights**: after a match, the best visits and the winning dart again, close up, with the crowd and commentary.
 - **Handicaps** for 301, 501 and 701: head starts worked out from everyone's own darts, so a beginner can give a good player an even match.
 - **Arcade mode** (`./start.sh --demo`): no board needed. Throw with the mouse, or on your phone, in any of the games. Kept apart from your real results.
-- **iPhone app** ([how to install it](docs/iphone-app.md)): arcade mode with the whole game on the phone, no computer needed.
+- **iPhone and iPad app** ([how to install it](docs/iphone-app.md)): arcade mode with the whole game on the device, no computer needed. An iPad has the same screens as the computer; turn an iPhone on its side for the broadcast show.
 - Pick the scoreboard or the broadcast view for any game, and switch mid-match; a fully scripted demo final is available with no cameras needed.
 
 ### 📊 Stats & history

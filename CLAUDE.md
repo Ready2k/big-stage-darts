@@ -17,7 +17,7 @@ All application Python lives in **`src/`** (a flat module set — `import detect
 | `src/` | Application code: `server.py`, `party.py`, `request_guard.py`, `detect.py`, `game.py`, `games.py`, `dartboard.py`, `align.py`, `menu.py`, `gui.py`, etc. |
 | `tests/` | Test suite. Each test prepends `../src` to `sys.path`; run from root as `python3 tests/test_x.py`. |
 | `scripts/` | Standalone utilities not imported by the app: `check_cameras.sh`, `reactivate_cameras.sh`, `generate_checkerboard.py`, `fix_rotation.py`, `make_caller_pack.py`, `make_crowd.py`. |
-| `ios/` | The iPhone app: Xcode project, Swift, and the Python that stands in for the server. |
+| `ios/` | The iPhone and iPad app: Xcode project, Swift, and the Python that stands in for the server. |
 | `docs/` | `getting-started.md` (hardware to buy, install, first run), `iphone-app.md`, `player-manual.md` (for players, not developers) with its screenshots in `manual/`, and printable checkerboard PDFs. |
 | `frontend/` | React 19 + Vite web UI. |
 | repo root | `start.sh` / `stop.sh` entry points (`start.bat` / `stop.bat` on Windows), `README`/`LICENSE`/`CLAUDE.md`, and runtime state/config JSON. |
@@ -31,7 +31,7 @@ All application Python lives in **`src/`** (a flat module set — `import detect
 ./start.sh --production                  # same, but serve an optimised frontend build
 ./start.sh --demo                        # arcade mode: throw on the screen, no cameras (see "Arcade mode")
 start.bat / stop.bat                     # the same on Windows (see "Windows" below)
-./ios.sh                                 # pack the iPhone app and open it in Xcode (see "iPhone app")
+./ios.sh                                 # pack the iPhone app and open it in Xcode (see "iPhone and iPad app")
 ./stop.sh                                # stop all app processes (SIGTERM, then SIGKILL after 8s)
 
 # Web UI manual (two terminals)
@@ -190,17 +190,21 @@ James asked for it on 2026-12-27, to play away from the oche: a hand throws dart
 - `aim.js` has the feel (ring, sway, tiring) without any screen code. Its numbers come from simulated players: normal averages about 45 for quick clicks, 74 held, 93 timed well. `Oche.jsx` is the hand, laid over any board (`half` = mm from bull to edge of that board's drawing) and drawn frame by frame through refs; `HandHere.jsx` puts it on the main screen's boards and `phone/PhoneThrow.jsx` on phones, where the sight is above the finger and needs room under the board.
 - A dart thrown on this screen has already flown, so `isOwn()` stops the board and `useThrowAnimation()` from flying it again. Darts from phones and the computer fly in as usual.
 
-### iPhone app (`ios/`, `frontend/src/ios/`)
+### iPhone and iPad app (`ios/`, `frontend/src/ios/`)
 
-James asked for it on 2026-12-27: arcade mode on an iPhone without the Mac. Installing it, TestFlight and what it can't do are in `docs/iphone-app.md`.
+James asked for it on 2026-12-27: arcade mode on an iPhone without the Mac, and later that day for the iPad, "like the laptop in landscape mode", and the broadcast show. Installing it, TestFlight and what it can't do are in `docs/iphone-app.md`.
 
-- **Nothing is rewritten.** `./ios.sh` (or `npm run build:ios`) packs all of `src/`, Pyodide (Python for web pages) and the phone pages into `ios/web` (git-ignored, 17 MB); Xcode copies that folder into the app. A change to a game, or a new phone route, reaches the app by packing again.
-- `ios/python/phone_game.py` is the server: it calls the routes in `party.py` directly for one person, and does the jobs of `server._watch_game()` and the main screen that phones need (saving matches, the tour, the rules card, Killer's wheel). **Something added to `_watch_game()` probably belongs there too.** `ios/python/stand_ins/` replaces what a phone lacks (`cv2`, `fastapi`, `uvicorn`, `starlette`) with next to nothing: when `src/` starts importing something new, or uses more of FastAPI in `party.py`, add it there. Of the real packages only numpy is packed; its version comes from Pyodide's lock file.
+- **Nothing is rewritten.** `./ios.sh` (or `npm run build:ios`) packs all of `src/`, Pyodide (Python for web pages), the main screen, the phone pages, the voices and the crowd into `ios/web` (git-ignored, 46 MB); Xcode copies that folder into the app. A change to a game, a screen or a route reaches the app by packing again.
+- **Which pages** (`ios/App.jsx`, `device.js`): an iPad always shows the main screen (`App.jsx`), an iPhone shows it on its side and the phone pages upright. Both ask the same game, so a match goes on when the phone is turned. Turning is also a button (`BigShow.jsx`, `Upright.jsx`, the `turn` message in `GameView.swift`), because many phones are locked upright.
+- **The main screen asks through `config/api.js` only** (`get`, `post`, `listen`); the app's build puts `ios/api.js` in its place. Never call `fetch` on the server directly. `IN_APP` hides what makes no sense there: phones, cameras, the server, full screen.
+- **An iPhone on its side** gets a page 1040 px wide, shown smaller (`fitPage()`). At that height (`max-height: 37rem`, landscape) the board takes the full height with the rest beside it: rules in `broadcastParts.jsx` for the broadcast view, `.match-page` in `index.css` for the others. Check changes at 1040×480 as well as 1180×820 (iPad).
+- `ios/python/phone_game.py` runs the real `server.py` and `party.py`: it calls their routes directly and runs `_watch_game()`. For the upright pages it also does what a main screen would (the rules card, Killer's wheel); `show()` says which pages are on. `ios/python/stand_ins/` replaces what a phone lacks (`cv2`, `fastapi`, `uvicorn`, `starlette`) with next to nothing: when `src/` starts importing something new, or uses more of FastAPI, add it there. Of the real packages only numpy is packed; its version comes from Pyodide's lock file.
+- **Voices**: only the recordings are there. Lines that aren't recorded (names, the coach) are said by the device's own voice, since the Kokoro model isn't packed: it is big, slow on a phone and would need the internet.
 - Python runs in a worker (`engine.worker.js`), so there are no threads: `asyncio.to_thread()` works but blocks the game, `threading.Thread` doesn't.
-- `PhoneApp` takes `useLink` and `Welcome` as props, so the app brings its own (`useGame.js`, `Welcome.jsx`). `party.alone` tells the phone pages that there is no main screen.
-- The app itself is two small Swift files. `GameView.swift` serves the pages under `game://app/` and keeps saved files in Application Support, since iOS may clear localStorage; settings in localStorage are copied to `settings.json` through `watchStored()`. No Capacitor or other wrapper, so nothing ties it to an Xcode version.
-- **Tests**: `node tests/test_iphone_game.mjs` (after packing) plays the packed game in Node. `.github/workflows/ios.yml` also builds the app on GitHub's Mac, where it plays a match by itself on a simulated iPhone (`tryout.js`, `tests/test_iphone.sh`) and saves screenshots with the run.
-- To see it in a browser, serve `ios/web` with any web server that sends `.mjs` as JavaScript, and open `ios.html`.
+- `PhoneApp` takes `useLink`, `Welcome` and `onShow` as props, so the app brings its own. `party.alone` tells the phone pages that there is no main screen.
+- The app itself is two small Swift files. `GameView.swift` serves the pages under `game://app/` (a new kind of file needs its type there) and keeps saved files in Application Support, since iOS may clear localStorage; settings in localStorage are copied to `settings.json` through `watchStored()`. No Capacitor or other wrapper, so nothing ties it to an Xcode version.
+- **Tests**: `node tests/test_iphone_game.mjs` (after packing) plays the packed game in Node. `.github/workflows/ios.yml` also builds the app on GitHub's Mac, where it plays by itself on a simulated iPhone and iPad (`tryout.js`, `tests/test_iphone.sh`), and saves screenshots with the run.
+- To see it in a browser, serve `ios/web` with any web server that sends `.mjs` as JavaScript, and open `ios.html`; add `?try` to let it play by itself.
 
 ### Persistent state files
 

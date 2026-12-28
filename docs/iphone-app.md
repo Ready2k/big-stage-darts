@@ -1,14 +1,22 @@
-# The iPhone app
+# The iPhone and iPad app
 
-[Arcade mode](player-manual.md#arcade-mode) as an app, with the whole game on the phone. It
-needs no computer and no internet once it is installed: every game, the computer player, the
-tour and the coach all work on a train.
+[Arcade mode](player-manual.md#arcade-mode) as an app, with the whole game on the
+device. It needs no computer and no internet once it is installed: every game, the computer
+player, the tour and the coach all work on a train.
 
-It isn't in the App Store. You put it on your own iPhone from a Mac.
+- **On an iPad** it has the same screens as the computer: the broadcast show with walk-ons,
+  the crowd and the caller, or the plain scoreboard, for one to six players who pass it round.
+  Hold it sideways for the biggest board.
+- **On an iPhone** held upright it has the pages phones get, made for one hand. Turn it on its
+  side for the broadcast show, also in the middle of a match. If your iPhone is locked
+  upright, press **Big show**, and the button with a phone on it to go back.
+
+It isn't in the App Store. You put it on your own iPhone or iPad from a Mac. The steps below say
+iPhone; an iPad works the same way.
 
 ## What you need
 
-- An iPhone with iOS 17 or later.
+- An iPhone or iPad with iOS 17 or iPadOS 17, or later.
 - A Mac with [Xcode](https://apps.apple.com/app/xcode/id497799835), which is free in the Mac
   App Store and big, so start the download early. Open it once and let it install the parts
   for iOS.
@@ -52,8 +60,11 @@ Raise **Build** under the **General** tab in Xcode before each new upload.
 
 ## What is different from the computer
 
-- It is silent: no caller and no crowd. The phone taps your hand when a dart leaves it.
-- It is one person against the computer. Nobody else can join.
-- There are no walk-ons, cups or detailed statistics.
-- What you win on the phone stays on the phone. Nothing is copied to or from the computer.
+- Names are read out by the device's own voice. The caller's voice for everything else is
+  recorded, but making one for names takes a model too big for a phone.
+- If you hear nothing, look at the silent switch and the volume, and at the loudspeaker button
+  at the top of the match. The upright pages on an iPhone have no sound.
+- Friends can't join with their own phones. Several people can play by passing the device
+  round, on an iPad or on an iPhone's side. Upright, an iPhone is for you against the computer.
+- What you win here stays here. Nothing is copied to or from the computer.
 - Closing the app in the middle of a match ends the match. A tour match can be played again.
