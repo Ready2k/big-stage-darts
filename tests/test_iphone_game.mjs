@@ -57,8 +57,10 @@ for (const mode of games) {
     await phone.ask('spin', {})
     ok &&= !(await phone.ask('go', { stage: 'spin' })).error
   }
-  ok &&= !(await phone.ask('throw', { x_mm: 0, y_mm: 103, seq: 0 })).error
-  ok &&= await phone.until((s) => s.game?.dart_seq === 1)
+  // The Cellar Job draws who starts. When it's the computer, it throws the first dart itself.
+  const { players, current } = phone.state.game
+  if (!players[current].is_ai) ok &&= !(await phone.ask('throw', { x_mm: 0, y_mm: 103, seq: 0 })).error
+  ok &&= await phone.until((s) => s.game?.dart_seq >= 1)
   await phone.ask('end', {})
   await phone.until((s) => !s.game)
   check(`${mode}: rules, then a dart`, ok)
