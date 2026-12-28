@@ -26,6 +26,7 @@ update() {
         local team id
         team=$(setting DEVELOPMENT_TEAM "$aside/mine")
         id=$(setting PRODUCT_BUNDLE_IDENTIFIER "$aside/mine")
+        [ "$id" != "$(setting PRODUCT_BUNDLE_IDENTIFIER "$aside/before")" ] || id=      # ours, so take the new one
         if [ -n "$team" ]; then
             awk -v team="$team" '{ print } /CODE_SIGN_STYLE = / { print "\t\t\t\tDEVELOPMENT_TEAM = " team ";" }' "$aside/both" > "$aside/next"
             mv "$aside/next" "$aside/both"

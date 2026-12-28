@@ -6,7 +6,7 @@
 set -e
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 APP="ios/build/Build/Products/Debug-iphonesimulator/Big Stage Darts.app"
-ID=com.ready2k.bigstagedarts
+ID=com.ready2k.bigstagearcade
 SHOTS=ios/build/shots
 mkdir -p "$SHOTS"
 

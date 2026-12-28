@@ -6,7 +6,8 @@ player, the tour and the coach all work on a train.
 
 - **On an iPad** it has the same screens as the computer: the broadcast show with walk-ons,
   the crowd and the caller, or the plain scoreboard, for one to six players who pass it round.
-  It is always sideways and fills the whole screen.
+  It is always sideways and fills the whole screen. If it opens in a smaller window, that is
+  iPadOS remembering the last one: press the green button at the window's top left.
 - **On an iPhone** held upright it has the pages phones get, made for one hand. Turn it on its
   side for the broadcast show, also in the middle of a match. If your iPhone is locked
   upright, press **Big show**, and the button with a phone on it to go back.

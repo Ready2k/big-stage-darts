@@ -36,9 +36,12 @@ check "the project file changed: updated" 'newest && [ "$(grep -c "FAMILY = 7" "
 check "and the team is kept" '[ "$(teams)" = 2 ]'
 
 start; sed -i.bak 's/CODE_SIGN_STYLE = Automatic;/CODE_SIGN_STYLE = Manual;/' "$WORK/hub/$P"; publish
-sed -i.bak 's/= com.ready2k.bigstagedarts;/= com.sam.darts;/' "$WORK/mac/$P"; run
+sed -i.bak 's/= com.ready2k.bigstagearcade;/= com.sam.darts;/' "$WORK/mac/$P"; run
 check "both changed the same place: updated, no conflict marks" 'newest && [ "$(grep -c "STYLE = Manual" "$WORK/mac/$P")" = 2 ] && ! grep -q "<<<<" "$WORK/mac/$P"'
 check "and the team and app name are kept" '[ "$(teams)" = 2 ] && [ "$(grep -c "= com.sam.darts;" "$WORK/mac/$P")" = 2 ]'
+
+start; sed -i.bak 's/CODE_SIGN_STYLE = Automatic;/CODE_SIGN_STYLE = Manual;/; s/= com.ready2k.bigstagearcade;/= com.ready2k.other;/' "$WORK/hub/$P"; publish; run
+check "an app name that wasn't theirs is updated" '[ "$(teams)" = 2 ] && [ "$(grep -c "= com.ready2k.other;" "$WORK/mac/$P")" = 2 ]'
 
 start; echo '# newer' >> "$WORK/hub/ios.sh"; publish; run
 check "ios.sh itself can be updated" 'newest && [[ "$OUT" == *Packed* ]]'
