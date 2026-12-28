@@ -57,7 +57,7 @@ export function SideChar({ pl, pose, side, active, defeated }) {
   const slumpCls = defeated ? `cin-slump ${side === 'left' ? 'cin-slump-left' : 'cin-slump-right'}` : ''
   const motionCls = finalPose === 'idle' ? 'cin-bob' : ['proud', 'wince', 'sulk'].includes(finalPose) ? `cin-${finalPose}` : ''
   return (
-    <div className={`cin-sidechar max-sm:hidden ${side === 'left' ? 'left-[2%]' : 'right-[2%]'} ${slumpCls}`}
+    <div className={`cin-sidechar cin-side-${side} max-sm:hidden ${side === 'left' ? 'left-[2%]' : 'right-[2%]'} ${slumpCls}`}
       style={{
         // Darker rather than see-through: there is a crowd behind them.
         filter: active || finalPose !== 'idle' ? 'none' : 'saturate(.6) brightness(.5)',
@@ -118,7 +118,7 @@ export function Panel({ pl, score, sub, legs = 0, legsToWin = 1, sets = 0, setsT
           {pl.name} {won && <Trophy className="inline w-5 h-5 -mt-1" />}
         </h2>
         <p className={`truncate ${hot ? 'text-dim' : 'text-mute'}`}>{sub ?? `Average ${avg}`}</p>
-        <div className={`flex gap-1.5 mt-1 ${mirror ? 'sm:justify-end' : ''}`}>
+        <div className={`cin-slots flex gap-1.5 mt-1 ${mirror ? 'sm:justify-end' : ''}`}>
           {[0, 1, 2].map((i) => {
             const d = visitDarts[i]
             const unsure = d?.confidence && d.confidence !== 'confirmed'
@@ -406,6 +406,45 @@ export const CSS = `
 .cin-rules-title { font-family:var(--font-score); font-size:clamp(3.5rem, 9vw, 6.5rem); line-height:.9; font-weight:700; }
 .cin-winner { width:min(35rem, 94vw); border-radius:12px; padding:1.875rem 1.75rem; text-align:center;
   background:var(--color-sisal); color:var(--color-ink); animation: cin-pop-in .6s cubic-bezier(.2,1.4,.3,1) both; }
+
+.cin-keys { display:contents; }
+.cin-sign { display:none; }
+
+/* A phone on its side: too low for a bar above the board and scores below it, so the
+   board has the full height, and everything else goes beside it. The board leaves
+   room at the bottom for a finger, which aims from below. */
+@media (orientation:landscape) and (max-height:37rem) {
+  .cin-bar, .cin-match { --side: calc((100vw - 100dvh) / 2 - .5rem); --edge: max(.75rem, env(safe-area-inset-left)); }
+  .cin-bar { padding:.5rem var(--edge); align-items:flex-start; pointer-events:none; }
+  .cin-bar > h1 { max-width:calc(var(--side) - var(--edge)); font-size:1.375rem; }
+  .cin-keys { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:.375rem; width:calc(var(--side) - var(--edge)); }
+  .cin-keys > * { pointer-events:auto; padding-inline:.7rem; }
+  .cin-word { display:none; }
+  .cin-sign { display:block; }
+  .cin-match { padding-top:0; }
+  .cin-stage { align-items:flex-start; padding-top:.25rem; }
+  .cin-board { width:91cqh; }
+  .cin-sidechar { bottom:8rem; width:calc((100cqh - 8rem) * .4); }
+  .cin-side-left { left:calc(var(--edge) + 1.5rem); }
+  .cin-side-right { right:calc(var(--edge) + 1.5rem); }
+  .cin-panels { position:absolute; inset:auto 0 0; justify-content:space-between; padding:0 var(--edge) .75rem; }
+  .cin-panels > * { flex:none; width:calc(var(--side) - var(--edge)); margin:0; }
+  .cin-pile { left:auto; flex-direction:column; gap:.375rem; }
+  .cin-pile > section > div { padding-block:.25rem; }
+  .cin-pile > section:not([aria-current]) .cin-slots { display:none; }
+  .cin-pile > section .tabular-nums { font-size:2.5rem; }
+  .cin-pile:has(> section:nth-child(5)) p { display:none; }
+  .cin-pile:has(> section:nth-child(5)) > section > div { padding-block:0; }
+  .cin-match:has(.cin-table) .cin-side-right { display:none; }
+  .cin-table > div { zoom:.62; }
+  .cin-strip { position:absolute; left:var(--edge); top:4rem; width:calc(var(--side) - var(--edge)); padding:0; }
+  .cin-strip ol { justify-content:flex-start; zoom:.8; }
+  .cin-float { position:absolute; left:var(--edge); bottom:8.25rem; max-width:calc(var(--side) - var(--edge)); margin:0; font-size:1.5rem; padding-inline:.75rem; }
+  .cin-rules { max-height:calc(100dvh - 1.5rem); padding-block:.75rem; }
+  .cin-rules .th-emblem, .cin-rules p { display:none; }
+  .cin-rules .cin-rules-title { font-size:2.5rem; }
+  .cin-rules .text-xl { margin-bottom:.5rem; }
+}
 
 /* ── Losing / elimination: SideChar slump + trudge off-frame ──────────────── */
 /* The defeated pose (sagging shoulders) is the static beat; on top we settle

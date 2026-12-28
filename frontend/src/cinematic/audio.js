@@ -2,6 +2,7 @@
 // Kokoro in-browser neural TTS is the primary speech backend unless one of this
 // computer's own voices is selected; speechSynthesis is the fallback.
 
+import { IN_APP } from '../config/api'
 import { audioContext as ac } from './context'
 import * as hall from './hall'
 import { shapeVoice } from './shapeVoice'
@@ -110,6 +111,8 @@ function _askWorker(message) {
 
 let _initPromise = null
 function _initKokoro() {
+  // The app has the recordings but no model: the device's own voice says the rest.
+  if (IN_APP) return Promise.resolve()
   if (_initPromise) return _initPromise
   _kokoroError = null
   _initPromise = (async () => {
@@ -537,7 +540,7 @@ async function _speakNeural(item, turn) {
   const clip = await Promise.race([Promise.all([_render(item), pause]).then(([c]) => c, () => null), late])
   if (turn !== _turn) return
   if (clip) await _playVoice(clip, item)
-  else if (!item.drop) await _speakSystem({ ...item, delayBefore: 0 }, turn)
+  else if (!item.drop || IN_APP) await _speakSystem({ ...item, delayBefore: 0 }, turn)
 }
 
 function _speakSystem(item, turn) {

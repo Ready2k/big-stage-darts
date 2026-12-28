@@ -3,6 +3,7 @@ import Avatar from '../components/Avatar'
 import LimitChoices from '../components/LimitChoices'
 import ModeBoard from '../components/ModeBoard'
 import { checkoutText, gameTitle, hasModeBoard, lastThrower, limitSoon, panelScore, panelSub, shortLabel } from '../gameInfo'
+import BigShow from './BigShow'
 import DartPicker from './DartPicker'
 import FixDart from './FixDart'
 import PhonePub from './PhonePub'
@@ -73,7 +74,7 @@ function Messages({ ask, party, kind, visit }) {
   )
 }
 
-export default function PhoneMatch({ ask, name, party, game, avatars, mayControl }) {
+export default function PhoneMatch({ ask, name, party, game, avatars, mayControl, onShow }) {
   const { busy, error, send } = useAsk(ask)
   const { players, current } = game
   const index = players.findIndex((p) => p.name === name)
@@ -91,7 +92,7 @@ export default function PhoneMatch({ ask, name, party, game, avatars, mayControl
   const finish = current === index && checkoutText(game)
   const { review } = game
 
-  const title = <div className="flex items-center justify-between gap-3 -mb-1"><h1 className="text-mute font-semibold">{gameTitle(game)}</h1><PhoneRules game={game} className="shrink-0" /></div>
+  const title = <div className="flex items-center justify-between gap-3 -mb-1"><h1 className="text-mute font-semibold mr-auto">{gameTitle(game)}</h1><BigShow onShow={onShow} className="shrink-0" /><PhoneRules game={game} className="shrink-0" /></div>
 
   return (
     <div className="flex flex-col gap-4 flex-1">

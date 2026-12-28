@@ -4,7 +4,9 @@ import {
   kokoroStatus, setKokoroProgressCallback, DEFAULT_VOICE,
 } from '../cinematic/audio'
 import { KOKORO_VOICES } from '../cinematic/voices'
+import { IN_APP } from '../config/api'
 
+const HERE = IN_APP ? 'device' : 'computer'
 const LANG = { 'en-GB': 'UK', 'en-US': 'US' }
 
 // Neural (Kokoro) voices, listed in voices.js, are identified by a "kokoro:" prefix on the URI;
@@ -57,11 +59,11 @@ export default function VoicePicker() {
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">
         <select value={selected} onChange={(e) => choose(e.target.value)} aria-label="Caller voice" className="field flex-[1_1_13.75rem]">
-          <option value="">Best voice on this computer</option>
+          <option value="">Best voice on this {HERE}</option>
           <optgroup label="Match callers (recommended)">{KOKORO_VOICES.filter((v) => v.pack).map(caller)}</optgroup>
-          <optgroup label="More callers, slower to answer">{KOKORO_VOICES.filter((v) => !v.pack).map(caller)}</optgroup>
-          {uk.length > 0 && <optgroup label="Voices on this computer, UK">{uk.map(option)}</optgroup>}
-          {others.length > 0 && <optgroup label="Voices on this computer, other">{others.map(option)}</optgroup>}
+          {!IN_APP && <optgroup label="More callers, slower to answer">{KOKORO_VOICES.filter((v) => !v.pack).map(caller)}</optgroup>}
+          {uk.length > 0 && <optgroup label={`Voices on this ${HERE}, UK`}>{uk.map(option)}</optgroup>}
+          {others.length > 0 && <optgroup label={`Voices on this ${HERE}, other`}>{others.map(option)}</optgroup>}
         </select>
         <button type="button" className="btn" disabled={testing} onClick={test}>{testing ? 'Speaking…' : 'Test voice'}</button>
       </div>

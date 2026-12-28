@@ -186,7 +186,7 @@ export default function PubMatch({ game, config, avatarMap, throwing, broadcast,
   const says = dog.call || moving || game.paused || !game.message ? null : game.message
 
   return (
-    <div className="relative isolate min-h-dvh lg:h-dvh flex flex-col gap-3 p-3 sm:p-4">
+    <div className="match-page relative isolate min-h-dvh lg:h-dvh flex flex-col gap-3 p-3 sm:p-4">
       {broadcast && <Hall game={game} venue={venueOf(game)} cue={cue[0]} />}
       <header className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => onNavigate('play')} className="btn px-3" aria-label="Leave the match screen; the game keeps going"><ArrowLeft className="w-5 h-5" /></button>

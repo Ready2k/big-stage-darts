@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { API_URL, post } from '../config/api'
+import { get, post } from '../config/api'
 
 export function useConfig() {
   const [config, setConfig] = useState({
@@ -12,7 +12,7 @@ export function useConfig() {
   // for throw / take-out states to feel live.
   useEffect(() => {
     const poll = () => {
-      fetch(`${API_URL}/config`).then((r) => r.json())
+      get('/config').then((r) => r.json())
         .then((d) => setConfig((c) => ({ ...c, ...d, offline: false })))
         .catch(() => setConfig((c) => ({ ...c, offline: true })))
     }

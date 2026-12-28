@@ -15,6 +15,6 @@ export default function HandHere({ input, game, avatarMap, half, wait }) {
   const { name } = game.players[game.current]
   return (
     <Oche game={game} half={half} wait={wait} onThrow={send} look={wearKit(getAvatar(avatarMap[name]).look, cupKit(game, name))}
-      onRelease={() => (game.mode === 'Killer' ? sound.gunshot() : sound.whoosh())} onLand={() => sound.thud()} />
+      onRelease={() => { navigator.vibrate?.(25); (game.mode === 'Killer' ? sound.gunshot() : sound.whoosh()) }} onLand={() => sound.thud()} />
   )
 }

@@ -26,8 +26,8 @@ async function open(saved) {
   for (const [name, text] of Object.entries(saved)) write(`/data/${name}`, text)
   py.runPython('import os, sys; os.chdir("/data"); sys.path[:0] = ["/game/app/stand_ins", "/game/app", "/game/src"]')
   const game = py.pyimport('phone_game')
-  const phone = { state: null, files: { ...saved } }
-  game.start((s) => { phone.state = JSON.parse(s) }, (name, text) => { phone.files[name] = text })
+  const phone = { state: null, main: null, files: { ...saved }, show: (which) => game.show(which) }
+  await game.start((s) => { phone.state = JSON.parse(s) }, (s) => { phone.main = JSON.parse(s) }, (name, text) => { phone.files[name] = text })
   phone.ask = async (what, body) => JSON.parse(await game.ask(what, body && JSON.stringify(body)))
   phone.until = async (test) => {
     for (let i = 0; i < 300; i++) { if (phone.state && test(phone.state)) return true; await nap(50) }

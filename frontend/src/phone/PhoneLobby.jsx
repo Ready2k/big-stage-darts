@@ -5,6 +5,7 @@ import { GAMES, HOW_GOOD, HOW_GOOD_DEFAULT, LENGTHS, SETS, startText, X01 } from
 import { NEMESIS_NAME } from '../config/avatars'
 import { VENUES } from '../config/venues'
 import { CUPS, DOGS, HOLES, PITCH, SLEEPERS, isPub } from '../pub/rules'
+import BigShow from './BigShow'
 import { useAsk } from './useAsk'
 
 // What each player starts on, with a question about anyone we haven't seen enough of.
@@ -45,7 +46,7 @@ function Chip({ on, avatar, onClick, children }) {
   )
 }
 
-export default function PhoneLobby({ ask, name, party, avatars, mayStart }) {
+export default function PhoneLobby({ ask, name, party, avatars, mayStart, onShow }) {
   const { busy, error, send } = useAsk(ask)
   const { setup, people } = party
   if (!mayStart) {
@@ -69,6 +70,12 @@ export default function PhoneLobby({ ask, name, party, avatars, mayStart }) {
 
   return (
     <div className="flex flex-col gap-5 flex-1">
+      {onShow && (
+        <div className="flex items-center gap-3 rounded-lg bg-panel p-3">
+          <p className="flex-1">Turn your phone on its side for the broadcast show, with walk-ons and a crowd.</p>
+          <BigShow onShow={onShow} className="shrink-0" />
+        </div>
+      )}
       <section className="flex flex-col gap-2.5">
         <h1 className="heading">Who’s playing?</h1>
         <div className="grid grid-cols-2 gap-2">
@@ -156,14 +163,10 @@ export default function PhoneLobby({ ask, name, party, avatars, mayStart }) {
           </>
         )}
         </>}
-        {!party.alone && (    /* only a main screen shows the arena */
-          <>
-            <span className="text-mute">Arena</span>
-            <select value={setup.venue} aria-label="Arena" onChange={(e) => change({ venue: e.target.value })} className="field w-full">
-              {VENUES.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-            </select>
-          </>
-        )}
+        <span className="text-mute">Arena</span>
+        <select value={setup.venue} aria-label="Arena" onChange={(e) => change({ venue: e.target.value })} className="field w-full">
+          {VENUES.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+        </select>
       </section>
 
       <div className="sticky -bottom-4 -mx-4 -mb-4 mt-auto px-4 py-3 bg-baize border-t border-line flex flex-col gap-2">

@@ -1,4 +1,4 @@
-"""Just enough of FastAPI for party.py to list its routes. phone_game.py calls them."""
+"""Just enough of FastAPI for server.py and party.py to list their routes. phone_game.py calls them."""
 
 
 class HTTPException(Exception):

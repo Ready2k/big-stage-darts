@@ -6,7 +6,7 @@ import { useLimitCalls } from './hooks/useLimitCalls'
 import { useConfig } from './hooks/useConfig'
 import { useThrowAnimation } from './hooks/useThrowAnimation'
 import { ThrowState } from './config/timing'
-import { API_URL, post } from './config/api'
+import { API_URL, IN_APP, post } from './config/api'
 import { withGuests } from './config/avatars'
 import { load, store } from './config/storage'
 import { TOUR_AVATARS } from './config/tour'
@@ -29,21 +29,23 @@ import Coach from './screens/Coach'
 import Practice from './screens/Practice'
 import PubMatch from './screens/PubMatch'
 import SettingsScreen from './screens/SettingsScreen'
+import Upright from './components/Upright'
 import icon from './assets/icon-small.svg'
 
 const NAV = [['play', 'Play'], ['tour', 'Tour'], ['cups', 'Cups'], ['stats', 'Stats'], ['coach', 'Coach'], ['settings', 'Settings']]
 
 const hasGame = (g) => g && g.running !== false && Array.isArray(g.players)
 
-function App() {
-  const [screen, setScreen] = useState('play')   // play | tour | cups | stats | coach | settings | match | lobby
+// The app opens it on the match when a phone is turned on its side during one.
+function App({ openOn = 'play' }) {
+  const [screen, setScreen] = useState(openOn)   // play | tour | cups | stats | coach | settings | match | lobby
   const game = useGame()
   const [config, saveConfig] = useConfig()
   // Player-name → avatar-id map. Persisted so a mid-match reload keeps the
   // caricatures; merged on each new game so past players keep their look.
   const [avatarMap, setAvatarMap] = useState(() => load('avatarMap', {}))
   const [demoScript, setDemoScript] = useState(null)
-  const [broadcast, setBroadcast] = useState(() => load('cinematicMode', 0) === 1)
+  const [broadcast, setBroadcast] = useState(() => load('cinematicMode', IN_APP ? 1 : 0) === 1)
   // The game in play when a new one was requested. Until the server sends the
   // new one, the match screen would flash the old game (and skip the walk-ons).
   // A game with no darts thrown isn't stale: a restart may look identical to it.
@@ -265,7 +267,7 @@ function App() {
             <div className="max-w-[120rem] mx-auto px-4 sm:px-8 flex flex-wrap items-center gap-x-6 gap-y-1 py-2">
               <span className="flex items-center gap-3 font-score font-bold text-3xl">
                 <img src={icon} alt="" className="size-10" />Big Stage Darts
-                {arcade && <span className="rounded-md bg-treble text-white text-xl px-2.5 py-0.5">Arcade</span>}
+                {arcade && !IN_APP && <span className="rounded-md bg-treble text-white text-xl px-2.5 py-0.5">Arcade</span>}
               </span>
               <nav aria-label="Main" className="flex gap-1 max-sm:order-last max-sm:w-full">
                 {NAV.map(([id, label]) => (
@@ -275,6 +277,7 @@ function App() {
                 ))}
               </nav>
               {party && <button type="button" onClick={() => setScreen('lobby')} className="btn ml-auto">Phone lobby</button>}
+              <Upright className="ml-auto" />
               {live && (
                 <button type="button" onClick={() => setScreen('match')} className={`btn ${party ? '' : 'ml-auto'}`}>
                   {onPractice ? 'Back to practice' : game.over ? 'See result' : 'Back to match'}

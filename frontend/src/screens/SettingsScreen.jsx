@@ -7,7 +7,7 @@ import VoicePicker from '../components/VoicePicker'
 import { commentaryOn, setCommentaryOn } from '../cinematic/commentary'
 import { finishCallsOn, setFinishCallsOn } from '../hooks/useFinishCall'
 import { highlightsOn, setHighlightsOn } from '../hooks/useHighlights'
-import { post } from '../config/api'
+import { IN_APP, post } from '../config/api'
 import { load, store } from '../config/storage'
 import { WALK_LENGTHS, setWalkLength, walkLength } from '../config/walkons'
 
@@ -85,11 +85,11 @@ function Arcade() {
   const [hand, setHand] = useState(handLevel)
   return (
     <Section title="Arcade mode">
-      <Row label="Your hand" hint="How steady it is on this screen. Each phone has its own">
+      <Row label="Your hand" hint={IN_APP ? 'How steady it is' : 'How steady it is on this screen. Each phone has its own'}>
         <Segmented label="Your hand" value={hand} options={HAND_NAMES} onChange={(level) => { setHand(level); setHandLevel(level) }} />
       </Row>
-      <p className="text-mute">Move to aim, hold the button or the space bar to steady your hand, and let go to throw. Hold too long and your arm gets tired.</p>
-      <p className="text-mute">Results, stats, cups and the tour are kept apart from your real ones. To play on the real board, stop the server and start it again without demo mode.</p>
+      <p className="text-mute">{IN_APP ? 'Hold a finger below your aim' : 'Move to aim, hold the button or the space bar'} to steady your hand, and let go to throw. Hold too long and your arm gets tired.</p>
+      {!IN_APP && <p className="text-mute">Results, stats, cups and the tour are kept apart from your real ones. To play on the real board, stop the server and start it again without demo mode.</p>}
     </Section>
   )
 }
@@ -159,7 +159,7 @@ export default function SettingsScreen({ config, onSaveConfig, hasLiveGame, broa
       <div className="flex flex-col gap-5">
       {config.source === 'arcade' ? <Arcade /> : <Scoring config={config} onSave={onSaveConfig} />}
 
-      <Section title="Fixing problems">
+      {!IN_APP && <Section title="Fixing problems">
         <Row label="Record matches for debugging" hint="Saves every camera frame, so it fills the disk quickly">
           <Segmented label="Record matches for debugging" value={recording} options={ON_OFF}
             onChange={(on) => { setRecording(on); store('debugRecording', on) }} />
@@ -171,7 +171,7 @@ export default function SettingsScreen({ config, onSaveConfig, hasLiveGame, broa
           </div>
         </Row>
         <Row label="Finished for the night"><StopServer /></Row>
-      </Section>
+      </Section>}
       </div>
       </div>
     </div>

@@ -1,15 +1,20 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import MainApp from '../App'
 import icon from '../assets/icon.svg'
+import { unlockAudio } from '../cinematic/audio'
 import GearToast from '../components/GearToast'
-import { store } from '../config/storage'
+import { NEMESIS_AVATAR_ID, NEMESIS_NAME } from '../config/avatars'
+import { load, store } from '../config/storage'
 import PhoneApp from '../phone/PhoneApp'
 import Welcome from './Welcome'
-import { ask, startEngine } from './engine'
+import { IS_PHONE, fitPage, onTurn, sideways, turn } from './device'
+import { ask, getMain, showing, startEngine } from './engine'
 import { savedSession, useGame } from './useGame'
 
 const trying = new URLSearchParams(window.location.search).has('try')   // see tryout.js
 
 const ready = startEngine().then(() => {
+  if (!IS_PHONE) return null
   if (trying) store('phoneSession', { name: 'Tryout' })
   const session = savedSession()
   return session && ask('join', { name: session.name })
@@ -23,6 +28,25 @@ function Gear() {
   return <GearToast game={seen} />
 }
 
+// Whoever has only played upright shouldn't have to type their name again.
+function firstSetup() {
+  const name = savedSession()?.name
+  if (load('lastSetup', null)) return
+  store('lastSetup', { players: [
+    { name: name ?? 'Player 1', avatar: 'pubguy', is_ai: false, ai_level: 'Beginner' },
+    { name: NEMESIS_NAME, avatar: NEMESIS_AVATAR_ID, is_ai: true, ai_level: 'Beginner' },
+  ] })
+}
+
+function Pages() {
+  const isSideways = useSyncExternalStore(onTurn, sideways)
+  const main = !IS_PHONE || isSideways
+  useEffect(() => { fitPage(main); showing(main ? 'main' : 'phone') }, [main])
+  if (!main) return <><PhoneApp useLink={useGame} Welcome={Welcome} onShow={() => turn('sideways')} /><Gear /></>
+  firstSetup()
+  return <MainApp openOn={getMain()?.players ? 'match' : 'play'} />
+}
+
 export default function App() {
   const [stage, setStage] = useState('loading')
   const [problem, setProblem] = useState(null)
@@ -32,8 +56,14 @@ export default function App() {
       if (trying) import('./tryout').then((m) => m.tryout(ask))
     }, (e) => { setProblem(e.message); setStage('broken') })
   }, [])
+  // iOS only plays sound after a touch, wherever that was.
+  useEffect(() => {
+    const unlock = () => { unlockAudio(); window.speechSynthesis?.speak(new SpeechSynthesisUtterance('')) }
+    window.addEventListener('pointerup', unlock, { once: true })
+    return () => window.removeEventListener('pointerup', unlock)
+  }, [])
 
-  if (stage === 'playing') return <><PhoneApp useLink={useGame} Welcome={Welcome} /><Gear /></>
+  if (stage === 'playing') return <Pages />
   return (
     <main role="status" className="min-h-dvh grid place-content-center justify-items-center gap-5 p-6 text-center">
       <img src={icon} alt="" className="w-32 h-32" />

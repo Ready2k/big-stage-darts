@@ -13,4 +13,7 @@ watchStored(saveSettings)
 const tap = window.webkit?.messageHandlers?.tap
 if (tap) navigator.vibrate = () => { tap.postMessage(null); return true }
 
+// Some settings are written without store().
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveSettings() })
+
 createRoot(document.getElementById('root')).render(<App />)

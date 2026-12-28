@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import Wheel from '../components/Wheel'
 import { SPIN_MS, useWheel } from '../hooks/useWheel'
 import { allSpun, gameTitle } from '../gameInfo'
+import BigShow from './BigShow'
 import PhonePub from './PhonePub'
 import PhoneRules, { RulesList } from './PhoneRules'
 import PhoneEnd from './PhoneEnd'
@@ -62,7 +63,7 @@ function KillerNumber({ ask, name, game, mayControl }) {
 // Before the first dart, while the main screen introduces the players. Nobody
 // has to walk over to it: this moves it on.
 export default function PhoneIntro(props) {
-  const { ask, party, game, mayControl, name } = props
+  const { ask, party, game, mayControl, name, onShow } = props
   const { walking } = party
   const { busy, error, send } = useAsk(ask)
   if (party.intro === 'spin') return <KillerNumber {...props} />
@@ -80,6 +81,7 @@ export default function PhoneIntro(props) {
           {game.mode === 'Killer' ? 'Spin for numbers' : 'Let’s play'}
         </button>
       )}
+      <BigShow onShow={onShow} />
       {busyHands && <PhonePub ask={ask} name={name} party={party} game={game} />}
       <section aria-label="How to play" className="rounded-lg bg-panel p-4"><h2 className="heading mb-2">How to play {walking ? gameTitle(game) : ''}</h2><RulesList game={game} /></section>
       {mayControl && <PhoneEnd ask={ask} className="mt-2" />}

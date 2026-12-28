@@ -4,7 +4,7 @@
 // state from App. It reuses the broadcast presentational parts (walk-on cards,
 // flanking caricatures, lower-third score panels) and the cin-* stylesheet.
 import { useState, useEffect, useEffectEvent, useReducer, useRef, useCallback } from 'react'
-import { Volume2, VolumeX, Move, Pause, Play, Maximize2, Minimize2, Undo2 } from 'lucide-react'
+import { Volume2, VolumeX, Move, Pause, Play, LayoutList, Maximize2, Minimize2, Undo2 } from 'lucide-react'
 import HandHere from '../arcade/HandHere'
 import BroadcastBoard from './BroadcastBoard'
 import { CSS, RulesCard, SideChar, Panel, WinReplay } from './broadcastParts'
@@ -32,7 +32,7 @@ import { NEMESIS_NAME } from '../config/avatars'
 import { venueOf } from '../config/venues'
 import { walkLength } from '../config/walkons'
 import { ThrowState } from '../config/timing'
-import { API_URL } from '../config/api'
+import { IN_APP, get } from '../config/api'
 import { load, store } from '../config/storage'
 import AutodartsStatus from '../components/AutodartsStatus'
 import JibeSwitch from '../components/JibeSwitch'
@@ -263,11 +263,11 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   const factsRef = useRef(null)
   const begin = useEffectEvent(() => {
     sound.stop()
-    const get = (path) => fetch(`${API_URL}${path}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+    const find = (path) => get(path).then((r) => (r.ok ? r.json() : null)).catch(() => null)
     const [a, b] = players
     const known = Promise.all([
-      get('/leaderboard'),
-      players.length === 2 ? get(`/h2h?a=${encodeURIComponent(a.name)}&b=${encodeURIComponent(b.name)}`) : null,
+      find('/leaderboard'),
+      players.length === 2 ? find(`/h2h?a=${encodeURIComponent(a.name)}&b=${encodeURIComponent(b.name)}`) : null,
     ]).then(([records, h2h]) => ({ records: Array.isArray(records) ? records : [], h2h }))
     // No match waits for its trivia.
     factsRef.current = Promise.race([known, new Promise((r) => setTimeout(r, 1500, { records: [], h2h: null }))])
@@ -802,8 +802,9 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
       <div className="absolute inset-x-0 top-0 h-28 z-20 pointer-events-none bg-gradient-to-b from-pit/90 to-transparent" />
 
       {/* Top bar */}
-      <div className="absolute top-0 inset-x-0 flex flex-wrap items-center gap-2 px-4 py-3 z-50">
+      <div className="cin-bar absolute top-0 inset-x-0 flex flex-wrap items-center gap-2 px-4 py-3 z-50">
         <h1 className="heading mr-auto">{gameTitle(game)}</h1>
+        <div className="cin-keys">
         <AutodartsStatus status={game.autodarts} />
         {(phase === 'walkon' || phase === 'h2h') && (
           <>
@@ -818,10 +819,10 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
         )}
         {live && !game.over && (
           <>
-            <button type="button" className="btn" onClick={input.undo}><Undo2 className="w-4 h-4" /> Undo dart</button>
+            <button type="button" className="btn" onClick={input.undo}><Undo2 className="w-4 h-4" /> Undo<span className="cin-word"> dart</span></button>
             <button type="button" className={`btn ${input.correcting ? 'bg-sisal border-sisal text-ink' : ''}`}
               disabled={!input.canCorrect} onClick={input.toggleCorrect} aria-pressed={input.correcting}>
-              {input.correcting ? 'Cancel correction' : 'Correct a dart'}
+              {input.correcting ? 'Cancel' : 'Correct'}<span className="cin-word">{input.correcting ? ' correction' : ' a dart'}</span>
             </button>
             <button type="button" onClick={togglePause} className="btn px-3" aria-label={paused ? 'Resume' : 'Pause'}>
               {paused ? <Play className="w-5 h-5" /> : <Pause className="w-5 h-5" />}
@@ -829,14 +830,17 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
           </>
         )}
         <JibeSwitch party={game.party} />
-        <button type="button" onClick={toggleFullscreen} className="btn px-3" aria-label={isFullscreen ? 'Leave full screen' : 'Full screen'}>
-          {isFullscreen ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}
-        </button>
+        {!IN_APP && (
+          <button type="button" onClick={toggleFullscreen} className="btn px-3" aria-label={isFullscreen ? 'Leave full screen' : 'Full screen'}>
+            {isFullscreen ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}
+          </button>
+        )}
         <button type="button" onClick={toggleMute} className="btn px-3" aria-label={muted ? 'Turn sound on' : 'Turn sound off'}>
           {muted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
         </button>
-        <button type="button" onClick={onExit} className="btn">Scoreboard view</button>
+        <button type="button" onClick={onExit} className="btn"><span className="cin-word">Scoreboard view</span><LayoutList className="cin-sign w-5 h-5" aria-hidden="true" /></button>
         {!game.over && <EndGame game={game} onNavigate={onNavigate} />}
+        </div>
       </div>
 
       {/* Paused overlay */}
@@ -863,7 +867,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
 
       {/* Match stage */}
       {phase === 'match' && (
-        <div className={`absolute inset-0 z-10 flex flex-col pt-16 max-sm:pt-48 ${celebration ? 'invisible' : ''}`}>
+        <div className={`cin-match absolute inset-0 z-10 flex flex-col pt-16 max-sm:pt-48 ${celebration ? 'invisible' : ''}`}>
           <div className="cin-stage flex-1 relative flex items-center justify-center min-h-0">
             <div className="cin-board-glow" />
             <div className="cin-zoom cin-board relative z-10">
@@ -886,18 +890,18 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
           </div>
 
           {input.correcting ? (
-            <CorrectBar input={input} players={players} className="z-30 self-center justify-center mx-4 mb-1.5 px-4 py-2 rounded-lg bg-panel" />
+            <CorrectBar input={input} players={players} className="cin-float z-30 self-center justify-center mx-4 mb-1.5 px-4 py-2 rounded-lg bg-panel" />
           ) : legBreak ? (
-            <p role="status" className="cin-hint self-center"><LegBreak key={step(game)} game={game} /></p>
+            <p role="status" className="cin-hint cin-float self-center"><LegBreak key={step(game)} game={game} /></p>
           ) : activeIdx >= 0 && (game.checkout || game.bull || limitSoon(game)) && (
-            <p role="status" className="cin-hint self-center">
+            <p role="status" className="cin-hint cin-float self-center">
               {game.bull ? bullText(game) : [game.checkout && `Finish  ${checkoutText(game)}`, limitSoon(game)].filter(Boolean).join('. ')}
             </p>
           )}
 
-          <div className="flex max-sm:flex-wrap gap-3 items-stretch px-4 pb-4 pt-2 z-30">
+          <div className={`cin-panels flex max-sm:flex-wrap gap-3 items-stretch px-4 pb-4 pt-2 z-30 pointer-events-none ${players.length > 2 || (hasModeBoard(game) && game.mode !== 'Halve It') ? 'cin-pile' : ''}`}>
             {hasModeBoard(game) && game.mode !== 'Halve It' ? (
-              <div className="mx-auto w-full max-w-4xl"><ModeBoard game={game} hot={winnerIdx ?? activeIdx} showLegs /></div>
+              <div className="cin-table mx-auto w-full max-w-4xl pointer-events-auto"><ModeBoard game={game} hot={winnerIdx ?? activeIdx} showLegs /></div>
             ) : cinPlayers.map((cp, i) => (
               <Panel key={i} pl={cp} score={panelScore(game, players[i])} sub={panelSub(game, players[i])}
                 legs={players[i].legs} legsToWin={game.legs_to_win}
@@ -906,7 +910,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
                 visitDarts={activeIdx === i ? visit : []} />
             ))}
           </div>
-          {game.mode === 'Halve It' && <div className="px-4 pb-4 z-30"><ModeBoard game={game} /></div>}
+          {game.mode === 'Halve It' && <div className="cin-strip px-4 pb-4 z-30"><ModeBoard game={game} /></div>}
         </div>
       )}
 

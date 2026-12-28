@@ -429,7 +429,7 @@ async def new_game(request: Request):
         sleeper=cfg.get("sleeper"),
         reach=cfg.get("reach"),
         inside=cfg.get("inside") is not False,
-        phones=[p.name for p in party.phones],
+        phones=[p.name for p in party.phones] if party.is_open else [],
         double_out=cfg.get("double_out"),
         legs_to_win=cfg.get("legs_to_win"),
         sets_to_win=cfg.get("sets_to_win"),

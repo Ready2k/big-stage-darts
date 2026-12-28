@@ -46,8 +46,8 @@ const anyCharacter = () => {
 
 // The iPhone app shows these pages too, with the game running on the phone itself
 // (src/ios). It brings its own `useLink` to that game and its own first page; there,
-// `party.alone` is true.
-export default function PhoneApp({ useLink = usePhone, Welcome = Join }) {
+// `party.alone` is true, and `onShow` turns the phone into the main screen.
+export default function PhoneApp({ useLink = usePhone, Welcome = Join, onShow }) {
   const { session, setSession, state, online, ask } = useLink()
   const [tab, setTab] = useState('Game')
   const game = state?.game
@@ -83,7 +83,7 @@ export default function PhoneApp({ useLink = usePhone, Welcome = Join }) {
   const { party } = state
   const me = party.people.find((p) => p.name === name)
   const shared = {
-    ask, name, party, game,
+    ask, name, party, game, onShow,
     avatars: withGuests(game?.tour ? TOUR_AVATARS : {}, state.characters),
     mayStart: party.rules.start === 'anyone' || !!me?.host,
     mayControl: !!me?.host || !!game?.players.some((p) => p.name === name),

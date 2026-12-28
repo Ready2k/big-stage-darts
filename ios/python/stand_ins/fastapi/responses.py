@@ -1,1 +1,1 @@
-FileResponse = HTMLResponse = None      # the app has the pages already
+FileResponse = HTMLResponse = StreamingResponse = None      # the app has the pages already

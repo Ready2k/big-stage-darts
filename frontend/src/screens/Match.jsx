@@ -180,7 +180,7 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
   )
 
   return (
-    <div className="min-h-dvh lg:h-dvh flex flex-col gap-3 p-3 sm:p-4">
+    <div className="match-page min-h-dvh lg:h-dvh flex flex-col gap-3 p-3 sm:p-4">
       <header className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => onNavigate(homeScreen(game))} className="btn px-3" aria-label="Leave the match screen; the game keeps going">
           <ArrowLeft className="w-5 h-5" />

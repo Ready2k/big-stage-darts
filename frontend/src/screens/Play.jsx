@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Plus, Smartphone, X } from 'lucide-react'
 import AvatarPicker from '../components/AvatarPicker'
 import Segmented from '../components/Segmented'
-import { post } from '../config/api'
+import { IN_APP, post } from '../config/api'
 import { load, store } from '../config/storage'
 import { GAMES, HOW_GOOD, HOW_GOOD_DEFAULT, LENGTHS, SETS, startText, X01 } from '../config/games'
 import { DEFAULT_VENUE, VENUES } from '../config/venues'
@@ -138,7 +138,7 @@ export default function Play({ config, onStarted, onPhones }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="title">Tonight’s games</h1>
           <Segmented label="Kind of game" value={menu} onChange={setMenu} options={[['darts', 'Darts'], ['party', 'Party games']]} className="w-52 mr-auto" />
-          <button type="button" className="btn" onClick={async () => setNoPhones(!await onPhones())}><Smartphone className="w-4 h-4" /> Play with phones</button>
+          {!IN_APP && <button type="button" className="btn" onClick={async () => setNoPhones(!await onPhones())}><Smartphone className="w-4 h-4" /> Play with phones</button>}
         </div>
         {noPhones && <p role="alert" className="font-semibold">Phones can’t connect right now. Restart the server, then try again.</p>}
         {menu === 'party' ? <PartyMenu game={game} onPick={pickGame} /> : GAMES.filter(([, items]) => !isPub(items[0][0])).map(([section, items]) => (
@@ -283,7 +283,7 @@ export default function Play({ config, onStarted, onPhones }) {
 
         {handicapped && <p className="text-mute">Weaker players get a head start, worked out from everyone’s own darts, so anyone can win.</p>}
         {NOTES[game] && <p className="text-mute">{NOTES[game]}</p>}
-        {config.source === 'arcade' ? (
+        {IN_APP ? null : config.source === 'arcade' ? (
           <p className="text-mute">Arcade mode: throw with the mouse here, or join on a phone and throw there. Nothing here counts towards your real results.</p>
         ) : config.source !== 'autodarts' && config.cameras_present === false && (
           <p className="text-mute">No cameras found. You can still play: click the board to score each dart.</p>
@@ -295,7 +295,7 @@ export default function Play({ config, onStarted, onPhones }) {
         </div>
         {(problem || failed) && (
           <p role="status" className="font-semibold">
-            {problem || 'The game didn’t start. Check the server is running, then try again.'}
+            {problem || `The game didn’t start. ${IN_APP ? 'Try again.' : 'Check the server is running, then try again.'}`}
           </p>
         )}
       </section>

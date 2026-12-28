@@ -26,8 +26,9 @@ os.chdir("${HOME}")
 sys.path[:0] = ["/game/app/stand_ins", "/game/app", "/game/src"]
 `)
   game = py.pyimport('phone_game')
-  game.start(
+  await game.start(
     (state) => self.postMessage({ state }),
+    (main) => self.postMessage({ main }),
     (name, text) => self.postMessage({ save: name, text }),
   )
 }
@@ -42,5 +43,6 @@ self.onmessage = async ({ data }) => {
     }
     return
   }
+  if (data.show) { game.show(data.show); return }
   self.postMessage({ id: data.id, answer: await game.ask(data.path, data.body) })
 }

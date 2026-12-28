@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Eye } from 'lucide-react'
 import Dialog from '../components/Dialog'
-import { API_URL } from '../config/api'
+import { get } from '../config/api'
 import { Code, CouldBe, Landlord } from './Safe'
 import { Key, MyCellar } from './Barrels'
 import { FieldKey } from './Field'
@@ -31,7 +31,7 @@ function Peek({ names }) {
   const [who, setWho] = useState(null)         // { name, barrels }
   const [shown, setShown] = useState(false)
   const open = async (name) => {
-    const found = await fetch(`${API_URL}/game/secret?name=${encodeURIComponent(name)}`).then((r) => r.json()).catch(() => null)
+    const found = await get(`/game/secret?name=${encodeURIComponent(name)}`).then((r) => r.json()).catch(() => null)
     if (found?.barrels) { setShown(false); setWho({ name, barrels: found.barrels }) }
   }
   if (!names.length) return null

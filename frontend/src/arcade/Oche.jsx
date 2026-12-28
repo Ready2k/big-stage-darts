@@ -15,6 +15,7 @@ const FLIGHT = 340         // ms
 const DART_IN_BOARD = 0.8  // as the boards draw it
 const DRAW_BACK = 20       // mm the hand comes back while it is held
 const FINGER = 96          // mm from a finger up to the sight, so that it can be seen
+const TOUCH = window.matchMedia('(pointer: coarse)').matches
 const LOST = 3000          // ms to wait for a thrown dart to be scored
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
@@ -159,11 +160,11 @@ export default function Oche({ game, look, half, below = 0, wait = false, onThro
       {ready && learning && (
         <g pointerEvents="none" className="font-score" transform={`translate(0 ${half - 16})`}>
           <rect x={-half * 0.82} y="-13" width={half * 1.64} height="27" rx="6" fill="#0a1a13" fillOpacity="0.88" />
-          <text textAnchor="middle" y="6" fontSize="17" fontWeight="700" fill="#f2e6c6">{below ? 'Hold a finger below your aim. Let go to throw.' : 'Hold to steady your hand. Let go to throw.'}</text>
+          <text textAnchor="middle" y="6" fontSize="17" fontWeight="700" fill="#f2e6c6">{below || TOUCH ? 'Hold a finger below your aim. Let go to throw.' : 'Hold to steady your hand. Let go to throw.'}</text>
         </g>
       )}
       {ready && (
-        <rect x={-half} y={-half} width={2 * half} height={2 * half + below} fill="transparent" className="cursor-none"
+        <rect x={-half} y={-half} width={2 * half} height={2 * half + (below || (TOUCH ? FINGER : 0))} fill="transparent" className="cursor-none"
           style={{ pointerEvents: 'all', touchAction: 'none' }}
           onPointerMove={point}
           onPointerDown={(e) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); point(e); hold() }}
