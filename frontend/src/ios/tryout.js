@@ -4,6 +4,7 @@
 import { IS_PHONE, sideways, turn } from './device'
 import { getMain, getState } from './engine'
 import { saveFile } from './files'
+import { heard } from '../cinematic/audio'
 
 const NAME = 'Tryout'       // on an iPhone, App.jsx has let them in
 const T20 = [0, 103], T7 = [-60.5, -83.3], D20 = [0, 166]
@@ -49,7 +50,7 @@ export async function tryout(ask) {
     await press('One game')
     await press('Start 301')
     await until('the show', () => document.querySelector('canvas'))
-    await nap(6000)             // for a picture of the walk-on
+    await nap(25000)
     await press('Skip to rules')
     await press('Let’s play')
     await until('the board', () => document.querySelector('.cin-board'))
@@ -80,6 +81,7 @@ export async function tryout(ask) {
     result.ok = await show(name) && result.upright !== false
     result.played = (await must('history')).length
     result.sound = (await fetch('/voices/bm_george.json')).ok && !!new AudioContext()
+    result.heard = heard
     result.seconds = Math.round((Date.now() - begun) / 1000)
   } catch (e) {
     result.ok = false

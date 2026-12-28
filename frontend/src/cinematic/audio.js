@@ -297,8 +297,11 @@ async function _fromPack(voice, line) {
   try {
     const buf = await new OfflineAudioContext(1, 1, 24000).decodeAudioData(pack.bytes.slice(at, at + length))
     return { pcm: buf.getChannelData(0), rate: buf.sampleRate }
-  } catch { return null }
+  } catch (e) { console.warn(`Can't play the recording of “${line}”:`, e); return null }
 }
+
+// How many lines were recordings, and which weren't, for the app's test (ios/tryout.js).
+export const heard = { recorded: 0, other: [] }
 
 // Same line, same voice, same speed: prepared once, then kept.
 const _rendering = new Map()
@@ -539,8 +542,9 @@ async function _speakNeural(item, turn) {
   const pause = new Promise((r) => setTimeout(r, item.delayBefore))
   const clip = await Promise.race([Promise.all([_render(item), pause]).then(([c]) => c, () => null), late])
   if (turn !== _turn) return
-  if (clip) await _playVoice(clip, item)
-  else if (!item.drop || IN_APP) await _speakSystem({ ...item, delayBefore: 0 }, turn)
+  if (clip) { heard.recorded++; await _playVoice(clip, item); return }
+  heard.other.push(`${item.who}: ${item.text}`)
+  if (!item.drop || IN_APP) await _speakSystem({ ...item, delayBefore: 0 }, turn)
 }
 
 function _speakSystem(item, turn) {

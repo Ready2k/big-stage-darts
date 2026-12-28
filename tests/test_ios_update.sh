@@ -43,6 +43,10 @@ check "and the team and app name are kept" '[ "$(teams)" = 2 ] && [ "$(grep -c "
 start; echo '# newer' >> "$WORK/hub/ios.sh"; publish; run
 check "ios.sh itself can be updated" 'newest && [[ "$OUT" == *Packed* ]]'
 
+start; echo '# newer' >> "$WORK/hub/ios.sh"; sed -i.bak 's/TARGETED_DEVICE_FAMILY = .*/TARGETED_DEVICE_FAMILY = 7;/' "$WORK/hub/$P"; publish
+git -C "$WORK/mac" fetch -q; git -C "$WORK/mac" checkout origin/app -- ios.sh 2>/dev/null; run
+check "with only the new ios.sh fetched by hand, it updates the rest" 'newest && [ "$(teams)" = 2 ] && [ -z "$(git -C "$WORK/mac" diff --cached)" ]'
+
 start; mv "$WORK/hub" "$WORK/away"; run; mv "$WORK/away" "$WORK/hub"
 check "no internet: says so, and packs what is here" '[[ "$OUT" == *"Not updated"* && "$OUT" == *Packed* ]] && [ "$(teams)" = 2 ]'
 
