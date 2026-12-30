@@ -178,6 +178,14 @@ export function winStats(game, p) {
   }
 }
 
+// The score in legs, or in sets, with the winner's first: [['Legs', '2–1']]. Empty for one leg.
+export function matchScore(game, first = game.winner) {
+  const what = game.sets_to_win > 1 ? 'sets' : game.legs_to_win > 1 ? 'legs' : null
+  if (!what || game.players.length < 2) return []
+  const players = [...game.players].sort((a, b) => (b.name === first) - (a.name === first) || b[what] - a[what])
+  return [[what === 'sets' ? 'Sets' : 'Legs', players.map((p) => p[what]).join('–')]]
+}
+
 // The /api/game/new body that plays this exact game again.
 export function rematchPayload(game) {
   const x01 = MODE(game) === 'X01'

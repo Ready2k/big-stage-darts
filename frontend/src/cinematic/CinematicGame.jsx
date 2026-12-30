@@ -48,7 +48,7 @@ import EndGame from '../components/EndGame'
 import CorrectBar from '../components/CorrectBar'
 import { useBoardInput } from '../hooks/useBoardInput'
 import { useReaction } from '../hooks/useReaction'
-import { analyzeCheckoutAttempt, bullText, checkoutText, dartsPulled, gameTitle, hasModeBoard, SETTLED, isDraw, lastThrower, leftToGo, legNews, legWinner, limitSoon, panelScore, panelSub, step, winStats } from '../gameInfo'
+import { analyzeCheckoutAttempt, bullText, checkoutText, dartsPulled, gameTitle, hasModeBoard, SETTLED, isDraw, lastThrower, leftToGo, legNews, legWinner, limitSoon, matchScore, panelScore, panelSub, step, winStats } from '../gameInfo'
 
 // How a leg was won without a finish.
 
@@ -278,7 +278,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
     }
     if (celebration === 'reel') return show.play('reel', { venue, players: cinPlayers, winner, moments })
     return show.play('final', {
-      venue, players: cinPlayers, winner, title: `${p.name} wins`.toUpperCase(), stats: winStats(game, p).slice(0, 4),
+      venue, players: cinPlayers, winner, title: `${p.name} wins`.toUpperCase(), stats: [...matchScore(game), ...winStats(game, p)].slice(0, 4),
       final: !!game.tour?.final, brief: p.is_ai || walkLength() !== 'full',
     })
   })

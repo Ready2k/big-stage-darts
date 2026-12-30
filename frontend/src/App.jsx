@@ -265,9 +265,9 @@ function App({ openOn = 'play' }) {
       ) : (
         <div className="min-h-dvh flex flex-col">
           <header className="bg-pit">
-            <div className="max-w-[120rem] mx-auto px-4 sm:px-8 flex flex-wrap items-center gap-x-6 gap-y-1 py-2">
+            <div className="max-w-[120rem] mx-auto px-4 sm:px-8 flex flex-wrap items-center gap-x-6 gap-y-1 py-2 side:py-0.5">
               <span className="flex items-center gap-3 font-score font-bold text-3xl">
-                <img src={icon} alt="" className="size-10" />Big Stage Darts
+                <img src={icon} alt="" className="size-10 side:size-8" />Big Stage Darts
                 {arcade && !IN_APP && <span className="rounded-md bg-treble text-white text-xl px-2.5 py-0.5">Arcade</span>}
               </span>
               <nav aria-label="Main" className="flex gap-1 max-sm:order-last max-sm:w-full">
@@ -291,7 +291,7 @@ function App({ openOn = 'play' }) {
               The server isn’t running. Start it with ./start.sh (start.bat on Windows) and this page will reconnect.
             </p>
           )}
-          <main className="flex-1 w-full max-w-[120rem] mx-auto px-4 sm:px-8 py-6 sm:py-8 short:py-4 flex flex-col">
+          <main className="flex-1 w-full max-w-[120rem] mx-auto px-4 sm:px-8 py-6 sm:py-8 short:py-4 side:pt-2 side:pb-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col">
             {shownScreen === 'play' && (
               <Play config={config} onPhones={openParty} onStarted={(avatars) => { rememberAvatars(avatars); goToMatch() }} />
             )}

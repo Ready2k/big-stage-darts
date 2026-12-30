@@ -127,6 +127,12 @@ check("B starts next leg", g.current == 1)
 g.record_score(40, "DOUBLE", 20, 2, "D20")   # B wins leg 1 (legs 1-1)
 g.record_score(40, "DOUBLE", 20, 2, "D20")   # A starts, A wins leg -> 2 legs -> set -> match
 check("A wins match", g.over and g.winner.name == "A")
+check("the result keeps the legs", [p["legs"] for p in g.to_dict()["players"]] == [2, 1] and [p.sets for p in g.players] == [1, 0])
+g.undo()
+check("undo takes the last one back", [p.legs for p in g.players] == [1, 1] and not g.over)
+g = X01Game(["A", "B"], start_score=40, legs_to_win=1, sets_to_win=2)
+g.record_score(40, "DOUBLE", 20, 2, "D20")
+check("a set that isn't the match starts the legs again", [(p.legs, p.sets) for p in g.players] == [(0, 1), (0, 0)])
 
 
 # ── X01: undo ───────────────────────────────────────────────────────────────
