@@ -8,7 +8,7 @@ export function useBoardInput(game, config) {
   const [undone, setUndone] = useState(null)   // darts left after Undo, until the next one
   const arcade = config.source === 'arcade'   // darts are thrown with the hand (arcade/HandHere.jsx)
   // Nothing is watching the board, so clicks on it are the only way to score.
-  const manual = arcade ? false : config.source === 'autodarts' ? !config.autodarts_connected : config.cameras_present === false
+  const manual = arcade ? false : config.source === 'autodarts' ? !config.autodarts_connected : config.cameras_present === false || game?.cameras?.state === 'none'
   const visits = game?.visits ?? []
   const canCorrect = visits.length > 0 && (!game.over || !!game.practice)   // a drill isn't final
   // Undone, or two visits ago by now: stop, rather than correct another dart.

@@ -924,6 +924,15 @@ async def stream_detect(request: Request):
         media_type="multipart/x-mixed-replace; boundary=frame"
     )
 
+@app.post("/api/cameras/answer")
+async def answer_cameras(request: Request):
+    """What to do about our own cameras not being ready: {answer: "retry"|"go_on"}."""
+    answer = (await _json_object(request)).get("answer")
+    if answer not in ("retry", "go_on"):
+        raise HTTPException(400, "answer must be retry or go_on")
+    detect.answer_cameras(answer)
+    return {"ok": True}
+
 @app.post("/api/event/align")
 async def align_event(request: Request):
     return await _queue_event(request, ALIGN_EVENTS)

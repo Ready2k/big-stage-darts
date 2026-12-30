@@ -62,6 +62,7 @@ node tests/test_arcade.mjs                # arcade mode: how steady the hand is,
 python3 tests/test_highlights.py         # which visits the highlights show, in every mode
 python3 tests/test_board_wires.py        # lining the cameras up from the board's wires, on made-up pictures (tests/fake_board.py)
 python3 tests/test_dart_fit.py            # whole darts in 3D: hidden, touching, nudged, a hand; a few made-up visits (30 s)
+python3 tests/test_cameras_ready.py      # a match waits for our own cameras and an empty board (100 s)
 python3 tests/test_consensus.py          # multi-dart cross-camera tip clustering
 python3 tests/test_line_tips.py          # shaft-line intersection tip localisation
 python3 tests/test_autodarts_adapter.py  # Autodarts adapter notation + event parsing
@@ -98,13 +99,16 @@ Detection works in a **canonical board space**: a 500×500px image where the cen
    - `dart_fit.find()` asks where every camera would see a dart stuck here, leaning so, and whether something new shows exactly there. James's dark barrels hardly differ from black beds, so `evidence()` uses all three colours, a low limit and a tone curve that evens out the exposure. A camera that could see a dart and doesn't speaks against it, which is what ends false extras; one whose view is covered doesn't count.
    - `polish()` then places all darts together (0.4 mm typical on made-up pictures, also side by side). `find()` alone is a few mm off.
    - `StillBoard` compares with the board as it was before the dart. A new dart close to an old one is told from a nudge by how much more of the picture is covered (`grown()`): on James's pictures and made-up ones a new dart adds 0.13 of a dart or more, in two cameras, a nudge 0.03 at most. Only for two that land within one look does `_moved()` still ask which explains the pictures better.
-   - Only movement on the board counts. One of James's cameras looks past it into the room, and James moving there kept the board from ever being "still" (second match, 2026-12-30), so quick darts were looked at together and late. The exposure curve in `_evidence()` is likewise learned from the board alone.
+   - Only movement on the board counts. One of James's cameras looks past it into the room, and James moving there kept the board from ever being "still" (second match, 2026-12-30), so quick darts were looked at together and late. The exposure curve in `unlike()` is likewise learned from the board alone.
    - The looks run in a thread of their own (`threaded=True`), one after another, each on the pictures from its own moment, so what `step()` returns comes a little later than the dart. A look takes about 0.4 s in a 4-core container (it was 1.4); not timed on James's Mac yet.
    - When nothing shows at the point (dark dart on the black surround, or behind a flight), `find()` looks once more 30 mm up the dart (`FAR`).
    - It looks at the mean of the pictures since the last movement, because in a single one the marks of a dart that hasn't moved go from 0.4 to 1.0. An old dart can still seem gone when neighbours crowd it, so one found again near there is that dart, never a new one. James's first live visit went wrong that way (2026-12-30): 7, treble 7, double 7 scored as 7, treble 7, treble 7.
    - Darts that land within 0.3 s of each other are found together, and one that two others hide from two cameras is then missed without a word (22 of 360 made-up darts, all in two tight sets). One at a time, as in play, the same sets gave no errors in 252 darts.
    - It never guesses: a hand, or anything big it can't explain, gives `unsure` and is looked at again. A dart outside the doubles counts as a miss. Taking the darts out after one or two ends the visit, as with Autodarts.
-   - The empty board must be empty when detection starts: a dart in it then is "missing" ever after and the board never reads as clear, until `R`.
+   - **A match waits until the cameras can score** (James's request, 2026-12-30, after two darts landed in the 17 s it took and became part of the "empty" board). `_get_ready()` does it: pictures before, line up, look for darts, photograph the empty board, pictures after, and start again if anything changed between them. It publishes `STATUS["cameras"]` (`state`: starting, moving, darts, failed, ready, none), which rides along as `game.cameras`; the computer waits too (`cameras_busy()`).
+     - `empty_board.py` keeps the last empty board (`empty_board.npz`) and notices darts that were in before we started. The very first start has nothing to compare with. On 13 sets of real pictures it never missed darts and once saw one that wasn't there, so `POST /api/cameras/answer` `go_on` ("The board is empty") must stay.
+     - A camera without a picture is named, and it goes on by itself when the picture is back; or with the other two; or, with fewer than two, by clicking the board (`none`).
+     - On the screens: `camerasBusy()` in `gameInfo.js`, `CamerasCard.jsx` over the board, `CamerasHint` during introductions, `PhoneTurn.jsx` on phones. A new match screen needs them.
    - `DARTS_FINDER=outline` goes back to the older way below. The replay tools still only know that one.
 4. **Detection, the older way** (`detect.py`), for cameras lined up by hand — background subtraction loop:
    - Cameras warm up (2s sleep + 30 discarded frames per camera) before background capture to let auto-exposure/AWB settle
@@ -224,6 +228,7 @@ James asked for it on 2026-12-27, to play away from the oche: a hand throws dart
 | File | Contents |
 |---|---|
 | `alignment.json` | Per-camera line-up: a bare 3x3 (by hand) or `matrix` + `lens` (from the wires). Read and write it through `lineup.py` only |
+| `empty_board.npz` | Our cameras' last pictures of the empty board (git-ignored) |
 | `calibration.npz` | Intrinsic + extrinsic camera parameters |
 | `bull_reference.json` | Per-camera bull pixel coords (set with `B` key during detection) |
 | `board_config.json` | `rotation_deg` offset (legacy — currently unused; board orientation is encoded in the alignment homographies) |
@@ -353,6 +358,7 @@ James's goal (2026-12-30): "i want to replace autodarts as a dependancy - when w
 - **Single pictures**: all 18 darts James pushed in are read right, one at a time or three at once; positions repeat within about 2 mm (`board-2026-12-30/`, use what follows the last "start again").
 - **First live visit**: third dart wrong, since fixed, right on its recording (`live-2026-12-30/`).
 - **First whole match**: 44 of 47 darts scored, three missed without a word. James: "autodarts is much better, we can do this and get it as good - feel free to update/change all code as needed". After the fixes its recording gives all 47, none extra, every tip on the dart's point as far as the pictures show (`live2-2026-12-30/`, answers in `truth.txt`). The fixes were made on that recording, so a new match says more.
+- **Third match**: the first two darts were missed, because they landed before the cameras were ready. The match now waits.
 - `play.py <folder> <from> <to>` plays a stretch of a recording through the finder. Start it where the board is empty with no hand in the picture, or everything after it is wrong.
 - **Still missing**: thrown darts next to Autodarts' answers, and darts or light other than James's. Next: another match on our cameras, then both on the same throws.
 

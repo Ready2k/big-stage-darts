@@ -752,7 +752,10 @@ stopping the program at the end of the night (**Stop the server**).
 | A dart wasn't counted, or bounced out | See [Bounce-outs and missed darts](#bounce-outs-and-missed-darts) |
 | "Take out your darts" won't go away | Check the board is empty and nobody is standing in front of it. Then: |
 | … if you're on Autodarts | When it turns red and says "Stuck?", reset the board in Autodarts. |
-| … with our own cameras | With the board empty, open **Settings**, press **Check the picture**, close it and go back to the match. The cameras start afresh, so wait about fifteen seconds before you throw. The score is kept. |
+| … with our own cameras | With the board empty, open **Settings**, press **Check the picture**, close it and go back to the match. The cameras start afresh, so wait until the screen stops saying *Getting the cameras ready*. The score is kept. |
+| "Getting the cameras ready" (our own cameras) | Don't throw yet and keep the board empty. The match starts by itself after some seconds. |
+| "Take the darts out" before the first dart | The cameras see darts from before. Take them out, or press **The board is empty** if there are none. |
+| "A camera isn't working" | Check the cable of the camera it names; the match starts once the picture is back. Or press **Play with the other two**. With fewer than two, press **Score by clicking the board**. |
 | Many darts are wrong | A camera has probably moved. Line it up again in **Settings**, or in Autodarts if that watches your board. |
 | No sound | Look for the speaker button in the broadcast view, and check the computer's volume |
 | No sound from the phone in arcade mode | Turn up its volume, and tap **Sound on** under the board twice: you should hear two notes. On an iPhone with iOS 16 or older, take it off silent. |

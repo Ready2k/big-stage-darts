@@ -95,7 +95,7 @@ def evidence(now, empty, eye):
     for a, b, ev in list(_made):
         if a is now and b is empty:
             return ev.copy()
-    ev = _evidence(now, empty, eye.board() > 0)
+    ev = unlike(now, empty, eye.board() > 0)
     _made.append((now, empty, ev))
     del _made[:-12]
     return ev.copy()
@@ -107,7 +107,7 @@ def prepare(line_ups, *pairs):
     list(_side_by_side.map(lambda p: evidence(*p), todo))
 
 
-def _evidence(now, empty, board):
+def unlike(now, empty, board):
     """How sure each pixel is that something is in front of the empty board."""
     a = cv2.GaussianBlur(now, (3, 3), 0).astype(np.float32)
     b = cv2.GaussianBlur(empty, (3, 3), 0).astype(np.float32)

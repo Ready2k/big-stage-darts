@@ -4,6 +4,7 @@ import HandHere from '../arcade/HandHere'
 import AutodartsStatus from '../components/AutodartsStatus'
 import Avatar from '../components/Avatar'
 import CameraDialog from '../components/CameraDialog'
+import CamerasCard, { CamerasHint } from '../components/CamerasCard'
 import CorrectBar from '../components/CorrectBar'
 import Dialog from '../components/Dialog'
 import EndGame from '../components/EndGame'
@@ -20,7 +21,7 @@ import { ROOMS } from '../cinematic/rooms'
 import { post } from '../config/api'
 import { getAvatar } from '../config/avatars'
 import { venueOf } from '../config/venues'
-import { dartsPulled, gameTitle, lastThrower, panelScore, panelSub, step } from '../gameInfo'
+import { camerasBusy, dartsPulled, gameTitle, lastThrower, panelScore, panelSub, step } from '../gameInfo'
 import { useBoardInput } from '../hooks/useBoardInput'
 import { useIntroStage } from '../hooks/useIntroStage'
 import PubBoard from '../pub/PubBoard'
@@ -251,6 +252,8 @@ export default function PubMatch({ game, config, avatarMap, throwing, broadcast,
       </footer>
 
       {act?.stage === 1 && act.moment.end === 'open' && <Unlocked moment={unlocked(game)} />}
+      {!card && !dialog && camerasBusy(game, config) && <CamerasCard game={game} />}
+      {card && camerasBusy(game, config) && <CamerasHint />}
       {card && <RulesCard game={game} auto={handsFree} onStart={() => setRead(true)} onNavigate={onNavigate} />}
       {table.voting && !input.correcting && <Voting game={game} onNavigate={onNavigate} />}
       {dialog === 'cameras' && <CameraDialog kind="detect" onClose={() => setDialog(null)} />}

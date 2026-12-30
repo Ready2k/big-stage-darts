@@ -306,7 +306,7 @@ def between_legs(game):
 
 
 def _must_wait():
-    return time.monotonic() < detect.STATUS.get("ai_waits_until", 0)
+    return time.monotonic() < detect.STATUS.get("ai_waits_until", 0) or detect.cameras_busy()
 
 
 async def ai_loop():

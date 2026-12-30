@@ -5,6 +5,7 @@ import JibeSwitch from '../components/JibeSwitch'
 import AutodartsStatus from '../components/AutodartsStatus'
 import Avatar from '../components/Avatar'
 import CameraDialog from '../components/CameraDialog'
+import CamerasCard from '../components/CamerasCard'
 import CorrectBar from '../components/CorrectBar'
 import EndGame from '../components/EndGame'
 import LimitCard from '../components/LimitCard'
@@ -27,7 +28,7 @@ import { useIntroStage } from '../hooks/useIntroStage'
 import { useLegBreak } from '../hooks/useLegBreak'
 import { useReaction } from '../hooks/useReaction'
 import { post } from '../config/api'
-import { allSpun, bullText, checkoutText, cupKit, dartsPulled, gameTitle, hasModeBoard, homeScreen, isDraw, limitSoon, panelScore, panelSub, shortLabel, lastThrower, step } from '../gameInfo'
+import { allSpun, bullText, checkoutText, cupKit, camerasBusy, dartsPulled, gameTitle, hasModeBoard, homeScreen, isDraw, limitSoon, panelScore, panelSub, shortLabel, lastThrower, step } from '../gameInfo'
 
 function DartSlots({ darts, active }) {
   return (
@@ -105,6 +106,7 @@ function PlayerPanel({ game, player, avatar, pose, active, hot, darts, compact, 
 function statusLine({ game, config, input }) {
   const player = game.players[game.current]
   const finish = checkoutText(game)
+  if (camerasBusy(game, config)) return 'Don’t throw yet. The cameras aren’t ready.'
   if (game.asking) return game.message
   if (game.bull) return bullText(game)
   if (input.replacing) return 'Dart undone. Click the board where it landed, or throw it again.'
@@ -123,7 +125,8 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
   const input = useBoardInput(game, config)
   const reaction = useReaction(game)
   const legBreak = useLegBreak(game)
-  useFinishCall(game, !legBreak)
+  const waiting = camerasBusy(game, config)
+  useFinishCall(game, !legBreak && !waiting)
 
   // Killer with phones: everyone draws a number first, in this view too.
   const [drawn, setDrawn] = useState(() => allSpun(game))
@@ -243,6 +246,7 @@ export default function Match({ game, config, avatarMap, throwing, onBroadcast, 
       </footer>
 
       {game.asking && !game.paused && !input.correcting && <LimitCard game={game} />}
+      {waiting && !dialog && <CamerasCard game={game} />}
       {dialog === 'cameras' && <CameraDialog kind="detect" onClose={() => setDialog(null)} />}
     </div>
   )

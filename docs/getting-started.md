@@ -185,8 +185,8 @@ Expect more misread darts than with Autodarts.
    the 20 still isn't on the 20, press **Turn the numbers** until it is. Then press **Confirm this camera**, for all three.
    If the board isn't found, press **Find the board** to try again, or drag the four handles
    to the doubles of **20, 6, 3 and 11** by hand, which is less exact.
-4. Start a match with an empty board, and wait about fifteen seconds while the cameras
-   learn what it looks like. Then throw.
+4. Start a match with an empty board. The screen says when the cameras are getting ready;
+   throw once that message has gone. If a camera gives no picture, it says which one.
 
 Don't skip step 3. The download comes with the positions of *our* cameras, which won't
 match yours.

@@ -3,6 +3,7 @@ import { ArrowLeft, Undo2 } from 'lucide-react'
 import HandHere from '../arcade/HandHere'
 import AutodartsStatus from '../components/AutodartsStatus'
 import Avatar from '../components/Avatar'
+import CamerasCard from '../components/CamerasCard'
 import CorrectBar from '../components/CorrectBar'
 import Dialog from '../components/Dialog'
 import { CoachSays, DrillBoard, DrillFacts, Pips } from '../components/Drill'
@@ -12,7 +13,7 @@ import { post } from '../config/api'
 import { useBoardInput } from '../hooks/useBoardInput'
 import { useCoachVoice } from '../hooks/useCoachVoice'
 import { FULL } from '../boardMm'
-import { dartsPulled } from '../gameInfo'
+import { camerasBusy, dartsPulled } from '../gameInfo'
 import { targetText } from '../stats'
 
 // One drill, filling the window like a match. The board scores the darts.
@@ -71,6 +72,7 @@ export default function Practice({ game, config, avatarMap, throwing, onNavigate
         </div>
       </main>
 
+      {!game.over && !switching && camerasBusy(game, config) && <CamerasCard game={game} />}
       {switching && (
         <Dialog title="Who’s practising?" onClose={() => setSwitching(false)}>
           <p className="text-mute">Everyone gets their own drills. {player.name}’s darts so far are kept.</p>
