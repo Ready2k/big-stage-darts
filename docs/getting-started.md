@@ -181,8 +181,8 @@ Expect more misread darts than with Autodarts.
    instead, the computer's built-in camera is taking one of the three places. There is no
    setting to skip it yet, so use Autodarts.
 3. Take all darts out, switch the ring light on and press **Line up the cameras**. The app
-   finds the board's wires by itself and says how far off it is. If the 20 isn't on the 20,
-   press **Turn the numbers** until it is. Then press **Confirm this camera**, for all three.
+   finds the board's wires and reads its numbers by itself, and says how far off it is. If
+   the 20 still isn't on the 20, press **Turn the numbers** until it is. Then press **Confirm this camera**, for all three.
    If the board isn't found, press **Find the board** to try again, or drag the four handles
    to the doubles of **20, 6, 3 and 11** by hand, which is less exact.
 4. Start a match with an empty board, and wait about fifteen seconds while the cameras

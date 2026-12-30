@@ -11,7 +11,7 @@ import dartboard
 PX = 6          # texture pixels per mm
 
 
-def texture(surround=(30, 28, 26), wire=1.0):
+def texture(surround=(30, 28, 26), wire=1.0, numbers=dartboard.SEGMENTS):
     """The board from straight ahead, 520 mm wide, BGR."""
     n = 520 * PX
     y, x = np.mgrid[0:n, 0:n].astype(np.float32)
@@ -34,10 +34,16 @@ def texture(surround=(30, 28, 26), wire=1.0):
             on |= np.abs(r - ring) < wire / 2
         img = np.where(on[..., None], (175, 175, 175), img)
     img = np.ascontiguousarray(img.astype(np.uint8))
-    for i, number in enumerate(dartboard.SEGMENTS):
+    for i, number in enumerate(numbers):
+        # Printed to follow the ring, those at the bottom turned to stand upright
+        flip = 6 <= i <= 14
+        (w, h), _ = cv2.getTextSize(str(number), cv2.FONT_HERSHEY_DUPLEX, 5, 16)
+        ink = np.zeros((n // 8, n // 8), np.uint8)
+        cv2.putText(ink, str(number), ((n // 8 - w) // 2, (n // 8 + h) // 2), cv2.FONT_HERSHEY_DUPLEX, 5, 255, 16)
         a = math.radians(18 * i)
-        at = (int(n / 2 + 200 * PX * math.sin(a)) - 60, int(n / 2 - 200 * PX * math.cos(a)) + 40)
-        cv2.putText(img, str(number), at, cv2.FONT_HERSHEY_SIMPLEX, 4, (215, 215, 215), 16)
+        M = cv2.getRotationMatrix2D((n / 16, n / 16), -18 * i + 180 * flip, 1)
+        M[:, 2] += [n / 2 + 200 * PX * math.sin(a) - n / 16, n / 2 - 200 * PX * math.cos(a) - n / 16]
+        img[cv2.warpAffine(ink, M, (n, n)) > 128] = 215
     return img
 
 

@@ -105,7 +105,7 @@ The AI picks mode-appropriate targets (checkout solver for X01, close-then-score
 - Board-manager status (connected / take-out in progress / stuck) is surfaced live in the UI.
 
 ### 🛠️ Calibration & alignment
-- **Lines itself up from the board's wires**: with an empty board it finds the wires and rings, works out where each camera is and how its lens bends the picture, and tells you how far off it is in millimetres. You only check that the 20 is on the 20.
+- **Lines itself up from the board's wires**: with an empty board it finds the wires and rings, works out where each camera is and how its lens bends the picture, and tells you how far off it is in millimetres. It reads the board's numbers too, and checks itself again whenever it starts.
 - Dragging four handles by hand is still there for when the board can't be found.
 
 ---

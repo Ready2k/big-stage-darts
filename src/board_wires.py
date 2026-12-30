@@ -8,8 +8,8 @@ rings of known size. So:
   1. `first_guess()` looks for the green beds of the double ring, fits an ellipse
      round them and works out which slanted circle would look like that. Two
      tilts and ten turns fit equally well by shape; the colours leave only the
-     turn, which nothing but the number ring can tell (a turn of two numbers
-     looks the same). It comes from an earlier line-up, or from a person.
+     turn (a turn of two numbers looks the same), which is read off the number
+     ring (board_numbers.py), or else comes from an earlier line-up or a person.
   2. `measure()` samples the picture across every edge it expects and notes
      where the colour really changes, to a fraction of a pixel.
   3. `fit()` moves the camera (place, direction, zoom, lens bend) until the edges
@@ -27,6 +27,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
+import board_numbers
 import dartboard
 
 # A fit is told apart by the error on wires it was not shown, in mm.
@@ -52,6 +53,7 @@ class Camera:
     error: float = None               # mm, on wires left out of the fit
     edges: int = 0
     worst: float = None               # mm, the 95th percentile of the same
+    read: bool = False                # the 20 is where the board's numbers say
 
     @property
     def lens(self):
@@ -88,7 +90,7 @@ class Camera:
         turn = np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]])
         p = self.p.copy()
         p[:3] = cv2.Rodrigues(cv2.Rodrigues(p[:3])[0] @ turn)[0].ravel()
-        return Camera(p, self.size, self.error, self.edges, self.worst)
+        return Camera(p, self.size, self.error, self.edges, self.worst, self.read)
 
 
 def lens_matrices(lens):
@@ -388,8 +390,8 @@ def check(cam, looks, edges):
 
 def line_up(bgr, hint=None):
     """Find the camera from a picture of the empty board. `hint(points in mm) ->
-    pixels` is an earlier line-up: it says which number is on top, and roughly
-    where to look if the board can't be found without. Returns a Camera, or None
+    pixels` is an earlier line-up: it says roughly where to look if the board can't
+    be found without, and which number is on top if they can't be read. Returns a Camera, or None
     when the board can't be made out."""
     L, a, chroma = channels(bgr)
     cam = first_guess(L, a, chroma)
@@ -407,7 +409,11 @@ def line_up(bgr, hint=None):
     cam.error, cam.worst = check(cam, looks, edges)
     if cam.error > 3 or _colour_score(cam, L, a) < 0.5:
         return None
-    if hint is not None:
+    turn = board_numbers.read(cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY), cam.project)
+    if turn is not None:
+        cam = cam.turned(-turn)
+        cam.read = True
+    elif hint is not None:
         spots = polar(120, np.arange(0, 360, 30))
         want = np.asarray(hint(spots), float)
         cam = min((cam.turned(2 * k) for k in range(10)),

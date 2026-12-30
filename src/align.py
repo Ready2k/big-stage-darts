@@ -210,19 +210,6 @@ def by_hand(ctrl_cam, ctrl_canonical):
     return lineup.LineUp(H) if ok else None
 
 
-def find_board(frames, H=None):
-    """The line-up from the board's wires, or None. `frames` are averaged to take
-    the noise out; H is an earlier line-up, for which number is on top."""
-    picture = np.mean([f.astype(np.float32) for f in frames], axis=0).round().astype(np.uint8)
-
-    def hint(mm):
-        return lineup.to_picture(cv2.perspectiveTransform(
-            mm.reshape(-1, 1, 2), lineup.MM_TO_CANONICAL), H)
-
-    cam = board_wires.line_up(picture, None if H is None else hint)
-    return None if cam is None else lineup.from_camera(cam)
-
-
 # ── Per-camera alignment session ──────────────────────────────────────────────
 
 def _status(H, failed):
@@ -303,12 +290,12 @@ def _one_camera(reader, H, saved, event_queue):
 
         if look and len(recent) == recent.maxlen:
             look = False
-            found = find_board(recent, known)
+            found, read = lineup.find(recent, known)
             failed = found is None
             if found is not None:
                 H = known = found
                 handles = lineup.to_picture(ctrl_canonical, H).astype(np.float32)
-                print(f"    {label}: wires found, {H.error_mm:.2f} mm off")
+                print(f"    {label}: wires found, {H.error_mm:.2f} mm off, numbers {'read' if read else 'not read'}")
             else:
                 print(f"    {label}: board not found")
 

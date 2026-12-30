@@ -88,8 +88,9 @@ Detection works in a **canonical board space**: a 500×500px image where the cen
 
 1. **Calibration** (`calibrate.py`) — optional one-time step, saves `calibration.npz` (intrinsic + extrinsic camera parameters). Nothing in detection reads it at present
 2. **Alignment** (`align.py`, `board_wires.py`, `lineup.py`) — required before detection, with an empty board. James asked for it to be automatic (2026-12-30), as the first step to doing without Autodarts.
-   - `board_wires.line_up(picture, hint)` finds about a thousand points where the colour changes at a wire or ring, and fits the camera's place, zoom and lens bend to them. `error` is measured on wires left out of the fit: `good` up to 0.7 mm, `fair` up to 1.5 (Claude's limits). On made-up pictures it is within 0.3 mm everywhere in 0.7 s. **Not yet tried on a real board.**
-   - The colours can't tell a turn of two numbers, so the earlier line-up says which is the 20, or the person presses Turn the numbers.
+   - `board_wires.line_up(picture, hint)` finds about a thousand points where the colour changes at a wire or ring, and fits the camera's place, zoom and lens bend to them. `error` is measured on wires left out of the fit: `good` up to 0.7 mm, `fair` up to 1.5 (Claude's limits). On James's real board (12 pictures, 2026-12-30) it found every camera at 0.5 to 0.7 mm, also with darts in, and two line-ups of a camera agree within 0.5 mm. On made-up pictures it is within 0.3 mm of the truth.
+   - The colours can't tell a turn of two numbers, so `board_numbers.py` reads the number ring (right on all 12 real pictures). Only when it can't, the earlier line-up says which is the 20, or the person presses Turn the numbers.
+   - **Cameras swap numbers**: James's 0 and 2 had changed places since the saved line-up (seen after replugging the USB cable, 2026-12-30), which put it 50 to 70 mm out without any warning. So `detect.renew_alignment()` lines up again each time detection starts, and saves it if it changed.
    - `alignment.json` then holds a matrix for *flattened* pixels plus the lens. Never use a line-up's matrix on a raw pixel: go through `lineup.to_board()`, `to_picture()`, `warp()` and `shafts()`, which also handle old line-ups made by hand.
    - The four handles (Seg 20/6/3/11 outer doubles) remain for when the board isn't found; dragging one makes it a line-up by hand again. A diamond, not a cross, because three points on one line make the matrix useless.
 3. **Detection** (`detect.py`) — background subtraction loop:
@@ -331,6 +332,8 @@ Compared on 2026-12-30, at James's request, with https://github.com/xXCrusaderXx
 ## Doing without Autodarts
 
 James's goal (2026-12-30): "i want to replace autodarts as a dependancy - when we know for sure ours is as good as it". So Autodarts stays the default until ours is shown to be as good on James's board, with real darts. Don't switch the default, or tell users to, on simulated results.
+
+First try on real darts (2026-12-30, single pictures, not a match): of six darts pushed into known beds, five were placed in the right one (treble 20, bull, treble 6, double 14, double 11). Double 3 was missed: only one camera made it out, because James's dark barrels and shafts hardly differ from the black surround and black beds. Double 11 also gave a false single 11 from a second crossing of two cameras' lines. So finding the darts, not the line-up, is now the weak part. The pictures are in the project's files (`dartpilot/board-2026-12-30/`), not in this public repository.
 
 ## Darts Vision Debugging
 

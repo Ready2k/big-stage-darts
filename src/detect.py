@@ -20,6 +20,7 @@ import cv2
 import numpy as np
 
 import arcade
+import board_wires
 import dartboard
 import game
 import games
@@ -942,6 +943,37 @@ def load_alignment():
     return lineup.load()
 
 
+def renew_alignment(readers, homographies, n_frames=8):
+    """Line every camera up again from the empty board, and save it if that changed.
+    Cameras get nudged, and can swap numbers when the USB cable is replugged (James's
+    0 and 2 had): then a saved line-up is quietly wrong. A camera keeps the one it has
+    unless both the wires and the numbers can be read."""
+    out, changed = dict(homographies), False
+    for reader in readers:
+        label, frames, end = LABELS.get(reader.index, f"Camera {reader.index}"), [], time.time() + 3
+        while len(frames) < n_frames and time.time() < end and not _worker_stop.is_set():
+            f = reader.get_frame()
+            if f is None or (frames and f is frames[-1]):
+                time.sleep(0.005)
+                continue
+            frames.append(f)
+        if not frames:
+            continue
+        old = homographies.get(reader.index)
+        new, read = lineup.find(frames, old)
+        if new is None or not read or new.error_mm > board_wires.FAIR:
+            print(f"  {label}: line-up not checked, the board or its numbers can't be read")
+            continue
+        moved = None if old is None else lineup.apart(new, old)
+        if moved is None or moved > 1 or lineup.lens_of(old) is None:
+            print(f"  {label}: lined up from the wires ({new.error_mm:.2f} mm off"
+                  + (")" if moved is None else f"; the saved line-up was {moved:.0f} mm out)"))
+            out[reader.index], changed = new, True
+    if changed:
+        lineup.save(out)
+    return out
+
+
 def _board_diagram():
     """Draw a faint dartboard schematic on a black image."""
     img   = np.zeros((CANONICAL_SIZE, CANONICAL_SIZE, 3), dtype=np.uint8)
@@ -1811,7 +1843,7 @@ def _run_detection(event_queue):
                 _publish_jpeg(buf.tobytes())
             time.sleep(0.12)
 
-    homographies = load_alignment()
+    homographies = renew_alignment(readers, load_alignment())
     if homographies:
         print(f"Alignment loaded for cameras: {sorted(homographies.keys())} — board view enabled")
     else:

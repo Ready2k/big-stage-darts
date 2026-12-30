@@ -2,8 +2,10 @@
 Run: python3 tests/test_board_wires.py"""
 
 import json
+import os
 import pathlib
 import sys
+import tempfile
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent), str(pathlib.Path(__file__).resolve().parent.parent / "src")]
 
 import cv2
@@ -39,11 +41,17 @@ found = [bw.line_up(p, t.project) for p, t in zip(pictures, true)]
 check("all three found", all(found))
 check("within half a millimetre everywhere", all(off(c, t) < 0.5 for c, t in zip(found, true)))
 check("and says so", all(c.quality == "good" for c in found))
-alone = bw.line_up(pictures[0])
-check("without a hint: right but for a turn of whole pairs of numbers",
-      min(off(alone.turned(2 * k), true[0]) for k in range(10)) < 0.5)
+check("the numbers say which is the 20, without any earlier line-up",
+      all(c.read and off(c, t) < 0.5 for c, t in zip(map(bw.line_up, pictures), true)))
+check("and win from an earlier line-up of another camera", off(bw.line_up(pictures[0], true[2].project), true[0]) < 0.5)
+blank = fb.picture(true[1], fb.texture(numbers=[]), rng)
+alone = bw.line_up(blank)
+check("a board without numbers: right but for a turn of whole pairs, and says so",
+      not alone.read and min(off(alone.turned(2 * k), true[1]) for k in range(10)) < 0.5)
 rough = lambda mm: true[1].project(mm + [6, -5])
-check("a rough earlier line-up is enough to know the 20", off(bw.line_up(pictures[1], rough), true[1]) < 0.5)
+check("then a rough earlier line-up is enough to know the 20", off(bw.line_up(blank, rough), true[1]) < 0.5)
+odd = bw.line_up(fb.picture(true[1], fb.texture(numbers=rng.permutation(20) + 1), rng))
+check("numbers in some other order aren't believed", not odd.read)
 
 print("Harder pictures")
 warm = np.clip(fb.picture(true[0], tex, rng) * np.array([.6, .9, 1.15]) * .6, 0, 255).astype(np.uint8)
@@ -57,6 +65,20 @@ check("something over the edge", off(bw.line_up(hand, true[0].project), true[0])
 print("No board, no line-up")
 check("grey", bw.line_up(np.full((720, 1280, 3), 60, np.uint8)) is None)
 check("noise", bw.line_up(rng.integers(0, 255, (720, 1280, 3), dtype=np.uint8)) is None)
+
+print("Lining up again when detection starts")
+class Reader:
+    def __init__(self, i, img): self.index, self.img = i, img
+    def get_frame(self): return self.img.copy()
+os.chdir(tempfile.mkdtemp())
+right = {i: lineup.from_camera(t) for i, t in enumerate(true)}
+swapped = {0: right[2], 1: right[1], 2: right[0]}
+now = detect.renew_alignment([Reader(i, p) for i, p in enumerate(pictures)], swapped)
+check("cameras that swapped places are put right, and saved",
+      all(lineup.apart(H, right[i]) < 0.5 for h in (now, lineup.load()) for i, H in h.items()))
+check("a good line-up is left alone", now[1] is right[1])
+kept = detect.renew_alignment([Reader(1, blank), Reader(0, np.full((720, 1280, 3), 60, np.uint8))], swapped)
+check("so is any other when the board can't be read", all(kept[i] is swapped[i] for i in swapped))
 
 print("Saved line-ups")
 H = {i: lineup.from_camera(c) for i, c in enumerate(found)}

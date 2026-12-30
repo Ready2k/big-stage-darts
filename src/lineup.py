@@ -42,6 +42,30 @@ def from_camera(cam):
     return LineUp(MM_TO_CANONICAL @ cam.flat_to_board(), cam.lens, cam.error)
 
 
+def find(frames, H=None):
+    """The line-up from the board's wires (and whether its numbers could be read),
+    or (None, False). `frames` are averaged to take the noise out; H is an earlier
+    line-up, for when the board can't be found or read without one."""
+    picture = np.mean([f.astype(np.float32) for f in frames], axis=0).round().astype(np.uint8)
+
+    def hint(mm):
+        return to_picture(cv2.perspectiveTransform(mm.reshape(-1, 1, 2), MM_TO_CANONICAL), H)
+
+    cam = board_wires.line_up(picture, None if H is None else hint)
+    return (None, False) if cam is None else (from_camera(cam), cam.read)
+
+
+def apart(A, B):
+    """How far two line-ups of one camera disagree, in mm, at worst on the board."""
+    a = np.radians(np.arange(0, 360, 30))
+    pts = CENTRE + SCALE * np.concatenate([r * np.c_[np.cos(a), np.sin(a)] for r in (50, 103, 166)])
+    return float(np.linalg.norm(to_board(to_picture(pts, A), B) - pts, axis=1).max() / SCALE)
+
+
+def save(line_ups, path="alignment.json"):
+    Path(path).write_text(json.dumps({str(k): dump(H) for k, H in line_ups.items()}, indent=2))
+
+
 def parse(data):
     """{camera: LineUp} from alignment.json's contents."""
     out = {}
