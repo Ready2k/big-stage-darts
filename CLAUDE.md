@@ -99,6 +99,7 @@ Detection works in a **canonical board space**: a 500×500px image where the cen
    - `polish()` then places all darts together (0.4 mm typical on made-up pictures, also side by side). `find()` alone is a few mm off.
    - `StillBoard` compares with the board as it was before the dart. A new dart close to an old one is only believed when two darts explain the pictures clearly better than one that was nudged (`_moved()`).
    - It looks at the mean of the pictures since the last movement, because in a single one the marks of a dart that hasn't moved go from 0.4 to 1.0. An old dart can still seem gone when neighbours crowd it, so one found again near there is that dart, never a new one. James's first live visit went wrong that way (2026-12-30): 7, treble 7, double 7 scored as 7, treble 7, treble 7.
+   - Darts that land within the same look (about a second) are found together, and one that two others hide from two cameras is then missed without a word (22 of 360 made-up darts, all in two tight sets). One at a time, as in play, the same sets gave no errors in 252 darts.
    - It never guesses: a hand, or anything big it can't explain, gives `unsure` and is looked at again. A dart outside the doubles counts as a miss. Taking the darts out after one or two ends the visit, as with Autodarts.
    - The empty board must be empty when detection starts: a dart in it then is "missing" ever after and the board never reads as clear, until `R`.
    - `DARTS_FINDER=outline` goes back to the older way below. The replay tools still only know that one.

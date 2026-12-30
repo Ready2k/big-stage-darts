@@ -57,7 +57,15 @@ print("One look at the board")
 sets = [[bed(103, 20), bed(166, 3), bed(1, 20)], [bed(166, 11), bed(103, 6), bed(166, 14)],
         [bed(140, 20), bed(130, 1), bed(60, 18)], [bed(103, 19), bed(166, 16), bed(166, 8)],
         [bed(103, 20, -4), bed(103, 20, 4), bed(103, 5)], [bed(11, 6), bed(166, 20), bed(140, 13)]]
-missed = extra = 0
+def hidden(i, darts, seen):
+    """Whether the other darts leave fewer than two cameras that can see dart i."""
+    eyes, evs = [dart_fit.Eye(L[c], seen[c].shape) for c in L], [dart_fit.evidence(seen[c], empty[c]) for c in L]
+    for j, (tip, lean) in enumerate(darts):
+        if j != i:
+            dart_fit._take_out(eyes, evs, dart_fit.Dart(tip, lean, {}, set()))
+    return dart_fit._judge(eyes, evs, darts[i][0][None], darts[i][1][None])[2].sum() < 2
+
+missed = extra = behind = 0
 errors = []
 for tips in sets:
     darts = [(t, rng.normal(0, .1, 2)) for t in tips]
@@ -65,10 +73,13 @@ for tips in sets:
     found, left = dart_fit.find(seen, empty, L)
     dart_fit.polish(found, range(len(found)), seen, empty, L)
     near = [min((np.linalg.norm(f.tip - t) for f in found), default=99) for t in tips]
-    missed += sum(n > 6 for n in near)
+    lost = [i for i, n in enumerate(near) if n > 6]
+    behind += sum(hidden(i, darts, seen) for i in lost)     # nobody could: it never guesses
+    missed += sum(not hidden(i, darts, seen) for i in lost)
     extra += sum(min(np.linalg.norm(f.tip - t) for t in tips) > 6 for f in found)
     errors += [n for n in near if n <= 6]
-check(f"18 dark darts, three at once: {missed} missed, {extra} that aren't there", missed == 0 and extra == 0)
+check(f"18 dark darts, three at once: {missed} missed, {behind} hidden, {extra} that aren't there",
+      missed == 0 and extra == 0 and behind <= 2)
 check(f"half within {np.median(errors):.1f} mm, all within {max(errors):.1f}", np.median(errors) < .8 and max(errors) < 2.5)
 found, left = dart_fit.find(look(light=1.12), empty, L)
 check("an empty board in other light: nothing", not found and left < still_board.LEFT)
@@ -144,6 +155,13 @@ t.throw(*bed(140, 6))
 check("one falls out: the next dart still counts, the others only once", t.labels()[-1] == "6" and len(t.labels()) == 8)
 t.game.undo()
 check("and undo works as ever", t.game.dart_seq == 7)
+for tips in sets[2], sets[4]:
+    t = Table()
+    t.show(.4)
+    for tip in tips:
+        t.throw(*tip)
+    check("one behind the others counts when they come one by one",
+          t.labels() == [dartboard.score_detail(*tip).label for tip in tips])
 t = Table()
 t.show(.4)
 t.throw(*bed(86, 7))
