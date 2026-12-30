@@ -317,7 +317,8 @@ def _must_wait():
 STEP_UP, AIM = 2.0, (1.4, 2.2)
 # In arcade mode nobody walks anywhere, and everybody is waiting for their own turn.
 # The party games act out what a dart did, so they keep the time above.
-ARCADE_STEP_UP, ARCADE_AIM = 0.6, (0.5, 0.7)
+# James found 0.7 s a dart too quick (2026-12-30).
+ARCADE_STEP_UP, ARCADE_AIM = 1.0, (1.0, 1.4)
 MATCH_DART = 1.5            # more, for a dart that could win it
 RUSHED = 0.2                # a dart, once somebody has tapped to get on with it
 

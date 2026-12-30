@@ -116,7 +116,7 @@ async def visit(tap=False):
 
 usual, tapped = asyncio.run(visit()), asyncio.run(visit(tap=True))
 print(f"  a visit takes {usual:.1f} s, and {tapped:.1f} s more after a tap")
-check("three darts in three seconds or so", 1.8 < usual < 3.6)
+check("three darts in five seconds or so: not a wait, but not a blur", 4 < usual < 6)
 check("a tap gets the rest over with", tapped < 1)
 check("only that visit", not arcade.rushed(detect.GAME.players[0]))
 detect.GAME.throws[-1]["at"] = time.time() - arcade.FETCH_RUSHED
