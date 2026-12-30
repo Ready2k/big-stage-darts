@@ -85,10 +85,10 @@ function Arcade() {
   const [hand, setHand] = useState(handLevel)
   return (
     <Section title="Arcade mode">
-      <Row label="Your hand" hint={IN_APP ? 'How steady it is' : 'How steady it is on this screen. Each phone has its own'}>
-        <Segmented label="Your hand" value={hand} options={HAND_NAMES} onChange={(level) => { setHand(level); setHandLevel(level) }} />
+      <Row label="Throwing" hint={IN_APP ? 'How hard it is' : 'How hard it is on this screen. Each phone has its own'}>
+        <Segmented label="Throwing" value={hand} options={HAND_NAMES} onChange={(level) => { setHand(level); setHandLevel(level) }} />
       </Row>
-      <p className="text-mute">{IN_APP ? 'Hold a finger below your aim' : 'Move to aim, hold the button or the space bar'} to steady your hand, and let go to throw. Hold too long and your arm gets tired.</p>
+      <p className="text-mute">{IN_APP ? 'Hold a finger below your aim' : 'Move to aim, hold the button or the space bar'}, and let go when the ring is green. Too early goes high, too late drops. Move off the board to keep the dart.</p>
       {!IN_APP && <p className="text-mute">Results, stats, cups and the tour are kept apart from your real ones. To play on the real board, stop the server and start it again without demo mode.</p>}
     </Section>
   )

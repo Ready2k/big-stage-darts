@@ -7,7 +7,7 @@ import { load, store } from '../config/storage'
 import { GAMES, HOW_GOOD, HOW_GOOD_DEFAULT, LENGTHS, SETS, startText, X01 } from '../config/games'
 import { DEFAULT_VENUE, VENUES } from '../config/venues'
 import PartyMenu from '../pub/PartyMenu'
-import { CUPS, DOGS, HOLES, SLEEPERS, isPub } from '../pub/rules'
+import { CUPS, DOGS, HOLES, PITCH, SLEEPERS, isPub } from '../pub/rules'
 import { NEMESIS_AVATAR_ID, NEMESIS_NAME } from '../config/avatars'
 import { unlockAudio } from '../cinematic/audio'
 
@@ -47,9 +47,9 @@ async function headStarts({ game, players, doubleOut, checkIn }) {
 
 function Rule({ label, children }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-      <span className="w-24 text-mute">{label}</span>
-      <div className="flex-1 basis-56">{children}</div>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 side:flex-nowrap side:gap-x-2">
+      <span className="w-24 side:w-15 side:text-sm text-mute">{label}</span>
+      <div className="flex-1 basis-56 side:min-w-0 side:text-sm side:[&>div]:flex-nowrap side:[&_button]:min-w-0 side:[&_button]:min-h-10 side:[&_button]:px-0.5 side:[&_button]:text-[0.8125rem]">{children}</div>
     </div>
   )
 }
@@ -133,25 +133,25 @@ export default function Play({ config, onStarted, onPhones }) {
 
   return (
     // wrap-reverse: on a narrow screen the setup (and Start) comes first.
-    <div className="flex-1 flex flex-wrap-reverse lg:flex-nowrap gap-8">
-      <section className="flex-[999_1_35rem] min-w-0 flex flex-col gap-4 short:gap-2">
+    <div className="flex-1 flex flex-wrap-reverse lg:flex-nowrap gap-8 side:gap-4">
+      <section className="flex-[999_1_35rem] side:flex-[0_0_16rem] min-w-0 flex flex-col gap-4 short:gap-2 side:gap-1.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="title">Tonight’s games</h1>
-          <Segmented label="Kind of game" value={menu} onChange={setMenu} options={[['darts', 'Darts'], ['party', 'Party games']]} className="w-52 mr-auto" />
+          <h1 className="title side:hidden">Tonight’s games</h1>
+          <Segmented label="Kind of game" value={menu} onChange={setMenu} options={[['darts', 'Darts'], ['party', 'Party games']]} className="w-52 mr-auto side:w-full" />
           {!IN_APP && <button type="button" className="btn" onClick={async () => setNoPhones(!await onPhones())}><Smartphone className="w-4 h-4" /> Play with phones</button>}
         </div>
         {noPhones && <p role="alert" className="font-semibold">Phones can’t connect right now. Restart the server, then try again.</p>}
         {menu === 'party' ? <PartyMenu game={game} onPick={pickGame} /> : GAMES.filter(([, items]) => !isPub(items[0][0])).map(([section, items]) => (
-          <div key={section} className="flex flex-col gap-2.5 short:gap-1.5"
+          <div key={section} className="flex flex-col gap-2.5 short:gap-1.5 side:gap-1"
             style={{ flexGrow: Math.ceil(items.length / 3), maxHeight: `${4 + 9 * Math.ceil(items.length / 3)}rem` }}>
-            <h2 className="text-lg font-semibold text-mute border-b-2 border-dashed border-line pb-1.5">{section}</h2>
+            <h2 className="text-lg font-semibold text-mute border-b-2 border-dashed border-line pb-1.5 side:text-sm side:border-0 side:pb-0 side:leading-tight">{section}</h2>
             <div className="flex-1 grid auto-rows-fr grid-cols-[repeat(auto-fill,minmax(min(13.125rem,100%),1fr))] lg:grid-cols-3 gap-2 short:gap-1.5">
               {items.map(([id, desc]) => (
                 <button key={id} type="button" onClick={() => pickGame(id)} aria-pressed={game === id}
-                  className={`text-left min-h-[4.75rem] short:min-h-0 px-3.5 py-2.5 short:py-1 rounded-md border transition-colors ${
+                  className={`text-left min-h-[4.75rem] short:min-h-0 px-3.5 py-2.5 short:py-1 side:px-2 side:min-h-11 rounded-md border transition-colors ${
                     game === id ? 'bg-sisal border-sisal text-ink' : 'border-line hover:border-mute'}`}>
-                  <span className="block heading">{id}</span>
-                  <span className="block text-[0.9375rem] leading-tight short:text-sm short:leading-tight">{desc}</span>
+                  <span className="block heading side:text-lg side:leading-none">{id}</span>
+                  <span className="block text-[0.9375rem] leading-tight short:text-sm short:leading-tight side:hidden">{desc}</span>
                 </button>
               ))}
             </div>
@@ -160,28 +160,28 @@ export default function Play({ config, onStarted, onPhones }) {
       </section>
 
       <section aria-label="Players and rules"
-        className="flex-[1_1_25rem] lg:flex-[0_0_32rem] min-w-0 self-end lg:self-start rounded-lg bg-panel p-5 sm:p-6 short:p-4 flex flex-col gap-5 short:gap-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <h2 className="font-score font-bold text-[2.125rem] leading-none">{game}</h2>
-          <label className="flex items-center gap-2 text-mute">
-            Arena
-            <select value={setup.venue} onChange={(e) => set({ venue: e.target.value })} className="field text-sisal">
+        className="flex-[1_1_25rem] lg:flex-[0_0_32rem] min-w-0 self-end lg:self-start rounded-lg bg-panel p-5 sm:p-6 short:p-4 flex flex-col gap-5 short:gap-3.5 side:flex-1 side:p-3 side:grid side:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] side:content-start side:gap-x-4 side:gap-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 side:row-start-1 side:col-start-1 side:flex-nowrap">
+          <h2 className="font-score font-bold text-[2.125rem] leading-none side:text-2xl side:leading-none">{game}</h2>
+          <label className="flex items-center gap-2 text-mute min-w-0">
+            <span className="side:sr-only">Arena</span>
+            <select value={setup.venue} onChange={(e) => set({ venue: e.target.value })} className="field text-sisal min-w-0">
               {VENUES.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
             </select>
           </label>
         </div>
 
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2 side:gap-1 side:row-start-2 side:col-start-1 side:row-span-5">
           {players.map((p, i) => (
-            <div key={i} className="flex items-center gap-3 rounded-md bg-baize p-2">
+            <div key={i} className="flex items-center gap-3 rounded-md bg-baize p-2 side:gap-1.5 side:py-0.5 side:pl-1.5 side:pr-1">
               <AvatarPicker selectedId={p.avatar} playerName={p.name} onChange={(id) => pickAvatar(i, id)} />
-              <div className="flex-1 min-w-0 flex flex-wrap gap-2">
+              <div className="flex-1 min-w-0 flex flex-wrap gap-2 side:gap-1">
                 <input value={p.name} onChange={(e) => setPlayer(i, { name: e.target.value })}
-                  aria-label={`Name of player ${i + 1}`} className="field flex-[1_1_7.5rem] font-semibold" />
+                  aria-label={`Name of player ${i + 1}`} className="field flex-[1_1_7.5rem] side:flex-[1.1_1_3.5rem] side:min-w-0 side:px-1.5 font-semibold" />
                 <select value={p.is_ai ? p.ai_level : 'Human'} aria-label={`Who plays as ${p.name}`}
                   onChange={(e) => setPlayer(i, e.target.value === 'Human'
                     ? { is_ai: false } : { is_ai: true, ai_level: e.target.value })}
-                  className="field flex-[1_1_7.5rem]">
+                  className="field flex-[1_1_7.5rem] side:flex-[1_1_3.5rem] side:min-w-0 side:px-1">
                   <option value="Human">Human</option>
                   <option value="Beginner">AI, Beginner</option>
                   <option value="Semi Pro">AI, Semi Pro</option>
@@ -209,7 +209,7 @@ export default function Play({ config, onStarted, onPhones }) {
               </div>
               {players.length > 1 && (
                 <button type="button" onClick={() => set({ players: players.filter((_, j) => j !== i) })}
-                  aria-label={`Remove ${p.name}`} className="w-11 h-11 shrink-0 flex items-center justify-center text-mute hover:text-sisal">
+                  aria-label={`Remove ${p.name}`} className="w-11 h-11 side:w-8 shrink-0 flex items-center justify-center text-mute hover:text-sisal">
                   <X className="w-5 h-5" />
                 </button>
               )}
@@ -222,7 +222,7 @@ export default function Play({ config, onStarted, onPhones }) {
           )}
         </div>
 
-        <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-2.5 side:gap-1.5 side:row-start-2 side:col-start-2">
           {isX01 && (
             <>
               <Rule label="Start on">
@@ -281,8 +281,9 @@ export default function Play({ config, onStarted, onPhones }) {
           )}
         </div>
 
-        {handicapped && <p className="text-mute">Weaker players get a head start, worked out from everyone’s own darts, so anyone can win.</p>}
-        {NOTES[game] && <p className="text-mute">{NOTES[game]}</p>}
+        {handicapped && <p className="text-mute side:col-start-2 side:text-sm">Weaker players get a head start, worked out from everyone’s own darts, so anyone can win.</p>}
+        {NOTES[game] && <p className="text-mute side:col-start-2 side:text-sm">{NOTES[game]}</p>}
+        {party && <p className="hidden side:block side:col-start-2 side:text-sm text-mute">{PITCH[game]}</p>}
         {IN_APP ? null : config.source === 'arcade' ? (
           <p className="text-mute">Arcade mode: throw with the mouse here, or join on a phone and throw there. Nothing here counts towards your real results.</p>
         ) : config.source !== 'autodarts' && config.cameras_present === false && (
@@ -290,11 +291,11 @@ export default function Play({ config, onStarted, onPhones }) {
         )}
 
         {/* In reach on a small laptop, where the rules can run off the screen. */}
-        <div className="sticky bottom-0 bg-panel -my-3 py-3 grid">
-          <button type="button" onClick={start} disabled={busy || !!problem} className="btn-go">Start {game}</button>
+        <div className="sticky bottom-0 bg-panel -my-3 py-3 grid side:static side:m-0 side:p-0 side:row-start-1 side:col-start-2">
+          <button type="button" onClick={start} disabled={busy || !!problem} className="btn-go side:min-h-11 side:py-0">Start {game}</button>
         </div>
         {(problem || failed) && (
-          <p role="status" className="font-semibold">
+          <p role="status" className="font-semibold side:col-start-2">
             {problem || `The game didn’t start. ${IN_APP ? 'Try again.' : 'Check the server is running, then try again.'}`}
           </p>
         )}

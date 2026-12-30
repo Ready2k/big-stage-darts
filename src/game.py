@@ -500,14 +500,15 @@ class X01Game(Corrections):
         if p.legs >= self.legs_to_win:
             p.sets += 1
             set_won = True
-            self.legs_drawn = 0
-            for q in self.players:
-                q.legs = 0
             if p.sets >= self.sets_to_win:
+                # The legs stay as they are, for the result.
                 self.winner = p
                 match_won = True
                 self.message = f"{p.name} wins the match!"
                 return set_won, match_won
+            self.legs_drawn = 0
+            for q in self.players:
+                q.legs = 0
             self.message = f"{p.name} wins the set"
         else:
             self.message = f"{p.name} wins the leg"

@@ -15,13 +15,13 @@ const ART = { 'Crazy Golf': <SleepingDog />, 'The Cellar Job': <Safe />, 'Barrel
 
 export default function PartyMenu({ game, onPick }) {
   return (
-    <div className="flex-1 grid sm:grid-cols-2 auto-rows-fr gap-3 max-h-[44rem]">
+    <div className="flex-1 grid sm:grid-cols-2 auto-rows-fr gap-3 max-h-[44rem] side:gap-1.5">
       {GAMES.find(([section]) => section === 'Party games')[1].map(([id]) => (
         <button key={id} type="button" onClick={() => onPick(id)} aria-pressed={game === id}
-          className={`text-left p-5 short:p-3.5 rounded-md border transition-colors flex flex-col justify-end gap-2 short:gap-1 ${game === id ? 'bg-sisal border-sisal text-ink' : 'border-line hover:border-mute'}`}>
-          <svg viewBox="-34 -30 68 56" aria-hidden="true" className="w-32 short:w-20">{ART[id]}</svg>
-          <span className="font-score font-bold text-4xl leading-none short:text-3xl short:leading-none">{id}</span>
-          <span className="text-lg leading-snug short:text-base short:leading-tight">{PITCH[id]}</span>
+          className={`text-left p-5 short:p-3.5 side:p-2 rounded-md border transition-colors flex flex-col justify-end gap-2 short:gap-1 ${game === id ? 'bg-sisal border-sisal text-ink' : 'border-line hover:border-mute'}`}>
+          <svg viewBox="-34 -30 68 56" aria-hidden="true" className="w-32 short:w-20 side:w-16">{ART[id]}</svg>
+          <span className="font-score font-bold text-4xl leading-none short:text-3xl short:leading-none side:text-xl side:leading-none">{id}</span>
+          <span className="text-lg leading-snug short:text-base short:leading-tight side:hidden">{PITCH[id]}</span>
         </button>
       ))}
     </div>

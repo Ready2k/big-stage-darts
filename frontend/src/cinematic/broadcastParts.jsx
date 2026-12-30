@@ -136,7 +136,7 @@ export function Panel({ pl, score, sub, legs = 0, legsToWin = 1, sets = 0, setsT
       <div className="flex sm:flex-col items-center gap-2 sm:gap-1 shrink-0">
         <div className="font-score font-bold text-5xl sm:text-7xl @max-2xs:text-5xl leading-[0.85] tabular-nums">{score}</div>
         {legsToWin > 1 && (
-          <div className="flex gap-1" role="img" aria-label={`${legs} of ${legsToWin} legs`}>
+          <div className="cin-legs flex gap-1" role="img" aria-label={`${legs} of ${legsToWin} legs`}>
             {Array.from({ length: legsToWin }, (_, k) => (
               <span key={k} className={`w-2.5 h-2.5 rounded-full border-2 border-current ${k < legs ? 'bg-current cin-land' : ''}`} />
             ))}
@@ -430,6 +430,8 @@ export const CSS = `
   .cin-side-right { right:calc(var(--edge) + 1.5rem); }
   .cin-panels { position:absolute; inset:auto 0 0; justify-content:space-between; padding:0 var(--edge) .75rem; }
   .cin-panels > * { flex:none; width:calc(var(--side) - var(--edge)); margin:0; }
+  .cin-legs { gap:.375rem; margin-top:.375rem; }
+  .cin-legs > span { width:1rem; height:1rem; }
   .cin-pile { left:auto; flex-direction:column; gap:.375rem; }
   .cin-pile > section > div { padding-block:.25rem; }
   .cin-pile > section:not([aria-current]) .cin-slots { display:none; }

@@ -48,7 +48,7 @@ import EndGame from '../components/EndGame'
 import CorrectBar from '../components/CorrectBar'
 import { useBoardInput } from '../hooks/useBoardInput'
 import { useReaction } from '../hooks/useReaction'
-import { analyzeCheckoutAttempt, bullText, checkoutText, dartsPulled, gameTitle, hasModeBoard, SETTLED, isDraw, lastThrower, leftToGo, legNews, legWinner, limitSoon, panelScore, panelSub, step, winStats } from '../gameInfo'
+import { analyzeCheckoutAttempt, bullText, checkoutText, dartsPulled, gameTitle, hasModeBoard, SETTLED, isDraw, lastThrower, leftToGo, legNews, legWinner, limitSoon, matchScore, panelScore, panelSub, step, winStats } from '../gameInfo'
 
 // How a leg was won without a finish.
 
@@ -278,7 +278,7 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
     }
     if (celebration === 'reel') return show.play('reel', { venue, players: cinPlayers, winner, moments })
     return show.play('final', {
-      venue, players: cinPlayers, winner, title: `${p.name} wins`.toUpperCase(), stats: winStats(game, p).slice(0, 4),
+      venue, players: cinPlayers, winner, title: `${p.name} wins`.toUpperCase(), stats: [...matchScore(game), ...winStats(game, p)].slice(0, 4),
       final: !!game.tour?.final, brief: p.is_ai || walkLength() !== 'full',
     })
   })
@@ -783,11 +783,13 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
         )}
         {live && !game.over && (
           <>
-            <button type="button" className="btn" onClick={input.undo}><Undo2 className="w-4 h-4" /> <span>Undo<span className="cin-word"> dart</span></span></button>
-            <button type="button" className={`btn ${input.correcting ? 'bg-sisal border-sisal text-ink' : ''}`}
-              disabled={!input.canCorrect} onClick={input.toggleCorrect} aria-pressed={input.correcting}>
-              <span>{input.correcting ? 'Cancel' : 'Correct'}<span className="cin-word">{input.correcting ? ' correction' : ' a dart'}</span></span>
-            </button>
+            {input.mayFix && <>
+              <button type="button" className="btn" onClick={input.undo}><Undo2 className="w-4 h-4" /> <span>Undo<span className="cin-word"> dart</span></span></button>
+              <button type="button" className={`btn ${input.correcting ? 'bg-sisal border-sisal text-ink' : ''}`}
+                disabled={!input.canCorrect} onClick={input.toggleCorrect} aria-pressed={input.correcting}>
+                <span>{input.correcting ? 'Cancel' : 'Correct'}<span className="cin-word">{input.correcting ? ' correction' : ' a dart'}</span></span>
+              </button>
+            </>}
             <button type="button" onClick={togglePause} className="btn px-3" aria-label={paused ? 'Resume' : 'Pause'}>
               {paused ? <Play className="w-5 h-5" /> : <Pause className="w-5 h-5" />}
             </button>

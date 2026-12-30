@@ -25,6 +25,8 @@
 
 /* A laptop with little height to spare, so menus tighten up instead of scrolling. */
 @custom-variant short (@media (min-width: 64rem) and (max-height: 46rem));
+/* An iPhone on its side, in the app: 1040 x 480. Menus must fit it without scrolling. */
+@custom-variant side (@media (min-width: 64rem) and (max-height: 37rem));
 
 @layer base {
   /* Everything is sized in rem, so the whole app grows with the window from about

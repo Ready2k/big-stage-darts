@@ -79,6 +79,7 @@ final class PackedFiles: NSObject, WKURLSchemeHandler {
 final class Keeper: NSObject, WKScriptMessageHandlerWithReply, WKScriptMessageHandler, WKNavigationDelegate {
     private let folder = URL.applicationSupportDirectory.appendingPathComponent("saved").standardizedFileURL
     private let buzz = UIImpactFeedbackGenerator(style: .medium)
+    private let tick = UIImpactFeedbackGenerator(style: .light)
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
         guard let body = message.body as? [String: Any] else { return (nil, "not a request") }
@@ -114,12 +115,12 @@ final class Keeper: NSObject, WKScriptMessageHandlerWithReply, WKScriptMessageHa
         try text.write(to: file, atomically: true, encoding: .utf8)
     }
 
-    /// A dart leaves the hand, or the phone is to be used the other way round.
+    /// A dart is let go cleanly or lands, or the phone is to be used the other way round.
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         if message.name == "turn" {
             Turner.turn(sideways: message.body as? String == "sideways", in: message.webView)
         } else {
-            buzz.impactOccurred()
+            (message.body as? String == "light" ? tick : buzz).impactOccurred()
         }
     }
 
