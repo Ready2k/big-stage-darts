@@ -160,7 +160,8 @@ because it lines up the cameras far better than our own version does.
 
 Big Stage Darts can also read the cameras by itself. Treat that as an experiment, for people
 who like to tinker. Only one program can use the cameras at a time, so close Autodarts
-before you try it.
+before you try it. (`./start.sh --compare` tries both together, to see which reads the darts
+better. It only works if your computer lets two programs share the cameras.)
 
 1. Install and open [Autodarts Desktop](https://autodarts.com/downloads), sign in with an
    Autodarts account and create a board.

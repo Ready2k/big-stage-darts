@@ -57,3 +57,6 @@ frontend/dist-phone/
 
 # Arcade mode (./start.sh --demo) saves here, apart from real matches
 /arcade/
+
+# Our cameras next to Autodarts (./start.sh --compare), with pictures of the room
+/comparison/

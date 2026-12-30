@@ -25,6 +25,7 @@ import Match from './screens/Match'
 import Tour from './screens/Tour'
 import Cups from './screens/Cups'
 import Stats from './screens/Stats'
+import CompareBar from './components/CompareBar'
 import Coach from './screens/Coach'
 import Practice from './screens/Practice'
 import PubMatch from './screens/PubMatch'
@@ -314,6 +315,7 @@ function App() {
 
       {demoScript && <CinematicDemo script={demoScript} onExit={() => setDemoScript(null)} />}
       <GearToast game={uiGame} />
+      {game?.compare && <CompareBar key={game.compare.visit} compare={game.compare} />}
       <JibeBubble jibe={party?.jibe} spoken={party?.rules.jibes === 'spoken'} game={onMatch ? uiGame : null} avatars={avatars} />
       {hasGame(uiGame) && uiGame.review && <ReviewDialog game={uiGame} />}
     </>

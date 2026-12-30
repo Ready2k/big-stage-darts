@@ -27,6 +27,7 @@ import leaderboard
 import player_stats
 import ai
 import autodarts_adapter
+import compare
 import coach
 import ratings
 import throws
@@ -66,6 +67,8 @@ AUTODARTS_URL = os.environ.get(
 
 if arcade.ON:
     DETECTION_SOURCE = "arcade"     # nothing watches a board
+elif compare.ON:
+    DETECTION_SOURCE = "native"     # Autodarts only listens in
 
 # Module-level handle so /api/config can cancel/restart the task without a restart.
 _autodarts_task = None
@@ -184,6 +187,8 @@ async def lifespan(app):
     if DETECTION_SOURCE == "autodarts":
         print(f"[server] detection source = autodarts ({AUTODARTS_URL})")
         _autodarts_task = asyncio.create_task(autodarts_adapter.run(AUTODARTS_URL))
+    elif compare.ON:
+        _autodarts_task = asyncio.create_task(compare.listen(AUTODARTS_URL))
     try:
         yield
     finally:
@@ -342,6 +347,8 @@ async def set_config_endpoint(request: Request):
     global DETECTION_SOURCE, AUTODARTS_URL, _autodarts_task
     if arcade.ON:
         raise HTTPException(409, "Arcade mode doesn’t use a board.")
+    if compare.ON:
+        raise HTTPException(409, "Start without --compare to change this.")
     data = await _json_object(request)
     new_source = str(data.get("source", DETECTION_SOURCE)).lower()
     new_url = str(data.get("autodarts_url", AUTODARTS_URL)).strip()
@@ -931,6 +938,15 @@ async def answer_cameras(request: Request):
     if answer not in ("retry", "go_on"):
         raise HTTPException(400, "answer must be retry or go_on")
     detect.answer_cameras(answer)
+    return {"ok": True}
+
+@app.post("/api/compare/answer")
+async def compare_answer(request: Request):
+    """Comparing with Autodarts: who read dart `n` of this visit right, {n, right:
+    "ours"|"autodarts"|"neither"}."""
+    data = await _json_object(request)
+    if not compare.ON or not isinstance(data.get("n"), int) or not compare.session.answer(data["n"], data.get("right")):
+        raise HTTPException(409, "There is nothing to say about that dart.")
     return {"ok": True}
 
 @app.post("/api/event/align")

@@ -29,6 +29,7 @@ All application Python lives in **`src/`** (a flat module set — `import detect
                                          # (runs `npm install` first when package-lock.json is newer)
 ./start.sh --production                  # same, but serve an optimised frontend build
 ./start.sh --demo                        # arcade mode: throw on the screen, no cameras (see "Arcade mode")
+./start.sh --compare                     # our cameras next to Autodarts, on the same throws (see "Doing without Autodarts")
 start.bat / stop.bat                     # the same on Windows (see "Windows" below)
 ./stop.sh                                # stop all app processes (SIGTERM, then SIGKILL after 8s)
 
@@ -63,6 +64,7 @@ python3 tests/test_highlights.py         # which visits the highlights show, in 
 python3 tests/test_board_wires.py        # lining the cameras up from the board's wires, on made-up pictures (tests/fake_board.py)
 python3 tests/test_dart_fit.py            # whole darts in 3D: hidden, touching, nudged, a hand; a few made-up visits (30 s)
 python3 tests/test_cameras_ready.py      # a match waits for our own cameras and an empty board (100 s)
+python3 tests/test_compare.py            # our cameras next to Autodarts: pairing the readings, the count
 python3 tests/test_consensus.py          # multi-dart cross-camera tip clustering
 python3 tests/test_line_tips.py          # shaft-line intersection tip localisation
 python3 tests/test_autodarts_adapter.py  # Autodarts adapter notation + event parsing
@@ -240,6 +242,7 @@ James asked for it on 2026-12-27, to play away from the oche: a hand throws dart
 | `debug_recordings/` | One folder per match started with debug recording on (git-ignored) |
 | `match_history.json` | Completed matches (winner, players, legs/sets, averages) |
 | `arcade/` | Arcade mode's own copies of these files (git-ignored) |
+| `comparison/` | Our readings beside Autodarts', with pictures (git-ignored) |
 | `throws/` | One file per match with every dart (git-ignored: personal records, public repo) |
 | `logs/darts_<ts>.log` | Per-session log — `detect._setup_logging()` tees **both** stdout and stderr here. Installed at `server.py` import so it captures everything (incl. import-time crashes) regardless of launch path; idempotent. Each restart prunes old sessions to the newest `LOG_KEEP` (default 10). |
 | `darts.log` | Symlink to the newest `logs/darts_<ts>.log` (stable name read by the debug-snapshot endpoint and humans). |
@@ -362,7 +365,10 @@ James's goal (2026-12-30): "i want to replace autodarts as a dependancy - when w
 - **Third match**: the first two darts were missed, because they landed before the cameras were ready. The match now waits.
 - **Fourth match**, the first one on code that wasn't fixed on its own recording: 61 darts thrown, 61 scored, none extra, none corrected by James ("working well"). Checked on a picture of every dart (`live4-2026-12-30/`); one or two sat so close to a wire that the pictures don't settle them.
 - `play.py <folder> <from> <to>` plays a stretch of a recording through the finder. Start it where the board is empty with no hand in the picture, or everything after it is wrong.
-- **Still missing**: thrown darts next to Autodarts' answers, and darts or light other than James's. Next: both on the same throws.
+- **Comparing on the same throws** (`compare.py`, `./start.sh --compare`; `python3 src/compare.py` prints the result). Our cameras score as usual, `listen()` follows Autodarts beside them and never touches the game. When they differ, `CompareBar.jsx` asks what the dart is; that answer is the truth. The buttons don't say whose reading is whose, though the match screen shows ours. Our side is logged at the top of `score_still()`, so also darts the game doesn't count. If both are wrong in the same way nobody is asked, but the pictures are kept.
+  - **Not known yet: whether both can use the cameras at once on James's Mac.** Autodarts' own guide says other apps can't while its board is running. If Autodarts sees none of the first two darts, the bar says so and those visits don't count. Then: read the pictures from Autodarts' own stream, or let both read the same darts in turn.
+  - How many darts: about 300 without a dart's difference between them show, with 95% confidence, that ours gets at most 1 more in 100 wrong; 100 darts only 3 in 100. Tried only with a made-up Autodarts so far.
+- **Still missing**: that comparison, and darts or light other than James's.
 
 ## Darts Vision Debugging
 

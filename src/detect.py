@@ -21,6 +21,7 @@ import cv2
 import numpy as np
 
 import arcade
+import compare
 import board_wires
 import dart_fit
 import dartboard
@@ -209,6 +210,8 @@ def game_state():
         d["awaiting_clear"] = STATUS["awaiting_clear"]
         d["cameras"] = STATUS.get("cameras")
         d["paused"] = STATUS.get("paused", False)
+        if compare.ON:
+            d["compare"] = compare.session.state()
         if STATUS.get("autodarts") is not None:
             d["autodarts"] = STATUS["autodarts"]
     return d
@@ -1844,6 +1847,11 @@ def score_still(st, events, game, game_lock, *, emit=None, say=None):
     emit = emit or (lambda *a, **k: None)
     say = say or (lambda *a, **k: None)
     for kind, what in events:
+        if compare.ON and kind == "clear":
+            compare.session.our_clear()
+        elif compare.ON and kind != "unsure":       # whether the game counts it or not
+            place = float(what.tip[0]), float(what.tip[1])
+            compare.session.our_dart(dartboard.score_detail(*place).label, *place)
         if kind == "unsure":
             print(f"    Something in front of the board that isn't a dart it can place ({what} px)")
             emit("unsure", left=what)
@@ -2162,6 +2170,8 @@ def _run_detection(event_queue):
                 fg_by_cam[reader.index] = fg
                 max_fg = max(max_fg, fg)
 
+            if compare.ON:
+                compare.session.frames = frames_by_cam
             # Persist the raw camera inputs (throttled) for offline replay/debugging.
             dbg.raw_frames(frames_by_cam)
 
