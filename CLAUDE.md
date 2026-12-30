@@ -307,6 +307,7 @@ Everything is free and stays on this computer: no text goes to a voice service. 
 - **Queue**: one line at a time; droppable lines expire after `ttl` (3 s default), `priority` ones never; `tag` replaces a waiting line with the same tag. `sound.remark()` is for the mate: it waits for the score and allows one remark a visit, first come first served, so effects that matter most must run first in `CinematicGame.jsx`.
 - **Words said wrongly**: spell them as they sound in `asSpoken()` (`voices.js`; "oche" was read as "osh"). It covers every voice, live or recorded; the screen keeps the real spelling. Then run `make_caller_pack.py`.
 - **SSML**: only `<break>` splits a line; the first `rate`/`pitch`/`emphasis` in a segment applies to all of it. Plain text plus a `delivery` is preferred.
+- **The score call** is made in `App.jsx` (`callVisit()`) the moment a visit's last dart lands. The game state often changes again while that dart is still flying (our cameras start waiting for the take-out 0.1 s later); that must update the dart in the air (`flying`), never throw it again. It used to, and then every score a person threw on our cameras went uncalled, which James noticed with a bust (2026-12-30).
 - **Finishes** (`hooks/useFinishCall.js`, both match views): "Sam. You require ninety-seven. Triple nineteen, double twenty." as a visit starts, then the new route after each dart. Not for computer players; localStorage `callFinish`. It replaces the player's introduction. `checkout.py` picks routes by a cost per dart (favourite doubles, big trebles), since they're read aloud.
 - **Support** (`support.js`, `hooks/useSupport.js`): encouragement for people, never the computer, by chance and never two visits running. The Commentary setting turns off every line from `commentary.js`.
 - The default is `kokoro:bm_george` when nothing was ever picked; a voice picked in Settings before stays.
@@ -359,8 +360,9 @@ James's goal (2026-12-30): "i want to replace autodarts as a dependancy - when w
 - **First live visit**: third dart wrong, since fixed, right on its recording (`live-2026-12-30/`).
 - **First whole match**: 44 of 47 darts scored, three missed without a word. James: "autodarts is much better, we can do this and get it as good - feel free to update/change all code as needed". After the fixes its recording gives all 47, none extra, every tip on the dart's point as far as the pictures show (`live2-2026-12-30/`, answers in `truth.txt`). The fixes were made on that recording, so a new match says more.
 - **Third match**: the first two darts were missed, because they landed before the cameras were ready. The match now waits.
+- **Fourth match**, the first one on code that wasn't fixed on its own recording: 61 darts thrown, 61 scored, none extra, none corrected by James ("working well"). Checked on a picture of every dart (`live4-2026-12-30/`); one or two sat so close to a wire that the pictures don't settle them.
 - `play.py <folder> <from> <to>` plays a stretch of a recording through the finder. Start it where the board is empty with no hand in the picture, or everything after it is wrong.
-- **Still missing**: thrown darts next to Autodarts' answers, and darts or light other than James's. Next: another match on our cameras, then both on the same throws.
+- **Still missing**: thrown darts next to Autodarts' answers, and darts or light other than James's. Next: both on the same throws.
 
 ## Darts Vision Debugging
 

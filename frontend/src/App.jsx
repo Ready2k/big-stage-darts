@@ -35,6 +35,29 @@ const NAV = [['play', 'Play'], ['tour', 'Tour'], ['cups', 'Cups'], ['stats', 'St
 
 const hasGame = (g) => g && g.running !== false && Array.isArray(g.players)
 
+// The caller's word on a visit once its last dart is in the board. `before` is
+// the game without that dart.
+function callVisit(game, before) {
+  const visit = game.display_turn || game.turn || []
+  // The visit is over once `turn` is empty; display_turn still has its darts.
+  if (before.bull || game.turn?.length !== 0 || !visit.length) return   // the bull: useLimitCalls has the words
+  const total = visit.reduce((sum, d) => sum + (d.points || 0), 0)
+  const bust = game.message?.includes('BUST') ?? false
+  const legWon = game.message?.includes('wins') ?? false
+  if ((game.mode ?? 'X01') === 'X01') {
+    // In X01 the visit total IS the score, so call it out.
+    const call = visitCall(total, { bust, legWon })
+    if (legWon) sound.cheer(true)
+    else if (total >= 100 && !bust) sound.cheer(false)
+    sound.say(call.text, { delivery: call.delivery, priority: legWon })
+  } else if (!game.practice && !game.pub && (legWon || game.over)) {
+    // Other modes: the dart face-values aren't the score, so never read the
+    // total out — only celebrate the game shot.
+    sound.cheer(true)
+    sound.say(GAME_SHOT.text, { delivery: GAME_SHOT.delivery, priority: true })
+  }
+}
+
 function App() {
   const [screen, setScreen] = useState('play')   // play | tour | cups | stats | coach | settings | match | lobby
   const game = useGame()
@@ -57,8 +80,8 @@ function App() {
     if (on) { unlockAudio(); sound.setEnabled(true) }
   }
 
-  const { animState, currentDart, triggerThrow, triggerWalkOn } = useThrowAnimation()
-  const pendingAnnouncement = useRef(null)
+  const { animState, triggerThrow, triggerWalkOn } = useThrowAnimation()
+  const flying = useRef(null)   // { game } of the dart in the air; `game` is the newest state
 
   const launchDemo = useCallback(() => {
     unlockAudio()
@@ -94,59 +117,41 @@ function App() {
     const prevSeq = displayedGame.dart_seq ?? 0
     const nextSeq = game.dart_seq ?? 0
 
-    if (nextSeq > prevSeq) {
+    if (nextSeq > prevSeq && flying.current?.game.dart_seq === nextSeq) {
+      // The dart is still in the air and something else changed, such as our
+      // cameras now waiting for the take-out. Throwing it again would lose its call.
+      flying.current.game = game
+    } else if (nextSeq > prevSeq) {
       // New dart — get it from display_turn (handles the 3rd-dart reset case)
       const dispTurn = game.display_turn || game.turn || []
       const newDart = dispTurn[dispTurn.length - 1]
-      // Capture game in a const so the closure below always sees this snapshot
-      const capturedGame = game
-
-      // Compute visit-total announcement when this dart ends the visit.
-      // turn resets to [] in the backend on turn completion, so an empty turn
-      // with a non-empty display_turn means the visit just finished.
-      const turnOver = (capturedGame.turn?.length ?? 1) === 0
-      const isX01 = (capturedGame.mode ?? 'X01') === 'X01'
-      if (displayedGame.bull) {
-        pendingAnnouncement.current = null   // not a score: useLimitCalls has the words
-      } else if (turnOver && dispTurn.length > 0) {
-        const visitTotal = dispTurn.reduce((sum, d) => sum + (d.points || 0), 0)
-        const isBust = capturedGame.message?.includes('BUST') ?? false
-        const isLegWon = capturedGame.message?.includes('wins') ?? false
-        if (isX01) {
-          // In X01 the visit total IS the score, so call it out.
-          pendingAnnouncement.current = {
-            ...visitCall(visitTotal, { bust: isBust, legWon: isLegWon }),
-            visitTotal,
-            legWon: isLegWon,
-          }
-        } else if (!capturedGame.practice && !capturedGame.pub && (isLegWon || capturedGame.over)) {
-          // Other modes: the dart face-values aren't the score, so never read
-          // the total out — only celebrate the game shot.
-          pendingAnnouncement.current = { ...GAME_SHOT, visitTotal: 0, legWon: true }
-        } else {
-          pendingAnnouncement.current = null
-        }
-      } else {
-        pendingAnnouncement.current = null
-      }
+      const flight = { game }
+      flying.current = flight
 
       setTimeout(() => {
-        if (!newDart) { setDisplayedGame(capturedGame); return }
+        if (!newDart) { flying.current = null; setDisplayedGame(flight.game); return }
         setAnimatingTurn(dispTurn)
         triggerThrow({
           dartResult: newDart,
           mode: 'detected',
           landed: isOwn(newDart.pos),
+          // Also called when the next dart or a change of player cuts the flight
+          // short, so the call belongs here and not to the animation's last step.
           onScored: () => {
+            if (flying.current === flight) flying.current = null
+            if (flight.undone) return
+            callVisit(flight.game, displayedGame)
             setAnimatingTurn(null)
-            setDisplayedGame(capturedGame)
+            setDisplayedGame(flight.game)
           },
         })
       }, 0)
     } else if (nextSeq < prevSeq) {
       // Undo or game reset
+      if (flying.current) flying.current.undone = true
       setTimeout(() => { setAnimatingTurn(null); setDisplayedGame(game) }, 0)
     } else if (game !== displayedGame) {
+      if (flying.current) flying.current.undone = true   // taken back before it landed
       // Same dart_seq but the game object changed — a non-dart state update such
       // as Killer numbers being assigned in the spin phase, or a config tweak.
       // No animation involved, so just sync it straight through.
@@ -173,18 +178,10 @@ function App() {
       else sound.whoosh()
     } else if (animState === ThrowState.IMPACT) {
       sound.thud()
-    } else if (animState === ThrowState.SCORING && currentDart) {
-      const ann = pendingAnnouncement.current
-      if (ann) {
-        pendingAnnouncement.current = null
-        if (ann.legWon) sound.cheer(true)
-        else if (ann.visitTotal >= 100) sound.cheer(false)
-        sound.say(ann.text, { delivery: ann.delivery, priority: ann.legWon })
-      }
     } else if (animState === ThrowState.CELEBRATING) {
       sound.cheer(true)
     }
-  }, [animState, currentDart])
+  }, [animState])
 
   const rememberAvatars = (avatars) => {
     const next = { ...avatarMap, ...avatars }
