@@ -1,32 +1,36 @@
 #!/usr/bin/env python3
 """
-Mesh-based camera alignment.
+Line up the cameras.
 
-For each camera, drag the 5 coloured handles to align the dartboard mesh
-overlay with the physical board visible in the feed. When the rings and
-segment numbers sit on the board, press Enter to confirm.
+For each camera the board's wires are found by themselves (board_wires.py) and
+the dartboard mesh is drawn over the picture. A person checks that the numbers
+are right, turns the mesh if they aren't, and confirms. If the board can't be
+found, the four handles can still be dragged onto it, which is much less exact.
 
-Run once from the web UI: Settings, Line up the cameras (this module has no standalone window)
-Then detect.py uses the saved alignment for scoring.
+Run from the web UI: Settings, Line up the cameras (this module has no standalone
+window). Then detect.py uses the saved alignment for scoring.
 
 Controls (per camera):
-  Left-drag  — move the nearest handle
+  A          — find the board again
+  T          — turn the mesh by two numbers (the colours rule out one)
+  Left-drag  — move the nearest handle (by hand from then on)
   Enter      — confirm this camera
-  R          — reset handles to auto-detected position
-  Q / Esc    — quit without saving
+  R          — reset the handles to the middle
 """
 
 import math
 import json
 import time
 import threading
+from collections import deque
 from pathlib import Path
 
 import cv2
 import numpy as np
 
 import dartboard
-import auto_calibrate
+import board_wires
+import lineup
 
 CAMERAS  = [0, 1, 2]
 LABELS   = {0: "Darts Cam 0", 1: "Darts Cam 1", 2: "Darts Cam 2"}
@@ -98,32 +102,21 @@ class CameraReader:
 
 # ── Mesh drawing ──────────────────────────────────────────────────────────────
 
-def _canonical_to_display(cx, cy, H_c2cam, sx, sy):
-    """Transform a canonical (cx,cy) to display pixel via H_c2cam."""
-    pt  = np.array([[[float(cx), float(cy)]]], dtype=np.float32)
-    cam = cv2.perspectiveTransform(pt, H_c2cam).reshape(2)
-    return (int(cam[0] * sx), int(cam[1] * sy))
+def _to_display(pts, H, sx, sy):
+    """Canonical points to whole display pixels, through line-up H."""
+    return np.round(lineup.to_picture(pts, H) * [sx, sy]).astype(np.int32)
 
 
-def _ring_poly(r_mm, H_c2cam, sx, sy, n=72):
-    """Return display-space polygon approximating a ring of radius r_mm."""
-    c     = float(CANONICAL_CENTRE)
-    scale = CANONICAL_RADIUS / dartboard.DOUBLE_OUT
-    pts   = []
-    for i in range(n):
-        a  = math.radians(i * 360 / n)
-        cx = c + r_mm * scale * math.sin(a)
-        cy = c - r_mm * scale * math.cos(a)
-        pts.append(_canonical_to_display(cx, cy, H_c2cam, sx, sy))
-    return np.array(pts, dtype=np.int32)
+def _on_board(r_mm, degrees):
+    """Canonical points r_mm from the bull, `degrees` clockwise from the 20."""
+    a = np.radians(degrees)
+    r = r_mm * CANONICAL_RADIUS / dartboard.DOUBLE_OUT
+    return np.stack(np.broadcast_arrays(CANONICAL_CENTRE + r * np.sin(a),
+                                        CANONICAL_CENTRE - r * np.cos(a)), -1)
 
 
-def draw_mesh(img, H_c2cam, sx, sy):
-    """Overlay the dartboard mesh on img using canonical→camera homography."""
-    c     = float(CANONICAL_CENTRE)
-    scale = CANONICAL_RADIUS / dartboard.DOUBLE_OUT
-
-    # Rings
+def draw_mesh(img, H, sx, sy):
+    """Overlay the dartboard mesh on img through line-up H (camera → canonical)."""
     for r_mm, col, thick in [
         (dartboard.DOUBLE_OUT, (80,  80, 220), 2),
         (dartboard.DOUBLE_IN,  (60,  60, 160), 1),
@@ -132,32 +125,20 @@ def draw_mesh(img, H_c2cam, sx, sy):
         (dartboard.BULLS_R,    (0,  200, 200), 2),
         (dartboard.BULL_R,     (0,  200, 200), 2),
     ]:
-        poly = _ring_poly(r_mm, H_c2cam, sx, sy)
-        cv2.polylines(img, [poly], True, col, thick)
+        cv2.polylines(img, [_to_display(_on_board(r_mm, np.arange(0, 360, 5)), H, sx, sy)], True, col, thick)
 
-    # Segment dividers (from bull to outer ring)
-    r_outer = dartboard.DOUBLE_OUT * scale
-    r_bull  = dartboard.BULL_R    * scale
+    # Wires between the numbers, in short pieces because a lens bends them
     for i in range(20):
-        a  = math.radians(i * 18 - 9)
-        ox = c + r_outer * math.sin(a)
-        oy = c - r_outer * math.cos(a)
-        bx = c + r_bull  * math.sin(a)
-        by = c - r_bull  * math.cos(a)
-        p1 = _canonical_to_display(bx, by, H_c2cam, sx, sy)
-        p2 = _canonical_to_display(ox, oy, H_c2cam, sx, sy)
-        cv2.line(img, p1, p2, (55, 55, 110), 1)
+        wire = _on_board(np.linspace(dartboard.BULLS_R, dartboard.DOUBLE_OUT, 12), 18 * i + 9)
+        cv2.polylines(img, [_to_display(wire, H, sx, sy)], False, (55, 55, 110), 1)
 
-    # Segment numbers
-    r_lbl = dartboard.DOUBLE_IN * scale * 0.82
+    # Each number in the middle of its segment
     for i, seg in enumerate(dartboard.SEGMENTS):
-        a  = math.radians(i * 18 + 9)
-        lx = c + r_lbl * math.sin(a)
-        ly = c - r_lbl * math.cos(a)
-        dx, dy = _canonical_to_display(lx, ly, H_c2cam, sx, sy)
+        dx, dy = map(int, _to_display([_on_board(133, 18 * i)], H, sx, sy)[0])
         if 0 <= dx < img.shape[1] and 0 <= dy < img.shape[0]:
-            cv2.putText(img, str(seg), (dx - 8, dy + 5),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.38, (170, 170, 170), 1)
+            for colour, thick in (((0, 0, 0), 3), ((0, 255, 255), 1)):
+                cv2.putText(img, str(seg), (dx - 8, dy + 5),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.5, colour, thick, cv2.LINE_AA)
 
 
 def draw_handles(img, ctrl_cam, sx, sy, drag_idx=None, labels=None, colours=None):
@@ -219,186 +200,151 @@ def auto_place_handles(frame):
     return center_handles(frame)
 
 
-def apply_auto_detect(state, frame, ctrl_canonical):
-    """Fit the board ellipse and snap the handles to it. Returns True on success."""
-    handles = auto_calibrate.auto_handles(frame, debug=True)
-    if handles is None:
-        print("    Auto-detect failed — drag the handles manually")
-        return False
-    state["ctrl_cam"] = handles
-    h1, h2 = compute_homographies(handles, ctrl_canonical)
-    if h1 is not None:
-        state["H_c2cam"], state["H_cam2c"] = h1, h2
-    print("    Auto-detected board — rotate the handles so the numbers line up")
-    return True
-
-
-def compute_homographies(ctrl_cam, ctrl_canonical):
-    """
-    Compute H_canonical→cam and H_cam→canonical from the 4 control points.
-    Both directions are computed via getPerspectiveTransform (not via matrix
-    inversion, which is numerically catastrophic for ill-conditioned layouts).
-    Returns (H_c2cam, H_cam2c) or (None, None) if points are degenerate.
-    """
+def by_hand(ctrl_cam, ctrl_canonical):
+    """The line-up four handles make, or None if they can't be a board."""
     try:
-        H_c2cam = cv2.getPerspectiveTransform(ctrl_canonical, ctrl_cam)
-        H_cam2c = cv2.getPerspectiveTransform(ctrl_cam, ctrl_canonical)
-        return H_c2cam, H_cam2c
+        H = cv2.getPerspectiveTransform(np.float32(ctrl_cam), np.float32(ctrl_canonical))
     except (cv2.error, np.linalg.LinAlgError):
-        return None, None
+        return None
+    ok = np.isfinite(H).all() and abs(np.linalg.det(H)) > 1e-9
+    return lineup.LineUp(H) if ok else None
 
 
 # ── Per-camera alignment session ──────────────────────────────────────────────
 
+def _status(H, failed):
+    if failed:
+        return "Board not found. Is it empty, lit and whole in the picture? Or drag the handles.", (60, 160, 255)
+    if H is None:
+        return "These handles can't be a board", (60, 160, 255)
+    if lineup.lens_of(H) is None:
+        return "Lined up by hand: Find the board is far more exact", (60, 160, 255)
+    good = H.error_mm <= board_wires.GOOD
+    word = "good" if good else "fair" if H.error_mm <= board_wires.FAIR else "poor, try again with more even light"
+    return f"Found the wires, {H.error_mm:.1f} mm off: {word}. Are the numbers right?", (120, 255, 120) if good else (60, 220, 255)
+
+
 def stream_frames(event_queue):
     print("Darts mesh alignment starting in Web UI...")
-    
-    existing = {}
-    if OUT_FILE.exists():
-        try:
-            data = json.loads(OUT_FILE.read_text())
-            existing = {int(k): v for k, v in data.items()}
-        except Exception:
-            pass
+    try:
+        existing = lineup.load(OUT_FILE)
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
+        print(f"    alignment.json can't be read ({e}): starting afresh")
+        existing = {}
+    saved = {str(k): lineup.dump(H) for k, H in existing.items()}
 
     readers = [CameraReader(i).start() for i in CAMERAS]
-    time.sleep(1.0)
-    
-    saved = {str(k): v for k, v in existing.items()}
+    try:
+        time.sleep(1.0)
+        for reader in readers:
+            yield from _one_camera(reader, existing.get(reader.index), saved, event_queue)
+    finally:
+        for r in readers:
+            r.stop()
 
-    for reader in readers:
-        cam_idx = reader.index
-        ctrl_canonical, ctrl_labels, ctrl_colours = _cam_ctrl(cam_idx)
-        
-        frame = None
-        for _ in range(60):
-            frame = reader.get_frame()
-            if frame is not None:
-                break
-            time.sleep(0.05)
-            
-        if frame is None:
-            continue
-
-        ctrl_cam = None
-        if existing.get(cam_idx) is not None:
-            try:
-                H_existing = np.array(existing[cam_idx], dtype=np.float64)
-                H_c2cam_init = np.linalg.inv(H_existing)
-                pts = cv2.perspectiveTransform(
-                    ctrl_canonical.reshape(-1, 1, 2), H_c2cam_init.astype(np.float32)
-                ).reshape(-1, 2)
-                h, w = frame.shape[:2]
-                if (pts[:, 0].min() > -w * 0.3 and pts[:, 0].max() < w * 1.3 and
-                        pts[:, 1].min() > -h * 0.3 and pts[:, 1].max() < h * 1.3):
-                    ctrl_cam = pts.astype(np.float32)
-            except Exception:
-                pass
-                
-        if ctrl_cam is None:
-            ctrl_cam = auto_place_handles(frame)
-
-        H_c2cam, H_cam2c = compute_homographies(ctrl_cam, ctrl_canonical)
-        label = LABELS.get(cam_idx, f"Camera {cam_idx}")
-
-        state = {"drag_idx": None, "ctrl_cam": ctrl_cam, "H_c2cam": H_c2cam, "H_cam2c": H_cam2c}
-        
-        confirmed = False
-        
-        hint = "  |  ".join(f"{lbl.split()[0]}" for lbl in ctrl_labels)
-        hint_line = f"Handles: {hint}  |  Auto-detect (A)  |  Place on outer double wire  |  Confirm  |  Reset"
-
-        while not confirmed:
-            frame = reader.get_frame()
-            if frame is None:
-                time.sleep(0.03)
-                continue
-
-            sx = DISP_W / frame.shape[1]
-            sy = DISP_H / frame.shape[0]
-            display = cv2.resize(frame, (DISP_W, DISP_H))
-
-            if state["H_c2cam"] is not None:
-                draw_mesh(display, state["H_c2cam"], sx, sy)
-
-            draw_handles(display, state["ctrl_cam"], sx, sy, state["drag_idx"], labels=ctrl_labels, colours=ctrl_colours)
-
-            ov = display.copy()
-            cv2.rectangle(ov, (0, 0), (DISP_W, 52), (0, 0, 0), -1)
-            cv2.addWeighted(ov, 0.6, display, 0.4, 0, display)
-            cv2.putText(display, label, (8, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 255, 0), 2)
-            cv2.putText(display, hint_line, (8, 44), cv2.FONT_HERSHEY_SIMPLEX, 0.34, (180, 180, 180), 1)
-
-            # Process Web Events
-            while event_queue:
-                ev = event_queue.pop(0)
-                evt_type = ev.get('type')
-                
-                if evt_type == 'mousedown':
-                    mx, my = ev['x'], ev['y']
-                    ox, oy = mx / sx, my / sy
-                    dists = [math.hypot(ox - p[0], oy - p[1]) for p in state["ctrl_cam"]]
-                    idx = int(np.argmin(dists))
-                    thresh = HANDLE_R / min(sx, sy) * 2.5
-                    if dists[idx] < thresh:
-                        state["drag_idx"] = idx
-                elif evt_type == 'mousemove' and state["drag_idx"] is not None:
-                    mx, my = ev['x'], ev['y']
-                    state["ctrl_cam"][state["drag_idx"]] = [mx / sx, my / sy]
-                    h1, h2 = compute_homographies(state["ctrl_cam"], ctrl_canonical)
-                    if h1 is not None:
-                        state["H_c2cam"] = h1
-                        state["H_cam2c"] = h2
-                elif evt_type == 'mouseup':
-                    state["drag_idx"] = None
-                elif evt_type == 'keydown':
-                    key = ev.get('key', '').lower()
-                    if key == 'r':
-                        state["ctrl_cam"] = center_handles(frame)
-                        h1, h2 = compute_homographies(state["ctrl_cam"], ctrl_canonical)
-                        if h1 is not None:
-                            state["H_c2cam"] = h1
-                            state["H_cam2c"] = h2
-                    elif key == 'a':
-                        apply_auto_detect(state, frame, ctrl_canonical)
-                    elif key == 'enter':
-                        if state["H_cam2c"] is not None:
-                            saved[str(cam_idx)] = state["H_cam2c"].tolist()
-                            OUT_FILE.write_text(json.dumps(saved, indent=2))
-                            confirmed = True
-                            break
-                elif evt_type == 'auto':
-                    apply_auto_detect(state, frame, ctrl_canonical)
-                elif evt_type == 'reset':
-                    state["ctrl_cam"] = center_handles(frame)
-                    h1, h2 = compute_homographies(state["ctrl_cam"], ctrl_canonical)
-                    if h1 is not None:
-                        state["H_c2cam"] = h1
-                        state["H_cam2c"] = h2
-                elif evt_type == 'confirm':
-                    if state["H_cam2c"] is not None:
-                        saved[str(cam_idx)] = state["H_cam2c"].tolist()
-                        OUT_FILE.write_text(json.dumps(saved, indent=2))
-                        confirmed = True
-                        break
-
-            ret, buffer = cv2.imencode('.jpg', display, [int(cv2.IMWRITE_JPEG_QUALITY), 80])
-            if ret:
-                yield (b'--frame\r\n'
-                       b'Content-Type: image/jpeg\r\n\r\n' + buffer.tobytes() + b'\r\n')
-            
-            time.sleep(0.03)
-
-    for r in readers:
-        r.stop()
-
-    # Finished alignment, yield a black frame or completion message
+    # Finished alignment, yield a completion message
     final_frame = np.zeros((DISP_H, DISP_W, 3), dtype=np.uint8)
     cv2.putText(final_frame, "Alignment Complete! Saved to alignment.json", (50, DISP_H//2), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
-    ret, buffer = cv2.imencode('.jpg', final_frame, [int(cv2.IMWRITE_JPEG_QUALITY), 80])
-    if ret:
-        yield (b'--frame\r\n'
-               b'Content-Type: image/jpeg\r\n\r\n' + buffer.tobytes() + b'\r\n')
+    yield _mjpeg(final_frame)
+
+
+def _mjpeg(img):
+    _, buffer = cv2.imencode('.jpg', img, [int(cv2.IMWRITE_JPEG_QUALITY), 80])
+    return (b'--frame\r\n'
+            b'Content-Type: image/jpeg\r\n\r\n' + buffer.tobytes() + b'\r\n')
+
+
+def _one_camera(reader, H, saved, event_queue):
+    cam_idx = reader.index
+    ctrl_canonical, ctrl_labels, ctrl_colours = _cam_ctrl(cam_idx)
+    frame = None
+    for _ in range(60):
+        frame = reader.get_frame()
+        if frame is not None:
+            break
+        time.sleep(0.05)
+    if frame is None:
+        return
+
+    h, w = frame.shape[:2]
+    if H is not None:       # an old line-up from some other camera is no help
+        pts = lineup.to_picture(ctrl_canonical, H)
+        if not (np.isfinite(pts).all() and (pts > [-w * 0.3, -h * 0.3]).all() and (pts < [w * 1.3, h * 1.3]).all()):
+            H = None
+    if H is None:
+        handles = auto_place_handles(frame)
+        H, known = by_hand(handles, ctrl_canonical), None
+    else:
+        handles, known = pts.astype(np.float32), H
+    label = LABELS.get(cam_idx, f"Camera {cam_idx}")
+    recent = deque(maxlen=12)
+    drag, failed, look = None, False, True      # look for the wires straight away
+
+    while True:
+        frame = reader.get_frame()
+        if frame is None:
+            time.sleep(0.03)
+            continue
+        recent.append(frame)
+        sx, sy = DISP_W / frame.shape[1], DISP_H / frame.shape[0]
+
+        if look and len(recent) == recent.maxlen:
+            look = False
+            found, read = lineup.find(recent, known)
+            failed = found is None
+            if found is not None:
+                H = known = found
+                handles = lineup.to_picture(ctrl_canonical, H).astype(np.float32)
+                print(f"    {label}: wires found, {H.error_mm:.2f} mm off, numbers {'read' if read else 'not read'}")
+            else:
+                print(f"    {label}: board not found")
+
+        display = cv2.resize(frame, (DISP_W, DISP_H))
+        if H is not None:
+            draw_mesh(display, H, sx, sy)
+        draw_handles(display, handles, sx, sy, drag, labels=ctrl_labels, colours=ctrl_colours)
+        ov = display.copy()
+        cv2.rectangle(ov, (0, 0), (DISP_W, 58), (0, 0, 0), -1)
+        cv2.addWeighted(ov, 0.6, display, 0.4, 0, display)
+        cv2.putText(display, label, (8, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 255, 0), 2)
+        text, colour = ("Looking for the board...", (255, 255, 255)) if look else _status(H, failed)
+        cv2.putText(display, text, (8, 47), cv2.FONT_HERSHEY_SIMPLEX, 0.55, colour, 1, cv2.LINE_AA)
+
+        # Process Web Events
+        while event_queue:
+            ev = event_queue.pop(0)
+            kind = ev.get('type')
+            if kind == 'keydown':
+                kind = {'r': 'reset', 'a': 'auto', 't': 'turn', 'enter': 'confirm'}.get(ev.get('key', '').lower())
+            if kind == 'mousedown':
+                ox, oy = ev['x'] / sx, ev['y'] / sy
+                dists = [math.hypot(ox - p[0], oy - p[1]) for p in handles]
+                idx = int(np.argmin(dists))
+                if dists[idx] < HANDLE_R / min(sx, sy) * 2.5:
+                    drag = idx
+            elif kind == 'mousemove' and drag is not None:
+                handles[drag] = [ev['x'] / sx, ev['y'] / sy]
+                H, failed = by_hand(handles, ctrl_canonical), False
+                known = H if H is not None else known
+            elif kind == 'mouseup':
+                drag = None
+            elif kind == 'auto':
+                look = True
+                recent.clear()
+            elif kind == 'turn' and H is not None:
+                H = known = lineup.turned(H, 2)
+                handles = lineup.to_picture(ctrl_canonical, H).astype(np.float32)
+            elif kind == 'reset':
+                handles, failed = center_handles(frame), False
+                H = known = by_hand(handles, ctrl_canonical)
+            elif kind == 'confirm' and H is not None and not look:
+                saved[str(cam_idx)] = lineup.dump(H)
+                OUT_FILE.write_text(json.dumps(saved, indent=2))
+                return
+
+        yield _mjpeg(display)
+        time.sleep(0.03)
+
 
 def main():
     pass

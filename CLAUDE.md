@@ -16,7 +16,7 @@ All application Python lives in **`src/`** (a flat module set — `import detect
 |---|---|
 | `src/` | Application code: `server.py`, `party.py`, `request_guard.py`, `detect.py`, `game.py`, `games.py`, `dartboard.py`, `align.py`, `menu.py`, `gui.py`, etc. |
 | `tests/` | Test suite. Each test prepends `../src` to `sys.path`; run from root as `python3 tests/test_x.py`. |
-| `scripts/` | Standalone utilities not imported by the app: `check_cameras.sh`, `reactivate_cameras.sh`, `generate_checkerboard.py`, `fix_rotation.py`, `make_caller_pack.py`, `make_crowd.py`. |
+| `scripts/` | Standalone utilities not imported by the app: `check_cameras.sh`, `reactivate_cameras.sh`, `generate_checkerboard.py`, `make_caller_pack.py`, `make_crowd.py`. |
 | `docs/` | `getting-started.md` (hardware to buy, install, first run), `player-manual.md` (for players, not developers) with its screenshots in `manual/`, and printable checkerboard PDFs. |
 | `frontend/` | React 19 + Vite web UI. |
 | repo root | `start.sh` / `stop.sh` entry points (`start.bat` / `stop.bat` on Windows), `README`/`LICENSE`/`CLAUDE.md`, and runtime state/config JSON. |
@@ -29,6 +29,7 @@ All application Python lives in **`src/`** (a flat module set — `import detect
                                          # (runs `npm install` first when package-lock.json is newer)
 ./start.sh --production                  # same, but serve an optimised frontend build
 ./start.sh --demo                        # arcade mode: throw on the screen, no cameras (see "Arcade mode")
+./start.sh --compare                     # our cameras next to Autodarts, on the same throws (see "Doing without Autodarts")
 start.bat / stop.bat                     # the same on Windows (see "Windows" below)
 ./stop.sh                                # stop all app processes (SIGTERM, then SIGKILL after 8s)
 
@@ -60,7 +61,10 @@ python3 tests/test_heat.py               # hot streaks: which darts count
 node tests/test_play.mjs                 # what the board says: 99 matches of random darts, played by Python
 node tests/test_arcade.mjs                # arcade mode: how steady the hand is, the averages it gives
 python3 tests/test_highlights.py         # which visits the highlights show, in every mode
-python3 tests/test_autocal.py            # ellipse auto-calibration
+python3 tests/test_board_wires.py        # lining the cameras up from the board's wires, on made-up pictures (tests/fake_board.py)
+python3 tests/test_dart_fit.py            # whole darts in 3D: hidden, touching, nudged, a hand; a few made-up visits (30 s)
+python3 tests/test_cameras_ready.py      # a match waits for our own cameras and an empty board (100 s)
+python3 tests/test_compare.py            # our cameras next to Autodarts: pairing the readings, the count
 python3 tests/test_consensus.py          # multi-dart cross-camera tip clustering
 python3 tests/test_line_tips.py          # shaft-line intersection tip localisation
 python3 tests/test_autodarts_adapter.py  # Autodarts adapter notation + event parsing
@@ -87,8 +91,28 @@ Detection works in a **canonical board space**: a 500×500px image where the cen
 ### Pipeline
 
 1. **Calibration** (`calibrate.py`) — optional one-time step, saves `calibration.npz` (intrinsic + extrinsic camera parameters). Nothing in detection reads it at present
-2. **Alignment** (`align.py`) — required before detection. User drags 4 diamond handles (top/right/bottom/left = Seg 20/6/3/11 outer doubles) to fit the board mesh on each camera. Saves homographies to `alignment.json`. Diamond layout (not a cross) prevents degenerate homographies where 3 points share the same canonical y. **Auto-detect** (`A` key / web button → `auto_calibrate.py`) fits the board boundary as an ellipse (perspective-aware) and snaps the handles to it; the user then only rotates to line up the numbers (ellipse fixes position/size/perspective but not rotation). `test_autocal.py` covers it.
-3. **Detection** (`detect.py`) — background subtraction loop:
+2. **Alignment** (`align.py`, `board_wires.py`, `lineup.py`) — required before detection, with an empty board. James asked for it to be automatic (2026-12-30), as the first step to doing without Autodarts.
+   - `board_wires.line_up(picture, hint)` finds about a thousand points where the colour changes at a wire or ring, and fits the camera's place, zoom and lens bend to them. `error` is measured on wires left out of the fit: `good` up to 0.7 mm, `fair` up to 1.5 (Claude's limits). On James's real board (12 pictures, 2026-12-30) it found every camera at 0.5 to 0.7 mm, also with darts in, and two line-ups of a camera agree within 0.5 mm. On made-up pictures it is within 0.3 mm of the truth.
+   - The colours can't tell a turn of two numbers, so `board_numbers.py` reads the number ring (right on all 12 real pictures). Only when it can't, the earlier line-up says which is the 20, or the person presses Turn the numbers.
+   - **Cameras swap numbers**: James's 0 and 2 had changed places since the saved line-up (seen after replugging the USB cable, 2026-12-30), which put it 50 to 70 mm out without any warning. So `detect.renew_alignment()` lines up again each time detection starts, and saves it if it changed.
+   - `alignment.json` then holds a matrix for *flattened* pixels plus the lens. Never use a line-up's matrix on a raw pixel: go through `lineup.to_board()`, `to_picture()`, `warp()` and `shafts()`, which also handle old line-ups made by hand.
+   - The four handles (Seg 20/6/3/11 outer doubles) remain for when the board isn't found; dragging one makes it a line-up by hand again. A diamond, not a cross, because three points on one line make the matrix useless.
+3. **Detection, the usual way** (`dart_fit.py`, `still_board.py`, `detect.score_still()`; since 2026-12-30, when every camera is lined up from the wires). Nothing is measured while anything moves. Once the board is still for 0.3 s it looks once.
+   - `dart_fit.find()` asks where every camera would see a dart stuck here, leaning so, and whether something new shows exactly there. James's dark barrels hardly differ from black beds, so `evidence()` uses all three colours, a low limit and a tone curve that evens out the exposure. A camera that could see a dart and doesn't speaks against it, which is what ends false extras; one whose view is covered doesn't count.
+   - `polish()` then places all darts together (0.4 mm typical on made-up pictures, also side by side). `find()` alone is a few mm off.
+   - `StillBoard` compares with the board as it was before the dart. A new dart close to an old one is told from a nudge by how much more of the picture is covered (`grown()`): on James's pictures and made-up ones a new dart adds 0.13 of a dart or more, in two cameras, a nudge 0.03 at most. Only for two that land within one look does `_moved()` still ask which explains the pictures better.
+   - Only movement on the board counts. One of James's cameras looks past it into the room, and James moving there kept the board from ever being "still" (second match, 2026-12-30), so quick darts were looked at together and late. The exposure curve in `unlike()` is likewise learned from the board alone.
+   - The looks run in a thread of their own (`threaded=True`), one after another, each on the pictures from its own moment, so what `step()` returns comes a little later than the dart. A look takes about 0.4 s in a 4-core container (it was 1.4); not timed on James's Mac yet.
+   - When nothing shows at the point (dark dart on the black surround, or behind a flight), `find()` looks once more 30 mm up the dart (`FAR`).
+   - It looks at the mean of the pictures since the last movement, because in a single one the marks of a dart that hasn't moved go from 0.4 to 1.0. An old dart can still seem gone when neighbours crowd it, so one found again near there is that dart, never a new one. James's first live visit went wrong that way (2026-12-30): 7, treble 7, double 7 scored as 7, treble 7, treble 7.
+   - Darts that land within 0.3 s of each other are found together, and one that two others hide from two cameras is then missed without a word (22 of 360 made-up darts, all in two tight sets). One at a time, as in play, the same sets gave no errors in 252 darts.
+   - It never guesses: a hand, or anything big it can't explain, gives `unsure` and is looked at again. A dart outside the doubles counts as a miss. Taking the darts out after one or two ends the visit, as with Autodarts.
+   - **A match waits until the cameras can score** (James's request, 2026-12-30, after two darts landed in the 17 s it took and became part of the "empty" board). `_get_ready()` does it: pictures before, line up, look for darts, photograph the empty board, pictures after, and start again if anything changed between them. It publishes `STATUS["cameras"]` (`state`: starting, moving, darts, failed, ready, none), which rides along as `game.cameras`; the computer waits too (`cameras_busy()`).
+     - `empty_board.py` keeps the last empty board (`empty_board.npz`) and notices darts that were in before we started. The very first start has nothing to compare with. On 13 sets of real pictures it never missed darts and once saw one that wasn't there, so `POST /api/cameras/answer` `go_on` ("The board is empty") must stay.
+     - A camera without a picture is named, and it goes on by itself when the picture is back; or with the other two; or, with fewer than two, by clicking the board (`none`).
+     - On the screens: `camerasBusy()` in `gameInfo.js`, `CamerasCard.jsx` over the board, `CamerasHint` during introductions, `PhoneTurn.jsx` on phones. A new match screen needs them.
+   - `DARTS_FINDER=outline` goes back to the older way below. The replay tools still only know that one.
+4. **Detection, the older way** (`detect.py`), for cameras lined up by hand — background subtraction loop:
    - Cameras warm up (2s sleep + 30 discarded frames per camera) before background capture to let auto-exposure/AWB settle
    - `capture_background()` averages 20 distinct frames per camera (`R` recapture skips the warm-up). "Distinct" relies on `CameraReader.get_frame()` returning the *same array object* until a new frame arrives, so never make it return a copy, and treat its frames as read-only. The board ROI mask comes from `roi_from_homography()` (inverse-warps a canonical disc of 1.2× the double ring through the alignment homography — deterministic); `detect_board_roi()` (HoughCircles) is only the fallback when no alignment exists
    - Contour detection diffs against the **empty board** (`backgrounds`, lighting-healed while empty; `bg_detect` tracks it). All darts on the board are visible at once; flight-end/contamination phantoms are filtered by the downstream gates (tightness + multi-camera agreement + consecutive-consensus), **not** by absorbing scored darts into the reference — absorbing created detection *blind spots* around already-scored darts, so a nearby dart was seen by too few cameras and got missed.
@@ -115,6 +139,8 @@ Detection works in a **canonical board space**: a 500×500px image where the cen
 - **The leg count** (James, 2026-12-30: "the leg counter wasn't working"): a finished match keeps the legs of its last set, in both engines; it used to go back to 0–0 with the winning dart. The celebrations show the new score within a second, before the caller speaks.
 - **Break between legs** (James asked for 10 seconds, 2026-12-27): `ai.between_legs()` holds the computer back, from `leg_won_at` on the engine; `hooks/useLegBreak.js` does it for the screens, which also wait for the voices (reported as stage `show`), call up who throws first ("Second leg. Sam. To throw first!") once the celebration is over, and count down (`LegBreak.jsx`). James found a silent break flat, so every won leg is celebrated: scene `leg` in the broadcast view, `LegWon.jsx` on the scoreboard, only applause when the computer wins. A person's dart is never refused: it ends the break.
 - **Correcting a dart** (`corrections.py`, a mixin for every engine): each undo snapshot also holds the dart that followed it, so `correct_dart(seq, hit, position)` goes back to before that dart and replays everything after it (`hit=None` takes the dart away). `seq` is the dart's `dart_seq`. `to_dict()["visits"]` lists the darts that can be picked: the last two visits by people, so a misread can still be fixed after the turn has passed or the computer has thrown. Replay rules: darts left in a visit that now busts are dropped; a visit that no longer busts carries on, unless someone has thrown since; later darts go if the leg or the thrower changes. Anything a mode changes outside `Player` must be in its `_undo_also` (or `_snapshot()`), or undo and corrections will be wrong. A finished match can't be corrected from the UI, because it is already saved.
+- **Undo** on the main screen is `undo_by_hand()`: during the computer's turn it goes back to the last dart by a person, because the computer would only throw its own again (James, 2026-12-30). A dart that is undone isn't read again while it sticks in the board, so the next click on the board places it (`replacing` in `useBoardInput.js`).
+- **The computer waits for the take-out** (`STATUS["awaiting_clear"]`), and must look at it again just before it throws: the turn passes a moment before the camera loop sets it, and James saw the computer throw with the darts still in.
 - **Every dart is kept** (`throws.py`, for the detailed stats and the coach; the file's docstring has the format). `_push_undo()` lists each dart in `game.throws` with the thrower's score before it, so dart n is always `throws[n - 1]` and undo and corrections need nothing extra. `server._watch_game()` writes `throws/<id>.json` after every change, also for games that are abandoned. Darts a person placed are marked `by` (`corrected`/`clicked`): use what they hit, but not their position, for accuracy. Nothing says what a player aimed at; that has to be inferred. `match_history.json` has no darts, so detailed stats only cover games since this was added.
 - **Detailed stats** (`player_stats.py` → `GET /api/stats/players`, `GET /api/stats/player?name=&matches=`; `screens/NerdStats.jsx`, the second tab of Stats). All sums are in Python, the screen only draws. `infer_aim()` guesses each dart's target from the score it was thrown at and where it landed (99% right for a simulated player with a 25 mm miss; darts at treble 18 or 17 as a scoring choice are read as wide 20s and 19s, or unknown). Misses at trebles and doubles are kept as a list of offsets and moved to any other spot, which gives the "where to aim" map and the chance of each finishing route without a model of the throw. A player is their name.
 - **Coach**, called The Gaffer on screen (`COACH_NAME`; the menu tab and the code say coach) (`coach.py` picks, `practice.py` plays; `GET /api/coach`, `/api/coach/players`, `POST /api/coach/start|next`; phones have `/api/practice*`). Each drill is a `PracticeGame` (mode `Practice`) run as `detect.GAME`, so both detection engines, corrections and `throws/` work unchanged. It's never saved as a match (`_watch_game` checks `coach.practising()`), it can still be corrected when finished, and it doesn't touch `GAME_CONFIG`. Practice darts record their `aim`, and the record a `practice` entry with the drill and its `result`: that is all the coach remembers, so there is no coach file to keep in step. Today's session is held in memory, so a restart plans a new one. Rules that are easy to break: a target rests after being beaten twice or missed three times (`resting()`); a new aim is dropped after two failures; the promised gain is measured on darts that weren't used to pick the spot (`gain_from_moving()`), otherwise few darts promise far too much; once someone has practised a new aim, their match darts at trebles no longer say how they miss (`player_stats.telling()`), or the coach would chase its own advice.
@@ -204,7 +230,8 @@ James asked for it on 2026-12-27, to play away from the oche: a hand throws dart
 
 | File | Contents |
 |---|---|
-| `alignment.json` | Per-camera homography matrices (cam → canonical) |
+| `alignment.json` | Per-camera line-up: a bare 3x3 (by hand) or `matrix` + `lens` (from the wires). Read and write it through `lineup.py` only |
+| `empty_board.npz` | Our cameras' last pictures of the empty board (git-ignored) |
 | `calibration.npz` | Intrinsic + extrinsic camera parameters |
 | `bull_reference.json` | Per-camera bull pixel coords (set with `B` key during detection) |
 | `board_config.json` | `rotation_deg` offset (legacy — currently unused; board orientation is encoded in the alignment homographies) |
@@ -216,6 +243,7 @@ James asked for it on 2026-12-27, to play away from the oche: a hand throws dart
 | `debug_recordings/` | One folder per match started with debug recording on (git-ignored) |
 | `match_history.json` | Completed matches (winner, players, legs/sets, averages) |
 | `arcade/` | Arcade mode's own copies of these files (git-ignored) |
+| `comparison/` | Our readings beside Autodarts', with pictures (git-ignored) |
 | `throws/` | One file per match with every dart (git-ignored: personal records, public repo) |
 | `logs/darts_<ts>.log` | Per-session log — `detect._setup_logging()` tees **both** stdout and stderr here. Installed at `server.py` import so it captures everything (incl. import-time crashes) regardless of launch path; idempotent. Each restart prunes old sessions to the newest `LOG_KEEP` (default 10). |
 | `darts.log` | Symlink to the newest `logs/darts_<ts>.log` (stable name read by the debug-snapshot endpoint and humans). |
@@ -235,7 +263,7 @@ DETECTION_SOURCE=autodarts AUTODARTS_URL=ws://localhost:3180/api/events python3 
 
 ### Line-based tip localisation (`line_tips.py`)
 
-Replaces dual-endpoint clustering. Each camera's dart contour is fit to a **shaft line**; the line is warped into canonical board space via the alignment homography. Because a homography maps lines to lines and maps the on-board tip pixel correctly (the flight end is ~10 cm off-plane and warps differently per camera), the **intersection of the warped shaft lines from all cameras is the true tip** — no endpoint ambiguity, no flight-end phantoms. Unit-tested in `tests/test_line_tips.py`.
+The older way, for cameras lined up by hand; `dart_fit.py` is used otherwise. Replaces dual-endpoint clustering. Each camera's dart contour is fit to a **shaft line**; the line is warped into canonical board space via the alignment homography. Because a homography maps lines to lines and maps the on-board tip pixel correctly (the flight end is ~10 cm off-plane and warps differently per camera), the **intersection of the warped shaft lines from all cameras is the true tip** — no endpoint ambiguity, no flight-end phantoms. Unit-tested in `tests/test_line_tips.py`.
 
 ### Replay rigs (`replay.py`, `replay_state.py`)
 
@@ -283,6 +311,7 @@ Everything is free and stays on this computer: no text goes to a voice service. 
 - **Queue**: one line at a time; droppable lines expire after `ttl` (3 s default), `priority` ones never; `tag` replaces a waiting line with the same tag. `sound.remark()` is for the mate: it waits for the score and allows one remark a visit, first come first served, so effects that matter most must run first in `CinematicGame.jsx`.
 - **Words said wrongly**: spell them as they sound in `asSpoken()` (`voices.js`; "oche" was read as "osh"). It covers every voice, live or recorded; the screen keeps the real spelling. Then run `make_caller_pack.py`.
 - **SSML**: only `<break>` splits a line; the first `rate`/`pitch`/`emphasis` in a segment applies to all of it. Plain text plus a `delivery` is preferred.
+- **The score call** is made in `App.jsx` (`callVisit()`) the moment a visit's last dart lands. The game state often changes again while that dart is still flying (our cameras start waiting for the take-out 0.1 s later); that must update the dart in the air (`flying`), never throw it again. It used to, and then every score a person threw on our cameras went uncalled, which James noticed with a bust (2026-12-30).
 - **Finishes** (`hooks/useFinishCall.js`, both match views): "Sam. You require ninety-seven. Triple nineteen, double twenty." as a visit starts, then the new route after each dart. Not for computer players; localStorage `callFinish`. It replaces the player's introduction. `checkout.py` picks routes by a cost per dart (favourite doubles, big trebles), since they're read aloud.
 - **Support** (`support.js`, `hooks/useSupport.js`): encouragement for people, never the computer, by chance and never two visits running. The Commentary setting turns off every line from `commentary.js`.
 - The default is `kokoro:bm_george` when nothing was ever picked; a voice picked in Settings before stays.
@@ -314,6 +343,33 @@ Update it when a screen, a button's name or a game's rules change. The README sh
 ## Raspberry Pi 3B port: not planned
 
 James decided on 2026-12-25 not to do this. Notes on what it would have needed, never started or tested on a Pi: hardcoded localhost URLs (`frontend/src/config/api.js`) and local-only server binding (which `request_guard.py` now also enforces); Linux camera numbering and MJPEG capture format; the Mac-only `scripts/check_cameras.sh`; building the frontend off the Pi; and scoring gates that count loop iterations rather than time (the loop polls the latest frame about every 30 ms, so a slow camera's frame can be counted more than once).
+
+## What DartPilot does better
+
+Compared on 2026-12-30, at James's request, with https://github.com/xXCrusaderXx/DartPilot (GPL-3, like us; its engine runs on Linux only). It uses three OV9732 cameras, the same sensor as James's. Since built, with our own code: the line-up (`board_wires.py`), measuring once the board is still, evening out the exposure and saying "not sure" (`dart_fit.py`, `still_board.py`). A benchmark isn't. Its figures come from its own docs; ours are simulated with the lens bend its tests use (700 px focal length, k1 -0.30, k2 0.10), not measured on James's rig.
+
+- **A line-up by hand is the biggest error.** It fits four dragged points and ignores the lens. Simulated darts around treble 20 land 2.9 mm off with perfect handles and 3.2 mm with handles 2 screen pixels off, and 16 to 18% score the wrong field; fitting about 100 wire crossings plus the lens gives 0.4 mm and 2%. DartPilot finds the wires itself on an empty board and reports 0.4 to 0.7 mm per camera on wires left out of the fit.
+- **Our cameras agree even when the line-up is wrong**: the lens moves the treble ring the same way in all three (spread 0.5 mm at a 2.9 mm error), so a small spread says nothing about accuracy. Check the line-up against the wires instead.
+- **Our limits are very loose**: 25 mm (two cameras) and 39 mm (three) between shaft lines, against its 1.5 mm. They can only come down after the line-up is better.
+- **It measures once the board is still**, comparing with the board before that dart; it shifts the reference image when a camera drifts, evens out the exposure per colour, uses the middle of the shaft rather than the outline with the flight, and says "not sure" instead of guessing. It still struggles with touching darts and darts cut off by the picture's edge.
+- **It has a benchmark**: recorded sessions, corrections as the truth, and right, wrong and unsure counted separately (51 of 55 right, 4 unsure, 0 wrong on its first small set).
+
+## Doing without Autodarts
+
+James's goal (2026-12-30): "i want to replace autodarts as a dependancy - when we know for sure ours is as good as it". So Autodarts stays the default until ours is shown to be as good on James's board, with real darts. Don't switch the default, or tell users to, on simulated results.
+
+**Where it stands (2026-12-30).** Everything below is in the project's files (`dartpilot/`), not in this public repository.
+
+- **Single pictures**: all 18 darts James pushed in are read right, one at a time or three at once; positions repeat within about 2 mm (`board-2026-12-30/`, use what follows the last "start again").
+- **First live visit**: third dart wrong, since fixed, right on its recording (`live-2026-12-30/`).
+- **First whole match**: 44 of 47 darts scored, three missed without a word. James: "autodarts is much better, we can do this and get it as good - feel free to update/change all code as needed". After the fixes its recording gives all 47, none extra, every tip on the dart's point as far as the pictures show (`live2-2026-12-30/`, answers in `truth.txt`). The fixes were made on that recording, so a new match says more.
+- **Third match**: the first two darts were missed, because they landed before the cameras were ready. The match now waits.
+- **Fourth match**, the first one on code that wasn't fixed on its own recording: 61 darts thrown, 61 scored, none extra, none corrected by James ("working well"). Checked on a picture of every dart (`live4-2026-12-30/`); one or two sat so close to a wire that the pictures don't settle them.
+- `play.py <folder> <from> <to>` plays a stretch of a recording through the finder. Start it where the board is empty with no hand in the picture, or everything after it is wrong.
+- **Comparing on the same throws** (`compare.py`, `./start.sh --compare`; `python3 src/compare.py` prints the result). Our cameras score as usual, `listen()` follows Autodarts beside them and never touches the game. When they differ, `CompareBar.jsx` asks what the dart is; that answer is the truth. The buttons don't say whose reading is whose, though the match screen shows ours. Our side is logged at the top of `score_still()`, so also darts the game doesn't count. If both are wrong in the same way nobody is asked, but the pictures are kept.
+  - **Not known yet: whether both can use the cameras at once on James's Mac.** Autodarts' own guide says other apps can't while its board is running. If Autodarts sees none of the first two darts, the bar says so and those visits don't count. Then: read the pictures from Autodarts' own stream, or let both read the same darts in turn.
+  - How many darts: about 300 without a dart's difference between them show, with 95% confidence, that ours gets at most 1 more in 100 wrong; 100 darts only 3 in 100. Tried only with a made-up Autodarts so far.
+- **Still missing**: that comparison, and darts or light other than James's.
 
 ## Darts Vision Debugging
 

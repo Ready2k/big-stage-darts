@@ -221,6 +221,14 @@ export function legNews(game) {
   return { what: set ? 'set' : 'leg', n, winner: legWinner(game), title: SETTLED[game.decided?.by] ?? 'Game shot' }
 }
 
+// Our own cameras can't see a dart yet, so nobody should throw. A phone doesn't
+// know the settings (`config`) and goes by what the cameras say.
+export function camerasBusy(game, config) {
+  const state = game?.cameras?.state
+  if (!game || game.over || state === 'ready' || state === 'none') return false
+  return config ? config.source === 'native' && config.cameras_present !== false : !!state
+}
+
 // True once Autodarts says the last visit's darts are out of the board. A
 // computer player's darts were never in it, so they stay on show. In arcade mode
 // nobody's were, and the server clears them all after a moment.

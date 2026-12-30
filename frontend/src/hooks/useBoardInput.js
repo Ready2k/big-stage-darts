@@ -5,9 +5,10 @@ import { post } from '../config/api'
 // broadcast views. `onPick` is null when a click on the board means nothing.
 export function useBoardInput(game, config) {
   const [seq, setSeq] = useState(null)   // number of the dart being corrected
+  const [undone, setUndone] = useState(null)   // darts left after Undo, until the next one
   const arcade = config.source === 'arcade'   // darts are thrown with the hand (arcade/HandHere.jsx)
   // Nothing is watching the board, so clicks on it are the only way to score.
-  const manual = arcade ? false : config.source === 'autodarts' ? !config.autodarts_connected : config.cameras_present === false
+  const manual = arcade ? false : config.source === 'autodarts' ? !config.autodarts_connected : config.cameras_present === false || game?.cameras?.state === 'none'
   const visits = game?.visits ?? []
   const canCorrect = visits.length > 0 && (!game.over || !!game.practice)   // a drill isn't final
   // Undone, or two visits ago by now: stop, rather than correct another dart.
@@ -15,17 +16,25 @@ export function useBoardInput(game, config) {
   const correcting = !!visit
   const humanToThrow = !!game && !game.over && !game.paused && !game.review && !game.asking && !game.players?.[game.current]?.is_ai
 
+  // Our cameras and Autodarts won't read an undone dart again, as it is still in
+  // the board: a click can say where it landed.
+  const replacing = !arcade && !manual && humanToThrow && undone !== null && undone === game.dart_seq
+
   const correct = (body) => {
     setSeq(null)
     post('/game/correct', { seq, ...body })
   }
-  const throwDart = (x_mm, y_mm) => post('/debug/simulate_hit', { x_mm, y_mm })
+  const throwDart = (x_mm, y_mm) => {
+    setUndone(null)
+    post('/debug/simulate_hit', { x_mm, y_mm })
+  }
 
   return {
     manual,
     arcade,
     canCorrect,
     correcting,
+    replacing,
     visits,
     // While correcting: the dart, and the visit to show on the board.
     chosen: visit?.darts.find((d) => d.seq === seq),
@@ -33,7 +42,11 @@ export function useBoardInput(game, config) {
     choose: setSeq,
     toggleCorrect: () => setSeq(correcting ? null : visits.at(-1).darts.at(-1).seq),
     remove: () => correct({ remove: true }),
-    undo: () => { setSeq(null); post('/game/undo') },
-    onPick: correcting ? (x_mm, y_mm) => correct({ x_mm, y_mm }) : manual && humanToThrow ? throwDart : null,
+    undo: async () => {
+      setSeq(null)
+      const done = await (await post('/game/undo'))?.json().catch(() => null)
+      setUndone(done?.ok ? done.game?.dart_seq ?? null : null)
+    },
+    onPick: correcting ? (x_mm, y_mm) => correct({ x_mm, y_mm }) : (manual && humanToThrow) || replacing ? throwDart : null,
   }
 }

@@ -16,6 +16,7 @@ import arcade       # first: in arcade mode everything is saved somewhere else
 import check_cameras
 import align
 import detect
+import lineup
 # Install stdout+stderr → logs/ mirroring as early as possible so even
 # import-time output and crashes are captured. Idempotent.
 detect._setup_logging()
@@ -26,6 +27,7 @@ import leaderboard
 import player_stats
 import ai
 import autodarts_adapter
+import compare
 import coach
 import ratings
 import throws
@@ -65,6 +67,8 @@ AUTODARTS_URL = os.environ.get(
 
 if arcade.ON:
     DETECTION_SOURCE = "arcade"     # nothing watches a board
+elif compare.ON:
+    DETECTION_SOURCE = "native"     # Autodarts only listens in
 
 # Module-level handle so /api/config can cancel/restart the task without a restart.
 _autodarts_task = None
@@ -183,6 +187,8 @@ async def lifespan(app):
     if DETECTION_SOURCE == "autodarts":
         print(f"[server] detection source = autodarts ({AUTODARTS_URL})")
         _autodarts_task = asyncio.create_task(autodarts_adapter.run(AUTODARTS_URL))
+    elif compare.ON:
+        _autodarts_task = asyncio.create_task(compare.listen(AUTODARTS_URL))
     try:
         yield
     finally:
@@ -295,16 +301,19 @@ async def _queue_event(request: Request, queue):
     return {"status": "ok"}
 
 
+_stopping = False      # the server is on its way out
+
+
 async def _guarded_stream(gen, request: Request):
     """
     Wrap a synchronous MJPEG generator so it stops the moment the browser
-    closes the connection. Without this, the sync generator keeps running in
+    closes the connection, or the server stops. Without this, the sync generator keeps running in
     its thread even after Stop is clicked — cameras stay open and darts keep
     being scored into the game.
     """
     try:
         while True:
-            if await request.is_disconnected():
+            if _stopping or await request.is_disconnected():
                 break
             frame = await run_in_threadpool(next, gen, None)
             if frame is None:
@@ -338,6 +347,8 @@ async def set_config_endpoint(request: Request):
     global DETECTION_SOURCE, AUTODARTS_URL, _autodarts_task
     if arcade.ON:
         raise HTTPException(409, "Arcade mode doesn’t use a board.")
+    if compare.ON:
+        raise HTTPException(409, "Start without --compare to change this.")
     data = await _json_object(request)
     new_source = str(data.get("source", DETECTION_SOURCE)).lower()
     new_url = str(data.get("autodarts_url", AUTODARTS_URL)).strip()
@@ -486,7 +497,7 @@ async def game_intro(request: Request):
 def undo_game():
     """Undo the last recorded dart (manual misread correction)."""
     with detect.GAME_LOCK:
-        ok = detect.GAME.undo() if detect.GAME else False
+        ok = detect.GAME.undo_by_hand() if detect.GAME else False
     if ok:
         detect.dbg.event("undo", source="api")
     return {"ok": ok, "game": detect.game_state()}
@@ -920,6 +931,24 @@ async def stream_detect(request: Request):
         media_type="multipart/x-mixed-replace; boundary=frame"
     )
 
+@app.post("/api/cameras/answer")
+async def answer_cameras(request: Request):
+    """What to do about our own cameras not being ready: {answer: "retry"|"go_on"}."""
+    answer = (await _json_object(request)).get("answer")
+    if answer not in ("retry", "go_on"):
+        raise HTTPException(400, "answer must be retry or go_on")
+    detect.answer_cameras(answer)
+    return {"ok": True}
+
+@app.post("/api/compare/answer")
+async def compare_answer(request: Request):
+    """Comparing with Autodarts: who read dart `n` of this visit right, {n, right:
+    "ours"|"autodarts"|"neither"}."""
+    data = await _json_object(request)
+    if not compare.ON or not isinstance(data.get("n"), int) or not compare.session.answer(data["n"], data.get("right")):
+        raise HTTPException(409, "There is nothing to say about that dart.")
+    return {"ok": True}
+
 @app.post("/api/event/align")
 async def align_event(request: Request):
     return await _queue_event(request, ALIGN_EVENTS)
@@ -993,10 +1022,7 @@ def debug_snapshot():   # sync: camera reads must not block the event loop
                 # Per-camera warped view (camera → canonical board space)
                 H = homographies.get(idx)
                 if H is not None:
-                    warped = _cv2.warpPerspective(
-                        frame, H,
-                        (detect.CANONICAL_SIZE, detect.CANONICAL_SIZE)
-                    )
+                    warped = lineup.warp(frame, H)
                     _cv2.imwrite(str(out / f"cam{idx}_warped.jpg"), warped)
 
     # --- merged canonical board view (all cameras blended) ---
@@ -1017,5 +1043,15 @@ def debug_snapshot():   # sync: camera reads must not block the event loop
 
 if __name__ == "__main__":
     import uvicorn
-    # Open MJPEG streams never finish by themselves, so bound the graceful wait.
-    uvicorn.run(app, host="127.0.0.1", port=8000, timeout_graceful_shutdown=2)
+
+    class Server(uvicorn.Server):
+        def handle_exit(self, sig, frame):
+            # Open camera pictures never finish by themselves
+            global _stopping
+            _stopping = True
+            super().handle_exit(sig, frame)
+
+    try:
+        Server(uvicorn.Config(app, host="127.0.0.1", port=8000, timeout_graceful_shutdown=2)).run()
+    except KeyboardInterrupt:      # Ctrl+C, passed on once everything is closed
+        pass
