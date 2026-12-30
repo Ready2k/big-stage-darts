@@ -45,6 +45,7 @@ import cv2
 
 import detect
 import game
+import lineup
 import replay
 
 
@@ -170,7 +171,7 @@ class StateReplay:
                 frame, self.bg_detect[cam], roi, min_aspect=min_aspect,
                 empty_background=self.backgrounds[cam])
             darts_by_cam[cam] = darts
-            shafts_by_cam[cam] = [(p1, p2) for p1, p2, _c in darts]
+            shafts_by_cam[cam] = lineup.shafts(darts, self.homographies.get(cam))
             fg_by_cam[cam] = fg
             max_fg = max(max_fg, fg)
 
@@ -186,7 +187,7 @@ class StateReplay:
                     frame, ref, self.rois.get(cam),
                     min_aspect=detect.CAM_MIN_ASPECT.get(cam, 1.6),
                     empty_background=ref)
-                new_shafts_by_cam[cam] = [(p1, p2) for p1, p2, _c in nd]
+                new_shafts_by_cam[cam] = lineup.shafts(nd, self.homographies.get(cam))
 
         prev_phase = self.st.dart_state
         out = sys.stdout if self.verbose else StringIO()

@@ -25,6 +25,7 @@ import game
 import games
 import history
 import line_tips
+import lineup
 import venues
 from platform_speech import command as speech_command
 from debug_recorder import recorder as dbg
@@ -545,6 +546,12 @@ def roi_from_homography(H, shape):
     tips that alignment drift projects slightly outside the doubles still pass.
     """
     h, w = shape
+    if lineup.lens_of(H) is not None:
+        a = np.linspace(0, 2 * np.pi, 180, endpoint=False)
+        rim = CANONICAL_CENTRE + CANONICAL_RADIUS * 1.2 * np.c_[np.cos(a), np.sin(a)]
+        mask = np.zeros((h, w), np.uint8)
+        cv2.fillPoly(mask, [np.round(lineup.to_picture(rim, H)).astype(np.int32)], 255)
+        return mask
     pad = 60   # canvas margin so the disc isn't clipped at the canonical edges
     r = int(CANONICAL_RADIUS * 1.2)
     src = np.zeros((CANONICAL_SIZE + 2 * pad, CANONICAL_SIZE + 2 * pad), np.uint8)
@@ -609,9 +616,7 @@ def capture_background(readers, n_frames=20, warmup_frames=30, homographies=None
         H = homographies.get(reader.index)
         if H is not None:
             mask = roi_from_homography(H, bg.shape)
-            c = cv2.perspectiveTransform(
-                np.array([[[CANONICAL_CENTRE, CANONICAL_CENTRE]]], np.float32),
-                np.linalg.inv(H)).reshape(2)
+            c = lineup.to_picture([[CANONICAL_CENTRE, CANONICAL_CENTRE]], H)[0]
             center, radius = (int(c[0]), int(c[1])), 0
             print(f"    Board ROI from alignment: centre ({center[0]},{center[1]})")
         else:
@@ -692,14 +697,7 @@ def detect_all_darts(frame, background, roi=None, min_aspect=1.8,
         area_cap = MAX_MERGED_DART_AREA if aspect >= MERGED_ASPECT else MAX_DART_AREA
         if area >= area_cap:
             continue
-        vx, vy, x0, y0 = cv2.fitLine(c, cv2.DIST_L2, 0, 0.01, 0.01).flatten()
-        pts = c.reshape(-1, 2).astype(np.float32)
-        t_vals = (pts[:, 0] - x0) * vx + (pts[:, 1] - y0) * vy
-        t_min, t_max = t_vals.min(), t_vals.max()
-        # Keep sub-pixel float endpoints — the perspective transform and
-        # cross-camera consensus are more accurate without truncation.
-        p1 = (float(x0 + t_min * vx), float(y0 + t_min * vy))
-        p2 = (float(x0 + t_max * vx), float(y0 + t_max * vy))
+        p1, p2 = lineup.ends(c.reshape(-1, 2).astype(np.float32))
         results.append((p1, p2, c))
     return results, fg_area
 
@@ -905,8 +903,7 @@ def to_canonical(tip_px, cam_idx, homographies):
     H = homographies.get(cam_idx)
     if H is None:
         return None
-    pt  = np.array([[list(tip_px)]], dtype=np.float32)
-    dst = cv2.perspectiveTransform(pt, H).reshape(2)
+    dst = lineup.to_board([tip_px], H)[0]
     return (float(dst[0]), float(dst[1]))
 
 
@@ -941,12 +938,8 @@ def score_canonical(c_tip, debug=False):
 # ── Alignment / merged board view ─────────────────────────────────────────────
 
 def load_alignment():
-    """Load homographies from alignment.json. Returns dict {cam_idx: np.array}."""
-    p = Path("alignment.json")
-    if not p.exists():
-        return {}
-    data = json.loads(p.read_text())
-    return {int(k): np.array(v, dtype=np.float64) for k, v in data.items()}
+    """Line-ups from alignment.json. Returns dict {cam_idx: lineup.LineUp}."""
+    return lineup.load()
 
 
 def _board_diagram():
@@ -1003,7 +996,7 @@ def make_merged_view(frames_by_cam, homographies,
         H = homographies.get(cam_idx)
         if H is None or frame is None:
             continue
-        warped = cv2.warpPerspective(frame, H, (CANONICAL_SIZE, CANONICAL_SIZE))
+        warped = lineup.warp(frame, H)
         mask   = (warped.sum(axis=2, keepdims=True) > 20).astype(np.float32)
         accum  += warped.astype(np.float32) * mask
         weights += mask
@@ -1967,7 +1960,8 @@ def _run_detection(event_queue):
                 # Full shaft lines (not split endpoints) for the line-intersection
                 # tip finder — it warps each shaft to canonical and meets them at the
                 # board plane, which the flight end can't fake.
-                shafts_by_cam[reader.index] = [(p1, p2) for p1, p2, _c in darts]
+                shafts_by_cam[reader.index] = lineup.shafts(
+                    darts, homographies.get(reader.index))
                 darts_by_cam[reader.index] = darts
                 fg_by_cam[reader.index] = fg
                 max_fg = max(max_fg, fg)
@@ -2016,7 +2010,8 @@ def _run_detection(event_queue):
                         f, ref, rois[reader.index],
                         min_aspect=CAM_MIN_ASPECT.get(reader.index, 1.6),
                         empty_background=ref, gray=gray_by_cam[reader.index])
-                    new_shafts_by_cam[reader.index] = [(p1, p2) for p1, p2, _c in nd]
+                    new_shafts_by_cam[reader.index] = lineup.shafts(
+                        nd, homographies.get(reader.index))
 
             with GAME_LOCK:
                 _game = GAME

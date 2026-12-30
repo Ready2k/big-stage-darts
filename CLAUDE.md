@@ -16,7 +16,7 @@ All application Python lives in **`src/`** (a flat module set — `import detect
 |---|---|
 | `src/` | Application code: `server.py`, `party.py`, `request_guard.py`, `detect.py`, `game.py`, `games.py`, `dartboard.py`, `align.py`, `menu.py`, `gui.py`, etc. |
 | `tests/` | Test suite. Each test prepends `../src` to `sys.path`; run from root as `python3 tests/test_x.py`. |
-| `scripts/` | Standalone utilities not imported by the app: `check_cameras.sh`, `reactivate_cameras.sh`, `generate_checkerboard.py`, `fix_rotation.py`, `make_caller_pack.py`, `make_crowd.py`. |
+| `scripts/` | Standalone utilities not imported by the app: `check_cameras.sh`, `reactivate_cameras.sh`, `generate_checkerboard.py`, `make_caller_pack.py`, `make_crowd.py`. |
 | `docs/` | `getting-started.md` (hardware to buy, install, first run), `player-manual.md` (for players, not developers) with its screenshots in `manual/`, and printable checkerboard PDFs. |
 | `frontend/` | React 19 + Vite web UI. |
 | repo root | `start.sh` / `stop.sh` entry points (`start.bat` / `stop.bat` on Windows), `README`/`LICENSE`/`CLAUDE.md`, and runtime state/config JSON. |
@@ -60,7 +60,7 @@ python3 tests/test_heat.py               # hot streaks: which darts count
 node tests/test_play.mjs                 # what the board says: 99 matches of random darts, played by Python
 node tests/test_arcade.mjs                # arcade mode: how steady the hand is, the averages it gives
 python3 tests/test_highlights.py         # which visits the highlights show, in every mode
-python3 tests/test_autocal.py            # ellipse auto-calibration
+python3 tests/test_board_wires.py        # lining the cameras up from the board's wires, on made-up pictures (tests/fake_board.py)
 python3 tests/test_consensus.py          # multi-dart cross-camera tip clustering
 python3 tests/test_line_tips.py          # shaft-line intersection tip localisation
 python3 tests/test_autodarts_adapter.py  # Autodarts adapter notation + event parsing
@@ -87,7 +87,11 @@ Detection works in a **canonical board space**: a 500×500px image where the cen
 ### Pipeline
 
 1. **Calibration** (`calibrate.py`) — optional one-time step, saves `calibration.npz` (intrinsic + extrinsic camera parameters). Nothing in detection reads it at present
-2. **Alignment** (`align.py`) — required before detection. User drags 4 diamond handles (top/right/bottom/left = Seg 20/6/3/11 outer doubles) to fit the board mesh on each camera. Saves homographies to `alignment.json`. Diamond layout (not a cross) prevents degenerate homographies where 3 points share the same canonical y. **Auto-detect** (`A` key / web button → `auto_calibrate.py`) fits the board boundary as an ellipse and snaps the handles to its axis ends. That is only a rough start: every handle must still be dragged to its place, because an ellipse's centre isn't the bull in a slanted view (see *What DartPilot does better*). `test_autocal.py` covers the ellipse, not where the bull ends up.
+2. **Alignment** (`align.py`, `board_wires.py`, `lineup.py`) — required before detection, with an empty board. James asked for it to be automatic (2026-12-30), as the first step to doing without Autodarts.
+   - `board_wires.line_up(picture, hint)` finds about a thousand points where the colour changes at a wire or ring, and fits the camera's place, zoom and lens bend to them. `error` is measured on wires left out of the fit: `good` up to 0.7 mm, `fair` up to 1.5 (Claude's limits). On made-up pictures it is within 0.3 mm everywhere in 0.7 s. **Not yet tried on a real board.**
+   - The colours can't tell a turn of two numbers, so the earlier line-up says which is the 20, or the person presses Turn the numbers.
+   - `alignment.json` then holds a matrix for *flattened* pixels plus the lens. Never use a line-up's matrix on a raw pixel: go through `lineup.to_board()`, `to_picture()`, `warp()` and `shafts()`, which also handle old line-ups made by hand.
+   - The four handles (Seg 20/6/3/11 outer doubles) remain for when the board isn't found; dragging one makes it a line-up by hand again. A diamond, not a cross, because three points on one line make the matrix useless.
 3. **Detection** (`detect.py`) — background subtraction loop:
    - Cameras warm up (2s sleep + 30 discarded frames per camera) before background capture to let auto-exposure/AWB settle
    - `capture_background()` averages 20 distinct frames per camera (`R` recapture skips the warm-up). "Distinct" relies on `CameraReader.get_frame()` returning the *same array object* until a new frame arrives, so never make it return a copy, and treat its frames as read-only. The board ROI mask comes from `roi_from_homography()` (inverse-warps a canonical disc of 1.2× the double ring through the alignment homography — deterministic); `detect_board_roi()` (HoughCircles) is only the fallback when no alignment exists
@@ -203,7 +207,7 @@ James asked for it on 2026-12-27, to play away from the oche: a hand throws dart
 
 | File | Contents |
 |---|---|
-| `alignment.json` | Per-camera homography matrices (cam → canonical) |
+| `alignment.json` | Per-camera line-up: a bare 3x3 (by hand) or `matrix` + `lens` (from the wires). Read and write it through `lineup.py` only |
 | `calibration.npz` | Intrinsic + extrinsic camera parameters |
 | `bull_reference.json` | Per-camera bull pixel coords (set with `B` key during detection) |
 | `board_config.json` | `rotation_deg` offset (legacy — currently unused; board orientation is encoded in the alignment homographies) |
@@ -316,14 +320,17 @@ James decided on 2026-12-25 not to do this. Notes on what it would have needed, 
 
 ## What DartPilot does better
 
-Compared on 2026-12-30, at James's request, with https://github.com/xXCrusaderXx/DartPilot (GPL-3, like us; its engine runs on Linux only). It uses three OV9732 cameras, the same sensor as James's. Nothing from it is in our code yet. Its figures come from its own docs; ours are simulated with the lens bend its tests use (700 px focal length, k1 -0.30, k2 0.10), not measured on James's rig.
+Compared on 2026-12-30, at James's request, with https://github.com/xXCrusaderXx/DartPilot (GPL-3, like us; its engine runs on Linux only). It uses three OV9732 cameras, the same sensor as James's. The first point is built since, with our own code (`board_wires.py`); the rest isn't. Its figures come from its own docs; ours are simulated with the lens bend its tests use (700 px focal length, k1 -0.30, k2 0.10), not measured on James's rig.
 
-- **Line-up is our biggest error.** We fit four hand-dragged points and ignore the lens. Simulated darts around treble 20 land 2.9 mm off with perfect handles and 3.2 mm with handles 2 screen pixels off, and 16 to 18% score the wrong field; fitting about 100 wire crossings plus the lens gives 0.4 mm and 2%. DartPilot finds the wires itself on an empty board and reports 0.4 to 0.7 mm per camera on wires left out of the fit.
+- **A line-up by hand is the biggest error.** It fits four dragged points and ignores the lens. Simulated darts around treble 20 land 2.9 mm off with perfect handles and 3.2 mm with handles 2 screen pixels off, and 16 to 18% score the wrong field; fitting about 100 wire crossings plus the lens gives 0.4 mm and 2%. DartPilot finds the wires itself on an empty board and reports 0.4 to 0.7 mm per camera on wires left out of the fit.
 - **Our cameras agree even when the line-up is wrong**: the lens moves the treble ring the same way in all three (spread 0.5 mm at a 2.9 mm error), so a small spread says nothing about accuracy. Check the line-up against the wires instead.
-- **Auto-detect puts the bull 43 to 53 mm out** with James's saved alignment, because it takes the middle of the ellipse for the bull. The mesh's numbers in `align.draw_mesh()` are also drawn on the wires, half a segment clockwise of where they belong (`i * 18 + 9` should be `i * 18`). Neither is fixed yet.
 - **Our limits are very loose**: 25 mm (two cameras) and 39 mm (three) between shaft lines, against its 1.5 mm. They can only come down after the line-up is better.
 - **It measures once the board is still**, comparing with the board before that dart; it shifts the reference image when a camera drifts, evens out the exposure per colour, uses the middle of the shaft rather than the outline with the flight, and says "not sure" instead of guessing. It still struggles with touching darts and darts cut off by the picture's edge.
 - **It has a benchmark**: recorded sessions, corrections as the truth, and right, wrong and unsure counted separately (51 of 55 right, 4 unsure, 0 wrong on its first small set).
+
+## Doing without Autodarts
+
+James's goal (2026-12-30): "i want to replace autodarts as a dependancy - when we know for sure ours is as good as it". So Autodarts stays the default until ours is shown to be as good on James's board, with real darts. Don't switch the default, or tell users to, on simulated results.
 
 ## Darts Vision Debugging
 

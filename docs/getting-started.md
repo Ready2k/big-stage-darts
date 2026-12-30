@@ -180,9 +180,11 @@ Expect more misread darts than with Autodarts.
 2. Press **Check the picture**. You should see all three board cameras. If you see yourself
    instead, the computer's built-in camera is taking one of the three places. There is no
    setting to skip it yet, so use Autodarts.
-3. Press **Line up the cameras**. For each camera, press **Auto-detect**, then drag the four
-   handles round to the doubles of **20, 6, 3 and 11**, until the numbers on the screen sit
-   on the real ones. Press **Confirm this camera**.
+3. Take all darts out, switch the ring light on and press **Line up the cameras**. The app
+   finds the board's wires by itself and says how far off it is. If the 20 isn't on the 20,
+   press **Turn the numbers** until it is. Then press **Confirm this camera**, for all three.
+   If the board isn't found, press **Find the board** to try again, or drag the four handles
+   to the doubles of **20, 6, 3 and 11** by hand, which is less exact.
 4. Start a match with an empty board, and wait about fifteen seconds while the cameras
    learn what it looks like. Then throw.
 

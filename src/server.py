@@ -16,6 +16,7 @@ import arcade       # first: in arcade mode everything is saved somewhere else
 import check_cameras
 import align
 import detect
+import lineup
 # Install stdout+stderr → logs/ mirroring as early as possible so even
 # import-time output and crashes are captured. Idempotent.
 detect._setup_logging()
@@ -993,10 +994,7 @@ def debug_snapshot():   # sync: camera reads must not block the event loop
                 # Per-camera warped view (camera → canonical board space)
                 H = homographies.get(idx)
                 if H is not None:
-                    warped = _cv2.warpPerspective(
-                        frame, H,
-                        (detect.CANONICAL_SIZE, detect.CANONICAL_SIZE)
-                    )
+                    warped = lineup.warp(frame, H)
                     _cv2.imwrite(str(out / f"cam{idx}_warped.jpg"), warped)
 
     # --- merged canonical board view (all cameras blended) ---
