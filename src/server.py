@@ -296,16 +296,19 @@ async def _queue_event(request: Request, queue):
     return {"status": "ok"}
 
 
+_stopping = False      # the server is on its way out
+
+
 async def _guarded_stream(gen, request: Request):
     """
     Wrap a synchronous MJPEG generator so it stops the moment the browser
-    closes the connection. Without this, the sync generator keeps running in
+    closes the connection, or the server stops. Without this, the sync generator keeps running in
     its thread even after Stop is clicked — cameras stay open and darts keep
     being scored into the game.
     """
     try:
         while True:
-            if await request.is_disconnected():
+            if _stopping or await request.is_disconnected():
                 break
             frame = await run_in_threadpool(next, gen, None)
             if frame is None:
@@ -1015,5 +1018,15 @@ def debug_snapshot():   # sync: camera reads must not block the event loop
 
 if __name__ == "__main__":
     import uvicorn
-    # Open MJPEG streams never finish by themselves, so bound the graceful wait.
-    uvicorn.run(app, host="127.0.0.1", port=8000, timeout_graceful_shutdown=2)
+
+    class Server(uvicorn.Server):
+        def handle_exit(self, sig, frame):
+            # Open camera pictures never finish by themselves
+            global _stopping
+            _stopping = True
+            super().handle_exit(sig, frame)
+
+    try:
+        Server(uvicorn.Config(app, host="127.0.0.1", port=8000, timeout_graceful_shutdown=2)).run()
+    except KeyboardInterrupt:      # Ctrl+C, passed on once everything is closed
+        pass
