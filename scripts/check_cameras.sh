@@ -16,8 +16,8 @@ count_cams() {
         n=$(grep -E '^    [^ ].*:$' <<<"$list" \
             | grep -vciE 'FaceTime|MacBook|iMac|Studio Display|Built-in|iPhone|iPad|Desk View')
     fi
-    # That list has said 0 while Autodarts used all three (James, 2026-12-30), so
-    # ask the USB side too before believing it.
+    # An empty answer can also mean that the list couldn't be read, so ask the USB
+    # side too before saying that cameras are missing.
     if [ "$n" -lt "$NEED" ]; then
         local usb
         usb=$(count_usb)
@@ -66,7 +66,7 @@ echo "⚠️  Found $n of $NEED darts cameras."
 # Step 1: connect the hub / cameras directly (no extension)
 echo ""
 echo "Step 1 — Connect the camera hub (or cameras) DIRECTLY to the Mac, no extension cable."
-echo "If Autodarts on this Mac shows all $NEED cameras, this check is wrong: press c to carry on."
+echo "If Autodarts on this Mac shows all $NEED cameras right now, press c to carry on."
 while true; do
     prompt "Plug in the hub/cameras directly, then retest." || { echo "Aborted."; exit 1; }
     n=$(count_cams)
