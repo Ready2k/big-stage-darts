@@ -87,7 +87,7 @@ Detection works in a **canonical board space**: a 500×500px image where the cen
 ### Pipeline
 
 1. **Calibration** (`calibrate.py`) — optional one-time step, saves `calibration.npz` (intrinsic + extrinsic camera parameters). Nothing in detection reads it at present
-2. **Alignment** (`align.py`) — required before detection. User drags 4 diamond handles (top/right/bottom/left = Seg 20/6/3/11 outer doubles) to fit the board mesh on each camera. Saves homographies to `alignment.json`. Diamond layout (not a cross) prevents degenerate homographies where 3 points share the same canonical y. **Auto-detect** (`A` key / web button → `auto_calibrate.py`) fits the board boundary as an ellipse (perspective-aware) and snaps the handles to it; the user then only rotates to line up the numbers (ellipse fixes position/size/perspective but not rotation). `test_autocal.py` covers it.
+2. **Alignment** (`align.py`) — required before detection. User drags 4 diamond handles (top/right/bottom/left = Seg 20/6/3/11 outer doubles) to fit the board mesh on each camera. Saves homographies to `alignment.json`. Diamond layout (not a cross) prevents degenerate homographies where 3 points share the same canonical y. **Auto-detect** (`A` key / web button → `auto_calibrate.py`) fits the board boundary as an ellipse and snaps the handles to its axis ends. That is only a rough start: every handle must still be dragged to its place, because an ellipse's centre isn't the bull in a slanted view (see *What DartPilot does better*). `test_autocal.py` covers the ellipse, not where the bull ends up.
 3. **Detection** (`detect.py`) — background subtraction loop:
    - Cameras warm up (2s sleep + 30 discarded frames per camera) before background capture to let auto-exposure/AWB settle
    - `capture_background()` averages 20 distinct frames per camera (`R` recapture skips the warm-up). "Distinct" relies on `CameraReader.get_frame()` returning the *same array object* until a new frame arrives, so never make it return a copy, and treat its frames as read-only. The board ROI mask comes from `roi_from_homography()` (inverse-warps a canonical disc of 1.2× the double ring through the alignment homography — deterministic); `detect_board_roi()` (HoughCircles) is only the fallback when no alignment exists
@@ -313,6 +313,17 @@ Update it when a screen, a button's name or a game's rules change. The README sh
 ## Raspberry Pi 3B port: not planned
 
 James decided on 2026-12-25 not to do this. Notes on what it would have needed, never started or tested on a Pi: hardcoded localhost URLs (`frontend/src/config/api.js`) and local-only server binding (which `request_guard.py` now also enforces); Linux camera numbering and MJPEG capture format; the Mac-only `scripts/check_cameras.sh`; building the frontend off the Pi; and scoring gates that count loop iterations rather than time (the loop polls the latest frame about every 30 ms, so a slow camera's frame can be counted more than once).
+
+## What DartPilot does better
+
+Compared on 2026-12-30, at James's request, with https://github.com/xXCrusaderXx/DartPilot (GPL-3, like us; its engine runs on Linux only). It uses three OV9732 cameras, the same sensor as James's. Nothing from it is in our code yet. Its figures come from its own docs; ours are simulated with the lens bend its tests use (700 px focal length, k1 -0.30, k2 0.10), not measured on James's rig.
+
+- **Line-up is our biggest error.** We fit four hand-dragged points and ignore the lens. Simulated darts around treble 20 land 2.9 mm off with perfect handles and 3.2 mm with handles 2 screen pixels off, and 16 to 18% score the wrong field; fitting about 100 wire crossings plus the lens gives 0.4 mm and 2%. DartPilot finds the wires itself on an empty board and reports 0.4 to 0.7 mm per camera on wires left out of the fit.
+- **Our cameras agree even when the line-up is wrong**: the lens moves the treble ring the same way in all three (spread 0.5 mm at a 2.9 mm error), so a small spread says nothing about accuracy. Check the line-up against the wires instead.
+- **Auto-detect puts the bull 43 to 53 mm out** with James's saved alignment, because it takes the middle of the ellipse for the bull. The mesh's numbers in `align.draw_mesh()` are also drawn on the wires, half a segment clockwise of where they belong (`i * 18 + 9` should be `i * 18`). Neither is fixed yet.
+- **Our limits are very loose**: 25 mm (two cameras) and 39 mm (three) between shaft lines, against its 1.5 mm. They can only come down after the line-up is better.
+- **It measures once the board is still**, comparing with the board before that dart; it shifts the reference image when a camera drifts, evens out the exposure per colour, uses the middle of the shaft rather than the outline with the flight, and says "not sure" instead of guessing. It still struggles with touching darts and darts cut off by the picture's edge.
+- **It has a benchmark**: recorded sessions, corrections as the truth, and right, wrong and unsure counted separately (51 of 55 right, 4 unsure, 0 wrong on its first small set).
 
 ## Darts Vision Debugging
 
