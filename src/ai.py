@@ -386,6 +386,11 @@ async def ai_loop():
                     continue
                 if game.darts_left <= 0:
                     continue
+                # Look again: this turn may have begun a moment before the camera
+                # loop said that the darts are still in the board.
+                if detect.STATUS.get("awaiting_clear"):
+                    stepped_up = False
+                    continue
 
                 execute_ai_throw(game, level)
                 detect.STATUS["game_gen"] += 1

@@ -19,10 +19,14 @@ import dart_fit
 STILL = 0.30        # seconds without movement before looking
 AGAIN = 0.6         # and between looks while something unexplained is there
 MOVED = 12          # levels a shrunken pixel must change
+MEAN = 10           # pictures averaged for a look: a single one flickers
 SPOTS = 10          # and how many of them
 LEFT = 900          # unexplained pixels that make it unsure (a dart shows 3000 or more)
 HAND = 2700         # so many that nothing is counted until they are gone
 NEAR = 15           # mm between two barrels: any closer, and it may be one that was nudged
+GONE = 0.45         # a dart shows less than this once it is out (0 to 1)
+THICK = 4.5         # mm between the middles of two barrels, at the least (they are 6 or more)
+SAME = 6            # mm: a dart found this close to one that seemed gone is that one
 HEAL = 0.05         # how fast the empty board follows the light
 
 
@@ -43,6 +47,19 @@ class StillBoard:
         self.anchor = self.looked = None     # small pictures: last movement, last look
         self.since = self.next_look = 0.0
         self.told = False
+        self.sums, self.last = {}, {}        # the pictures since the last movement
+
+    def _add(self, frames):
+        for c, f in frames.items():
+            if f is self.last.get(c):
+                continue                     # the same picture again
+            self.last[c] = f
+            total, n = self.sums.get(c) or (np.zeros(f.shape, np.float32), 0)
+            if n < MEAN:
+                self.sums[c] = cv2.accumulate(f, total), n + 1
+
+    def _mean(self):
+        return {c: np.round(total / n).astype(np.uint8) for c, (total, n) in self.sums.items()}
 
     def _empty(self):
         return {c: np.round(p).astype(np.uint8) for c, p in self.empty.items()}
@@ -63,15 +80,19 @@ class StillBoard:
             return []
         small = self._small(frames)
         if self._differs(small, self.anchor):
-            self.anchor, self.since = small, now
+            self.anchor, self.since, self.sums = small, now, {}
             return []
+        self._add(frames)
         if now - self.since < STILL or now < self.next_look:
             return []
         if not self._differs(small, self.looked):
             if not self.darts and not self.told:
                 self._heal(frames)
             return []
-        return self._look(frames, small, now)
+        mean = {c: f for c, f in self._mean().items() if c in frames}
+        if len(mean) < len(frames):          # a camera has sent nothing new yet
+            return []
+        return self._look(mean, small, now)
 
     def _heal(self, frames):
         for c, f in frames.items():
@@ -86,14 +107,19 @@ class StillBoard:
             new, left = dart_fit.find(frames, empty, self.line_ups)
             if left > LEFT:
                 return self._unsure(left, now)
-            if not there:
-                out.append(("clear", None))
         else:
             new, left = dart_fit.find(frames, self.before, self.line_ups, most=3, known=self.darts)
             if left > HAND:
                 return self._unsure(left, now)
         darts, fresh = there, []
+        gone = [d for d in self.darts if not any(d is t for t in there)]
         for d in new:
+            # One that seemed gone, because a neighbour hides it, is no new dart
+            again = min(gone, key=lambda g: self._gap(g, d), default=None)
+            if again is not None and self._gap(again, d) < min([SAME, *(self._gap(t, d) for t in there)]):
+                gone = [g for g in gone if g is not again]
+                darts.append(d)
+                continue
             old = min(range(len(darts)), key=lambda i: self._gap(darts[i], d), default=None)
             if old is not None and self._gap(darts[old], d) < NEAR:
                 moved = self._moved(darts, old, d, frames, empty)
@@ -102,10 +128,16 @@ class StillBoard:
                     continue
             fresh.append(len(darts))
             darts.append(d)
+        if lost and len(gone) == len(self.darts):
+            out.append(("clear", None))
         if new:
             dart_fit.polish(darts, range(len(darts)), frames, empty, self.line_ups)
+        # Two barrels can't be in one place: slivers of a dart that is known already
+        twice = [i for i in fresh if any(self._gap(darts[i], d) < THICK for d in darts[:i])]
+        fresh = [darts[i] for i in fresh if i not in twice]
+        darts = [d for i, d in enumerate(darts) if i not in twice]
         self.darts = darts
-        out += [("dart", darts[i]) for i in fresh]
+        out += [("dart", d) for d in fresh]
         if left > LEFT:
             # Without a new dart keep comparing with the board as it was, or what
             # is there now would never be looked at again
@@ -117,7 +149,7 @@ class StillBoard:
         return out
 
     def _there(self, dart, frames, empty):
-        return dart_fit.showing(dart, frames, empty, self.line_ups) > .3
+        return dart_fit.showing(dart, frames, empty, self.line_ups) > GONE
 
     def _moved(self, darts, old, d, frames, empty):
         """Is `d` only the dart `old`, moved a little? Then where that is now, else
@@ -133,7 +165,7 @@ class StillBoard:
         for start in (was, d):
             one = dart_fit.polish(rest + [start], [n], frames, empty, self.line_ups)
             best = min(best or (9, None), (fits(one), one[n]), key=lambda x: x[0])
-        if any(np.hypot(*(two[n].tip - two[n + 1].tip)) > 3 and fits(two) < .8 * best[0]
+        if any(self._gap(two[n], two[n + 1]) > THICK and fits(two) < .8 * best[0]
                for two in (stayed, gave)):
             return None
         return best[1]
@@ -145,7 +177,7 @@ class StillBoard:
         return float(np.linalg.norm(a.tip + a.lean * z - b.tip - b.lean * z, axis=1).min())
 
     def _unsure(self, left, now):
-        self.next_look = now + AGAIN
+        self.next_look, self.sums = now + AGAIN, {}
         if self.told:
             return []
         self.told = True

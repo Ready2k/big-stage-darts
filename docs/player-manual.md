@@ -87,7 +87,7 @@ The buttons along the top:
 | Button | What it does |
 |---|---|
 | **←** | Leaves the screen. The game keeps going; **Back to match** returns to it. |
-| **Undo dart** | Takes back the last dart. |
+| **Undo dart** | Takes back the last dart. During the computer's turn that is your last dart, with whatever the computer has thrown since. Then click the board where it landed, or throw it again. |
 | **Correct a dart** | Fixes a dart that was read wrongly. See below. |
 | **Pause** | Holds the game. The computer waits, and Autodarts throws don't count until you press **Resume**. |
 | **Broadcast view** | Switches to the big show, and **Scoreboard view** switches back. |

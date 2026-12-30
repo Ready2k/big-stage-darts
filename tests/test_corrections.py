@@ -87,6 +87,48 @@ g = play(X01Game(["A", {"name": "CPU", "is_ai": True}]), "S5 S20 S20 T20 T20 T20
 check("only people's darts are offered", labels(g), [["5", "20", "20"], ["1"]])
 g.correct_dart(1, H("T20"))
 check("the computer's darts are kept", scores(g), [400, 321])
+g = play(X01Game(["A", {"name": "CPU", "is_ai": True}]), "S7 T7 T7 S5 S4")
+g.undo_by_hand()
+check("Undo during the computer's turn reaches the person's last dart", (scores(g), g.current, len(g.turn)), ([473, 501], 0, 2))
+g = play(X01Game([{"name": "CPU", "is_ai": True}, "A"]), "S5 S4")
+g.undo_by_hand()
+check("with no dart by a person yet, one at a time", (scores(g)[0], g.dart_seq), (496, 1))
+g = play(X01Game(["A", "B"]), "S5 S4 S3 S2")
+g.undo_by_hand()
+check("between people it takes back one dart", g.dart_seq, 3)
+
+
+def computer_throws(clear_after):
+    """The computer's turn begins a moment before the darts are seen to be in."""
+    import asyncio, ai, detect
+    detect.GAME = g = play(X01Game(["A", {"name": "CPU", "is_ai": True}]), "S7 T7 D7")
+    g.leg_won_at = None
+    detect.STATUS.update(awaiting_clear=False, paused=False, ai_waits_until=0)
+    real, slept = asyncio.sleep, [0]
+
+    async def sleep(secs):
+        slept[0] += 1
+        if slept[0] == 2:                    # the step up to the oche
+            detect.STATUS["awaiting_clear"] = True
+        if slept[0] == clear_after:
+            detect.STATUS["awaiting_clear"] = False
+        if slept[0] > 12:
+            raise asyncio.CancelledError
+        await real(0)
+
+    asyncio.sleep = sleep
+    try:
+        asyncio.run(ai.ai_loop())
+    except asyncio.CancelledError:
+        pass
+    finally:
+        asyncio.sleep, detect.GAME = real, None
+        detect.STATUS["awaiting_clear"] = False
+    return g.dart_seq
+
+
+check("the computer waits until the darts are out", computer_throws(99), 3)
+check("and then throws", computer_throws(6) > 3, True)
 g = play(X01Game(["A", "B"]), "S5 S20")
 g.enter_review()
 g.correct_dart(1, H("T5"))

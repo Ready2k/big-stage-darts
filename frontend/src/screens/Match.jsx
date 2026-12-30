@@ -107,6 +107,7 @@ function statusLine({ game, config, input }) {
   const finish = checkoutText(game)
   if (game.asking) return game.message
   if (game.bull) return bullText(game)
+  if (input.replacing) return 'Dart undone. Click the board where it landed, or throw it again.'
   const warning = limitSoon(game)
   if (finish) return `${player.name} can finish: ${finish}${warning ? `. ${warning}` : ''}`
   if (/BUST|wins|is a draw|HALVED|GOTCHA|KNOCKS|OUT|EXTRA|SWAP/.test(game.message || '')) return game.message

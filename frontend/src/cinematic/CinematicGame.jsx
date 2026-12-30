@@ -892,6 +892,10 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
             <CorrectBar input={input} players={players} className="z-30 self-center justify-center mx-4 mb-1.5 px-4 py-2 rounded-lg bg-panel" />
           ) : legBreak ? (
             <p role="status" className="cin-hint self-center"><LegBreak key={step(game)} game={game} /></p>
+          ) : input.replacing ? (
+            <p role="status" className="cin-hint self-center">Dart undone. Click the board where it landed, or throw it again.</p>
+          ) : config.source === 'native' && game.awaiting_clear && !game.over ? (
+            <p role="status" className="cin-hint self-center">Take out your darts.</p>
           ) : activeIdx >= 0 && (game.checkout || game.bull || limitSoon(game) || stake) && (
             <p role="status" className="cin-hint self-center">
               {game.bull ? bullText(game) : [game.checkout && `Finish  ${checkoutText(game)}`, limitSoon(game), stake?.text].filter(Boolean).join('. ')}

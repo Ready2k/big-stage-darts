@@ -1984,6 +1984,7 @@ def _run_detection(event_queue):
     # step_tracker (shared with the offline replay so they can't drift).
     st                        = TrackerState(len(readers))
     game_was_over             = False
+    known_game                = GAME
     known_game_gen            = STATUS["game_gen"]   # detect API-triggered game changes
     # Arrival-isolation reference: the last SETTLED board (grayscale per camera)
     # WITH the visit's scored darts in. None until the first dart of a visit is
@@ -2011,12 +2012,15 @@ def _run_detection(event_queue):
                 known_game_gen         = STATUS["game_gen"]
                 st.scored_canonical    = []
                 st.pendings            = []
-                st.dart_state          = "watching"
+                # Darts still in the board belong to the visit that is over, or to
+                # another game: nobody throws until they are out
+                waiting = still and still.darts and (st.dart_state == "all_done" or GAME is not known_game)
+                st.dart_state          = "all_done" if waiting else "watching"
+                known_game             = GAME
                 st.turn_points         = 0
                 st.fg_quiet            = None   # will re-seed from max_fg this iteration
                 st.last_arrival        = 0.0
                 bg_detect = {i: b.copy() for i, b in backgrounds.items()}
-                # Darts still in the board aren't the new game's: `still` keeps them
                 print("Game changed via API — detection state reset.")
 
             tiles           = []
@@ -2108,6 +2112,7 @@ def _run_detection(event_queue):
                     _game = GAME
                 score_still(st, still.step(frames_by_cam, now), _game, GAME_LOCK,
                             emit=dbg.event, say=say)
+                STATUS["awaiting_clear"] = (st.dart_state == "all_done")
             else:
                 # Arrival-isolation shafts: only once a dart is already in the board
                 # (settle_ref exists). Diff each current frame against the settled
@@ -2213,7 +2218,7 @@ def _run_detection(event_queue):
                     elif key == 'u':
                         # Undo the last scored dart (misread correction).
                         with GAME_LOCK:
-                            undone = GAME.undo() if GAME else False
+                            undone = GAME.undo_by_hand() if GAME else False
                         if undone:
                             if st.scored_canonical:
                                 st.scored_canonical.pop()

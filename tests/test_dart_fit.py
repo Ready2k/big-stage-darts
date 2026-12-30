@@ -144,6 +144,15 @@ t.throw(*bed(140, 6))
 check("one falls out: the next dart still counts, the others only once", t.labels()[-1] == "6" and len(t.labels()) == 8)
 t.game.undo()
 check("and undo works as ever", t.game.dart_seq == 7)
+t = Table()
+t.show(.4)
+t.throw(*bed(86, 7))
+t.throw(*bed(103, 7, 3))
+before, there, near = len(t.labels()), t.still._there, t.still.darts[1]
+t.still._there = lambda dart, *a: dart is not near and there(dart, *a)
+t.throw(*bed(166, 7))
+t.still._there = there
+check("a dart hidden by its neighbours is found again, not counted again", t.labels()[before:] == ["Double 7"])
 
 print(f"\n{passed} passed, {failed} failed")
 raise SystemExit(1 if failed else 0)

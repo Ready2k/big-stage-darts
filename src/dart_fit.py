@@ -311,13 +311,22 @@ def usable(line_ups, cams):
 
 
 def showing(dart, now, empty, line_ups):
-    """The mark of a dart found before: is it still there?"""
-    cams = [c for c in now if c in empty and lineup.lens_of(line_ups.get(c)) is not None]
-    total, m, tells = _judge([Eye(line_ups[c], now[c].shape) for c in cams],
-                             [evidence(now[c], empty[c]) for c in cams], dart.tip[None], dart.lean[None])
+    """0 to 1: how much of a dart found before still shows. What shows beside it
+    doesn't matter here, unlike in _marks(): neighbours may crowd it."""
+    cover = []
+    for c in now:
+        if c not in empty or lineup.lens_of(line_ups.get(c)) is None:
+            continue
+        eye, ev = Eye(line_ups[c], now[c].shape), evidence(now[c], empty[c])
+        u, v, big = eye.see(dart.tip[0] + dart.lean[0] * SHAFT, dart.tip[1] + dart.lean[1] * SHAFT, SHAFT)
+        du, dv = u[-1] - u[0], v[-1] - v[0]
+        long = math.hypot(du, dv) + 1e-6
+        at = np.max([_at(ev, u - s * dv / long * big, v + s * du / long * big) for s in (-1, 0, 1)], 0)
+        if (at >= 0).sum() >= 5:
+            cover.append(float(at[at >= 0].mean()))
     # The second best: a hand may spoil one camera's view, but not two alike
-    marks = sorted(m[tells], reverse=True)
-    return float(marks[min(1, len(marks) - 1)]) if marks else 0.0
+    cover.sort(reverse=True)
+    return cover[min(1, len(cover) - 1)] if cover else 0.0
 
 
 def find(now, empty, line_ups, most=6, known=()):

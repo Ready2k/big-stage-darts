@@ -194,7 +194,7 @@ export default function PubMatch({ game, config, avatarMap, throwing, broadcast,
   const count = herding ? 0 : act && !midVisit ? game.display_turn.length : midVisit?.length ?? 0
 
   const next = players[game.current].name
-  const toThrow = dog.asks ? dog.asks : game.paused ? 'Paused' : ownCameras && config.awaiting_clear ? 'Take out your darts.'
+  const toThrow = dog.asks ? dog.asks : game.paused ? 'Paused' : input.replacing ? 'Dart undone. Click the board where it landed, or throw it again.' : ownCameras && config.awaiting_clear ? 'Take out your darts.'
     : input.manual && input.onPick ? `${next} to throw. Click the board where the dart lands.` : `${next} to throw`
   const says = dog.call || moving || game.paused || !game.message ? null : game.message
 

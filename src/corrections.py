@@ -68,6 +68,18 @@ class Corrections:
                 "pos": list(position) if position else None, "confidence": confidence})
         return list(visits.values())[::-1]
 
+    def undo_by_hand(self):
+        """What the Undo button does. While the computer is having its turn that
+        goes back to the last dart by a person: taking back only the computer's
+        dart is no use, as it just throws another."""
+        computers = lambda snap: getattr(self.players[snap["current"]], "is_ai", False)
+        if all(computers(s) for s in self._undo_stack if s["action"]):
+            return self.undo()
+        while computers(self._undo_stack[-1]):
+            if not self.undo():
+                return False
+        return self.undo()
+
     def last_thrower(self):
         """Who threw the newest dart, as an index into `players`, or None. After
         a leg that isn't always the player before `current`."""

@@ -487,7 +487,7 @@ async def game_intro(request: Request):
 def undo_game():
     """Undo the last recorded dart (manual misread correction)."""
     with detect.GAME_LOCK:
-        ok = detect.GAME.undo() if detect.GAME else False
+        ok = detect.GAME.undo_by_hand() if detect.GAME else False
     if ok:
         detect.dbg.event("undo", source="api")
     return {"ok": ok, "game": detect.game_state()}

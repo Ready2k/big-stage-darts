@@ -66,6 +66,7 @@ export default function Practice({ game, config, avatarMap, throwing, onNavigate
             {ownCameras && config.cameras_present && <StreamViewer scriptName="detect" interactive className="w-24 aspect-video" />}
           </div>
           {ownCameras && config.awaiting_clear && <p className="text-mute">Take out your darts.</p>}
+          {input.replacing && <p className="text-mute">Dart undone. Click the board where it landed, or throw it again.</p>}
           {input.manual && !game.over && <p className="text-mute">Nothing is watching the board. Click where each dart lands.</p>}
         </div>
       </main>
