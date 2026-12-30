@@ -1996,7 +1996,7 @@ def _run_detection(event_queue):
     # The better way, when every camera is lined up from the wires
     still = None
     if DART_FINDER == "fit" and dart_fit.usable(homographies, [r.index for r in readers]):
-        still = still_board.StillBoard(homographies, colour_backgrounds)
+        still = still_board.StillBoard(homographies, colour_backgrounds, threaded=True)
     print("Finding darts by fitting them in 3D" if still else
           "Finding darts by their outlines: line the cameras up from the wires for the better way")
 

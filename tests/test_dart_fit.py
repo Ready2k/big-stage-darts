@@ -1,6 +1,7 @@
 """Finding whole darts in 3D, and scoring once the board is still, on made-up pictures.
 Run: python3 tests/test_dart_fit.py"""
 
+import concurrent.futures
 import contextlib
 import io
 import pathlib
@@ -59,7 +60,8 @@ sets = [[bed(103, 20), bed(166, 3), bed(1, 20)], [bed(166, 11), bed(103, 6), bed
         [bed(103, 20, -4), bed(103, 20, 4), bed(103, 5)], [bed(11, 6), bed(166, 20), bed(140, 13)]]
 def hidden(i, darts, seen):
     """Whether the other darts leave fewer than two cameras that can see dart i."""
-    eyes, evs = [dart_fit.Eye(L[c], seen[c].shape) for c in L], [dart_fit.evidence(seen[c], empty[c]) for c in L]
+    eyes = [dart_fit.Eye(L[c], seen[c].shape) for c in L]
+    evs = [dart_fit.evidence(seen[c], empty[c], e) for c, e in zip(L, eyes)]
     for j, (tip, lean) in enumerate(darts):
         if j != i:
             dart_fit._take_out(eyes, evs, dart_fit.Dart(tip, lean, {}, set()))
@@ -171,6 +173,55 @@ t.still._there = lambda dart, *a: dart is not near and there(dart, *a)
 t.throw(*bed(166, 7))
 t.still._there = there
 check("a dart hidden by its neighbours is found again, not counted again", t.labels()[before:] == ["Double 7"])
+
+# The third dart of James's second match that was taken for its neighbour, nudged
+t = Table()
+t.show(.4)
+for tip, lean in (((12, 112), (-.03, .32)), ((26.6, 124.3), (-.03, .15)), ((10.5, 107), (.2, .05))):
+    t.darts.append((np.array(tip, float), np.array(lean)))
+    t.show(.7)
+check("three in a bunch are three", len(t.labels()) == 3 and t.labels().count("20") == 2)
+t.darts = [(tip + rng.normal(0, 1, 2), np.array(lean) + rng.normal(0, .03, 2)) for tip, lean in t.darts]
+t.show(.8)
+check("and still three when all of them move a little", len(t.labels()) == 3)
+
+# People move in the room behind the board, which a camera also sees
+busy = still_board.StillBoard(L, empty)
+off = {c: cv2.dilate((dart_fit.Eye(L[c], empty[c].shape).board() > 0).astype(np.uint8), np.ones((25, 25))) == 0 for c in L}
+person = [cv2.resize(rng.integers(0, 256, (24, 3, 3), np.uint8), (90, 720)) for _ in range(2)]
+seen, darts = [], [(bed(103, 20), (.05, .1))]
+for n in range(30):
+    frames = look(darts if n > 8 else ())
+    for c in frames:
+        frames[c] = frames[c].copy()
+        frames[c][:, :90][off[c][:, :90]] = person[n % 2][off[c][:, :90]]
+    seen += busy.step(frames, n * .05)
+check("somebody moving beside the board holds nothing up", [k for k, _ in seen] == ["dart"])
+
+# As the app runs it: a dart that lands while another is being worked out
+beside = still_board.StillBoard(L, empty, threaded=True)
+one, two = (bed(103, 20), (-.05, .1)), (bed(103, 20, 9), (.1, .1))
+real, at_work, go_on = beside._look, threading.Event(), threading.Event()
+
+
+def slow(*a):
+    at_work.set()
+    go_on.wait(20)
+    return real(*a)
+
+
+beside._look = slow
+seen, now = [], 0.0
+for darts in ((), (one,), (one, two)):
+    frames = [look(darts) for _ in range(2)]
+    for n in range(14):
+        now += .05
+        seen += beside.step(frames[n % 2], now)
+check("the watching goes on while a dart is worked out", at_work.is_set() and not seen and len(beside.jobs) == 3)
+go_on.set()
+concurrent.futures.wait(beside.jobs)
+seen += beside.step(frames[0], now + .05)
+check("and the one that landed meanwhile counts as well", [k for k, _ in seen] == ["dart", "dart"])
 
 print(f"\n{passed} passed, {failed} failed")
 raise SystemExit(1 if failed else 0)

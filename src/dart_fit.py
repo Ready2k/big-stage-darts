@@ -21,6 +21,7 @@ Board mm: x right, y up towards the 20, z out of the board.
 """
 
 import math
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import cv2
@@ -36,7 +37,10 @@ SIDE = 7.5                                   # mm beside the middle: nothing eit
 FLIGHT = (62, 165, 24)                       # mm along the dart, and half its width
 LEANS = np.array([-.36, -.18, 0, .18, .36])  # how far darts lean, sideways and up
 
+BARREL = 5.5                                 # mm: the middles of two barrels are at least this far apart
+
 SEEN = 0.42        # marks from which a camera sees the dart (0 to 1)
+FAR = (30.0, 21)   # mm out of the board, and pixels around: where else to look for a dart
 AGAINST = 0.15     # below this, a camera that could see it says there's none
 
 
@@ -83,26 +87,53 @@ class Eye:
         return X * bend + self.c[0], Y * bend + self.c[1], self.f / Z
 
 
-def evidence(now, empty):
+_side_by_side = ThreadPoolExecutor(3)
+_made = []            # the last few: one look asks for the same ones many times
+
+
+def evidence(now, empty, eye):
+    for a, b, ev in list(_made):
+        if a is now and b is empty:
+            return ev.copy()
+    ev = _evidence(now, empty, eye.board() > 0)
+    _made.append((now, empty, ev))
+    del _made[:-12]
+    return ev.copy()
+
+
+def prepare(line_ups, *pairs):
+    """evidence() for several (now, empty) pictures by camera, side by side."""
+    todo = [(now[c], empty[c], Eye(line_ups[c], now[c].shape)) for now, empty in pairs for c in now if c in empty]
+    list(_side_by_side.map(lambda p: evidence(*p), todo))
+
+
+def _evidence(now, empty, board):
     """How sure each pixel is that something is in front of the empty board."""
     a = cv2.GaussianBlur(now, (3, 3), 0).astype(np.float32)
     b = cv2.GaussianBlur(empty, (3, 3), 0).astype(np.float32)
     # The camera changes its exposure and colours as it likes. Most of the board
     # hasn't changed otherwise, so that gives the curve from one to the other.
+    # Not the room beside it: somebody in a bright shirt there would bend it.
+    few = board[::4, ::4]
+    curves = []
     for c in range(3):
-        x, y = a[::6, ::6, c].ravel(), b[::6, ::6, c].ravel()
+        x, y = a[::4, ::4, c][few], b[::4, ::4, c][few]
         order = np.argsort(x)
         x, y = x[order], y[order]
         steps = np.array_split(np.arange(len(x)), 24)
         px = np.array([np.median(x[k]) for k in steps])
         curve = np.array([np.median(y[k] - x[k]) for k in steps])
+        # It is smooth: a hand in front of the board bends only a part of it
+        curve = np.array([np.median(curve[max(0, i - 3):i + 4]) for i in range(len(curve))])
         px, first = np.unique(px, return_index=True)
-        a[..., c] += np.interp(np.arange(256), px, curve[first]).astype(np.float32)[now[..., c]]
-    d = np.abs(a - b)
+        curves.append(np.interp(np.arange(256), px, curve[first]).astype(np.float32))
+    cv2.add(a, cv2.LUT(now, np.stack(curves, -1)[None]), a)
+    d = cv2.absdiff(a, b)
     # A camera that shook, or bends a little with heat, makes every edge flicker
     edge = cv2.morphologyEx(b, cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8))
-    d = (d - 0.35 * edge).max(2)
-    noise = max(3.0, 1.5 * float(np.median(np.abs(a - b).max(2))))
+    noise = max(3.0, 1.5 * float(np.median(d[::4, ::4][few].max(1))))
+    one, two, three = cv2.split(cv2.addWeighted(d, 1, edge, -0.35, 0))
+    d = cv2.max(cv2.max(one, two), three)
     return np.clip((d - noise) / (2.5 * noise), 0, 1)
 
 
@@ -151,15 +182,16 @@ def _judge(eyes, evs, tip, lean):
     return mean * np.array([0, .3, .85, 1])[np.minimum(t.sum(0), 3)] + .05 * seen, m, t
 
 
-def _start(eyes, evs):
-    """Tips worth a closer look: something new shows there for two cameras."""
+def _start(eyes, evs, up=4.0, wide=7):
+    """Tips worth a closer look: something new shows there for two cameras,
+    `up` mm out of the board."""
     g = np.arange(-REACH, REACH + 1, 4.0)
     tip = np.stack(np.meshgrid(g, g), -1).reshape(-1, 2)
     tip = tip[np.hypot(*tip.T) <= REACH]
     votes = np.zeros(len(tip))
     for e, ev in zip(eyes, evs):
-        near = cv2.dilate(ev, np.ones((7, 7), np.uint8))
-        u, v, _ = e.see(tip[:, 0], tip[:, 1], np.full(len(tip), 4.0))
+        near = cv2.dilate(ev, np.ones((wide, wide), np.uint8))
+        u, v, _ = e.see(tip[:, 0], tip[:, 1], np.full(len(tip), up))
         votes += _at(near, u, v) > .5
     return tip[votes >= 2]
 
@@ -209,12 +241,50 @@ def _axis(eye, tips, leans):
 def _cover(line, big, px, thick):
     """0 to 1: how far n darts cover the pixels px (m, 2): (n, m)."""
     best = np.zeros((len(line), len(px)), np.float32)
+    line, big = line.astype(np.float32), big.astype(np.float32)
+    x, y = px[:, 0].astype(np.float32), px[:, 1].astype(np.float32)
     for k, half in ((0, 1.2), (2, thick)):
-        a, d = line[:, k, None], (line[:, k + 1] - line[:, k])[:, None]
-        t = np.clip(((px - a) * d).sum(-1) / np.maximum((d * d).sum(-1), 1e-6), 0, 1)
-        off = np.linalg.norm(px - a - t[..., None] * d, axis=-1) / big[:, k, None]
-        best = np.maximum(best, np.clip((half - off) / .8 + .5, 0, 1))
-    return best
+        dx, dy = (line[:, k + 1] - line[:, k]).T[..., None]
+        ax, ay = x - line[:, k, :1], y - line[:, k, 1:]
+        t = np.clip((ax * dx + ay * dy) / np.maximum(dx * dx + dy * dy, 1e-6), 0, 1)
+        ax -= t * dx
+        ay -= t * dy
+        off = np.sqrt(ax * ax + ay * ay) / big[:, k, None]
+        np.maximum(best, (half - off) / .8 + .5, out=best)
+    return np.minimum(best, 1, out=best)
+
+
+def _inside(tips, leans, others):
+    """mm by which n darts' barrels are inside others', which can't be."""
+    z = np.arange(12, 56, 4.0)
+    out = np.zeros(len(tips))
+    for o in others:
+        at = (tips - o.tip)[:, None] + (leans - o.lean)[:, None] * z[:, None]
+        out += np.maximum(BARREL - np.hypot(at[..., 0], at[..., 1]).min(1), 0)
+    return out
+
+
+def grown(dart, was, now, before, empty, line_ups):
+    """How much more is covered around `dart` than was before, as a part of a whole
+    dart, for the second best camera. For telling a new dart from its neighbour
+    `was`, nudged: that uncovers about as much as it covers."""
+    out = []
+    for c in now:
+        if c not in empty or lineup.lens_of(line_ups.get(c)) is None:
+            continue
+        eye, mask = Eye(line_ups[c], now[c].shape), np.zeros(now[c].shape[:2], np.uint8)
+        for d in (was, dart):
+            alone = np.zeros_like(mask)
+            for lo, hi, half in ((0, 62, 3.5), (62, 115, 20)):
+                z = np.linspace(lo, hi, 8)
+                u, v, big = eye.see(d.tip[0] + d.lean[0] * z, d.tip[1] + d.lean[1] * z, z)
+                cv2.polylines(alone, [np.c_[u, v].round().astype(np.int32)], False, 1, max(1, int(2 * half * big.mean())))
+            mask |= alone
+        size = int(alone.sum())
+        if size > 300:                       # else it is outside this picture
+            more = (evidence(now[c], empty[c], eye) - evidence(before[c], empty[c], eye))[mask > 0].sum()
+            out.append(float(more / size))
+    return sorted(out)[-2] if len(out) > 1 else 0.0
 
 
 def misfit(darts, around, now, empty, line_ups):
@@ -222,7 +292,8 @@ def misfit(darts, around, now, empty, line_ups):
     difference, 0 to 1. For choosing between two explanations of one picture."""
     out, count = 0.0, 0
     for c in now:
-        eye, ev = Eye(line_ups[c], now[c].shape), evidence(now[c], empty[c])
+        eye = Eye(line_ups[c], now[c].shape)
+        ev = evidence(now[c], empty[c], eye)
         u, v = np.concatenate([np.stack(eye.see(d.tip[0] + d.lean[0] * z, d.tip[1] + d.lean[1] * z, z)[:2])
                                for d in around for z in [np.linspace(0, 58, 9)]], 1)
         lo, hi = np.floor([u.min() - 8, v.min() - 8]), np.ceil([u.max() + 8, v.max() + 8])
@@ -242,7 +313,7 @@ def polish(darts, which, now, empty, line_ups):
     `empty` must be the board without any darts."""
     cams = [c for c in now if c in empty and lineup.lens_of(line_ups.get(c)) is not None]
     eyes = [Eye(line_ups[c], now[c].shape) for c in cams]
-    evs = [evidence(now[c], empty[c]) for c in cams]
+    evs = [evidence(now[c], empty[c], e) for c, e in zip(cams, eyes)]
     z = np.r_[1.5, 4, 7, np.linspace(11, 60, 14)].astype(np.float32)
     across = np.arange(-11, 11.1, .7, np.float32)
     steps = np.stack(np.meshgrid(*[[-1, 0, 1]] * 4), -1).reshape(-1, 4)
@@ -281,8 +352,9 @@ def polish(darts, which, now, empty, line_ups):
                 for e, px, seen, others in looks:
                     line, big = _axis(e, tips, leans)
                     total = total + np.abs(np.maximum(_cover(line, big, px, thick), others) - seen).mean(1)
-                return total + .02 * np.abs(leans).sum(1)
+                return total + .02 * np.abs(leans).sum(1) + .05 * _inside(tips, leans, rest)
 
+            rest = darts[:i] + darts[i + 1:]
             tip, lean, thick, step, stride = dart.tip, dart.lean, 3.2, 2.0, .06
             best = miss(tip[None], lean[None], thick)[0]
             for _ in range(24):
@@ -317,7 +389,8 @@ def showing(dart, now, empty, line_ups):
     for c in now:
         if c not in empty or lineup.lens_of(line_ups.get(c)) is None:
             continue
-        eye, ev = Eye(line_ups[c], now[c].shape), evidence(now[c], empty[c])
+        eye = Eye(line_ups[c], now[c].shape)
+        ev = evidence(now[c], empty[c], eye)
         u, v, big = eye.see(dart.tip[0] + dart.lean[0] * SHAFT, dart.tip[1] + dart.lean[1] * SHAFT, SHAFT)
         du, dv = u[-1] - u[0], v[-1] - v[0]
         long = math.hypot(du, dv) + 1e-6
@@ -340,15 +413,18 @@ def find(now, empty, line_ups, most=6, known=()):
     if len(cams) < 2:
         return [], 0
     eyes = [Eye(line_ups[c], now[c].shape) for c in cams]
-    evs = [evidence(now[c], empty[c]) for c in cams]
+    evs = [evidence(now[c], empty[c], e) for c, e in zip(cams, eyes)]
     for d in known:
         _take_out(eyes, evs, d, below=.3)
     lean = np.stack(np.meshgrid(LEANS, LEANS), -1).reshape(-1, 2)
-    darts = []
+    darts, far = [], ()
     while len(darts) < most:
-        start = _start(eyes, evs)
+        start = _start(eyes, evs, *far)
         if not len(start):
-            break
+            if darts or far:
+                break
+            far = FAR
+            continue
         tips, leans = np.repeat(start, len(lean), 0), np.tile(lean, (len(start), 1))
         m = _judge(eyes, evs, tips, leans)[0]
         best = None
@@ -367,7 +443,10 @@ def find(now, empty, line_ups, most=6, known=()):
         marks = {c: float(v) if ok else None for c, v, ok in zip(cams, each, tells)}
         seen = {c for c, v in marks.items() if v is not None and v >= SEEN}
         if len(seen) < 2 or any(v is not None and v < AGAINST for v in marks.values()):
-            break
+            if darts or far:
+                break
+            far = FAR                        # the point may be dark on black, or behind a flight
+            continue
         darts.append(Dart(t, n, marks, seen))
         _take_out(eyes, evs, darts[-1])
     solid = [int((cv2.erode(np.clip(ev, 0, 1), np.ones((5, 5), np.uint8)) * e.board())[::2, ::2].sum() * 4)
