@@ -198,10 +198,10 @@ class BaseGame(Corrections):
         set_won = p.legs >= self.legs_to_win
         if set_won:
             p.sets += 1
+            if p.sets >= self.sets_to_win:
+                return                # the legs stay as they are, for the result
             for q in self.players:
                 q.legs = 0
-            if p.sets >= self.sets_to_win:
-                return
         self.winner = None
         if self.turn:                 # won mid-visit, so the visit is still open
             self._close_visit()
