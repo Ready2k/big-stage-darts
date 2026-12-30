@@ -371,10 +371,11 @@ export function makeShow({ ui, getArena, getActors }) {
     const before = sets.map((n, i) => (i === winner ? n - 1 : n))
     x.show({ slate: { label: 'Sets', score: before, won: null } })
     x.drop(me.theme, true)
-    await x.say(wonLine('set', sets.reduce((sum, n) => sum + n, 0)))
-    await x.say(nameLine(me.name), 100)
+    await x.wait(900)
     x.show({ slate: { label: 'Sets', score: sets, won: winner } })
     hall.thud()
+    await x.say(wonLine('set', sets.reduce((sum, n) => sum + n, 0)))
+    await x.say(nameLine(me.name), 100)
     a.cannon([hot, CREAM], 110)
     await x.wait(2200)
     x.aside(SET_REMARK)
@@ -415,10 +416,12 @@ export function makeShow({ ui, getArena, getActors }) {
     a.feel(quiet ? 'clap' : 'cheer', { fan: winner, hold: 3 })
     x.shout(quiet ? 'applause' : 'roar', quiet ? 0.7 : 0.9)
     if (!quiet) { hall.boom(0.5); a.cannon([hot, CREAM], 90); x.drop(me.theme, true) }
+    // The new score comes before the talking: read any longer, the old one looks wrong.
     await x.wait(900)
-    await x.say(wonLine('leg', n))
-    x.show({ giant: { text: me.name, colour: hot }, slate: { label: 'Legs', score: legs, won: winner } })
+    x.show({ slate: { label: 'Legs', score: legs, won: winner } })
     hall.thud()
+    await x.say(wonLine('leg', n))
+    x.show({ giant: { text: me.name, colour: hot } })
     if (!quiet) { a.feel('bounce'); a.cannon([hot, CREAM], 90); x.shout('cheer', 0.7) }
     await x.say(nameLine(me.name))
     await x.wait(quiet ? 900 : 2600)
