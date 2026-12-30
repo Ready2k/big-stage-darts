@@ -72,3 +72,23 @@ def picture(cam, tex, rng, noise=3, light=0.25, blur=0.8, quality=85):
     img = cv2.GaussianBlur(img, (0, 0), blur) + rng.normal(0, noise, img.shape)
     return cv2.imdecode(cv2.imencode(".jpg", np.clip(img, 0, 255).astype(np.uint8),
                                      [cv2.IMWRITE_JPEG_QUALITY, quality])[1], 1)
+
+
+def dart(img, cam, tip, lean, flight=((60, 60, 215), (225, 225, 230)), body=(48, 46, 46)):
+    """Draw a dart stuck in at `tip` (mm) into a picture, dark as James's are:
+    a steel point, a black barrel and shaft, and four striped wings."""
+    lean = np.asarray(lean, float)
+    def see(along, side=(0, 0)):
+        at = np.r_[np.asarray(tip) + lean * along + side, along]
+        K, d = bw.lens_matrices(cam.lens)
+        return cv2.projectPoints(at.reshape(-1, 1, 3), cam.p[:3], cam.p[3:6], K, d)[0].reshape(-1, 2)[0]
+    px = lambda p: tuple(int(round(v * 16)) for v in p)
+    mm = np.linalg.norm(see(20, (1, 0)) - see(20)) / 2 + np.linalg.norm(see(20, (0, 1)) - see(20)) / 2
+    for lo, hi, wide, colour in ((0, 9, 2.2, (170, 170, 175)), (9, 58, 7, body), (58, 92, 5, body)):
+        for z in np.arange(lo, hi, 3):
+            cv2.line(img, px(see(z)), px(see(min(hi, z + 3))), colour, max(1, round(wide * mm)), cv2.LINE_AA, 4)
+    for i, turn in enumerate((.3, 1.87, 3.44, 5.01)):
+        out = 19 * np.array([math.cos(turn), math.sin(turn)])
+        wing = [see(90), see(97, out), see(132, out), see(132)]
+        cv2.fillPoly(img, [np.array([px(p) for p in wing], np.int32)], flight[i % 2], cv2.LINE_AA, 4)
+    return img

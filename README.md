@@ -26,7 +26,7 @@ Big Stage Darts follows every dart you throw at a real dartboard, runs a full mu
 Autodarts calibrates the cameras better than this does, so use Autodarts to play. This is for tinkering, or for going without it.
 
 - **Three USB cameras** fused into a single **canonical board space** (a 500×500 board image where every camera's pixels are mapped through a homography), so scoring is perspective-correct.
-- **Line-based tip localisation** — each camera's dart is fit to a shaft line, warped into board space, and the intersection of all cameras' lines is the true tip. Because a flight sits ~10 cm off the board plane, false "flight-end" points scatter and are rejected, while the real tip is pinpoint.
+- **Whole darts in 3D**: once the board is still, the app works out where every camera would see a dart in each spot, and keeps the one that fits all the pictures. A dark dart on a black bed still shows, and what only one camera sees is never scored.
 - **Multi-dart tracker** with layered anti-phantom gates: cross-camera consensus, scene-settle, contamination (arm-in-frame) rejection, and multi-camera confirmation. Darts thrown in quick succession are each scored independently.
 - **Automatic board-clear detection** — recognises when you pull the darts and resets for the next visit, even through arm motion.
 - **Live corrections**: undo a misread (`U`), correct any dart of the last two visits by clicking where it really landed, even after the turn has passed, recapture the background (`R`), or set the bull reference (`B`).
@@ -237,6 +237,7 @@ python3 tests/test_games.py              # Cricket / ATC / Shanghai / Killer and
 python3 tests/test_pub_games.py          # the party games: rules, secrets, undo and corrections
 python3 tests/test_board_wires.py        # lining the cameras up from the board's wires
 python3 tests/test_consensus.py          # multi-dart cross-camera clustering
+python3 tests/test_dart_fit.py           # finding whole darts in 3D, and scoring once the board is still
 python3 tests/test_line_tips.py          # shaft-line tip localisation
 python3 tests/test_autodarts_adapter.py  # Autodarts adapter parsing
 python3 tests/test_capture_background.py # empty-board capture

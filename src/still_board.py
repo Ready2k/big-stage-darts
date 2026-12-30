@@ -1,0 +1,152 @@
+"""Wait until the board is still, then look once: our own cameras' way to score.
+
+A dart in flight, a hand and a swinging flight all blur what the cameras see, so
+nothing is measured while anything moves. Once all is still, dart_fit.py compares
+the board with how it was before, so a dart next to another is still found.
+
+`step()` takes every camera's newest colour picture and returns what happened:
+  ("dart", Dart)      a new dart
+  ("clear", None)     the darts are out
+  ("unsure", pixels)  something is there that isn't a dart it can place: a hand,
+                      or a dart hidden from too many cameras. Never guessed at.
+"""
+
+import cv2
+import numpy as np
+
+import dart_fit
+
+STILL = 0.30        # seconds without movement before looking
+AGAIN = 0.6         # and between looks while something unexplained is there
+MOVED = 12          # levels a shrunken pixel must change
+SPOTS = 10          # and how many of them
+LEFT = 900          # unexplained pixels that make it unsure (a dart shows 3000 or more)
+HAND = 2700         # so many that nothing is counted until they are gone
+NEAR = 15           # mm between two barrels: any closer, and it may be one that was nudged
+HEAL = 0.05         # how fast the empty board follows the light
+
+
+class StillBoard:
+    def __init__(self, line_ups, empty):
+        self.line_ups = line_ups
+        self.set_empty(empty)
+
+    def set_empty(self, empty):
+        """`empty`: a colour picture of the empty board from each camera."""
+        self.empty = {c: p.astype(np.float32) for c, p in empty.items()}
+        self.forget()
+
+    def forget(self):
+        """Take the board to be empty and look afresh."""
+        self.darts = []
+        self.before = self._empty()          # the board when last looked at
+        self.anchor = self.looked = None     # small pictures: last movement, last look
+        self.since = self.next_look = 0.0
+        self.told = False
+
+    def _empty(self):
+        return {c: np.round(p).astype(np.uint8) for c, p in self.empty.items()}
+
+    @staticmethod
+    def _small(frames):
+        return {c: cv2.GaussianBlur(cv2.resize(f, None, fx=.25, fy=.25, interpolation=cv2.INTER_AREA), (3, 3), 0)
+                for c, f in frames.items()}
+
+    @staticmethod
+    def _differs(a, b):
+        return b is None or any(
+            c not in b or np.count_nonzero(cv2.absdiff(p, b[c]).max(2) > MOVED) >= SPOTS for c, p in a.items())
+
+    def step(self, frames, now):
+        frames = {c: f for c, f in frames.items() if c in self.empty}
+        if len(frames) < 2:
+            return []
+        small = self._small(frames)
+        if self._differs(small, self.anchor):
+            self.anchor, self.since = small, now
+            return []
+        if now - self.since < STILL or now < self.next_look:
+            return []
+        if not self._differs(small, self.looked):
+            if not self.darts and not self.told:
+                self._heal(frames)
+            return []
+        return self._look(frames, small, now)
+
+    def _heal(self, frames):
+        for c, f in frames.items():
+            cv2.accumulateWeighted(f, self.empty[c], HEAL)
+        self.before = {**self.before, **{c: np.round(self.empty[c]).astype(np.uint8) for c in frames}}
+
+    def _look(self, frames, small, now):
+        empty, out = self._empty(), []
+        there = [d for d in self.darts if self._there(d, frames, empty)]
+        lost = len(there) < len(self.darts)
+        if lost:            # taken out, fallen out, or behind a hand
+            new, left = dart_fit.find(frames, empty, self.line_ups)
+            if left > LEFT:
+                return self._unsure(left, now)
+            if not there:
+                out.append(("clear", None))
+        else:
+            new, left = dart_fit.find(frames, self.before, self.line_ups, most=3, known=self.darts)
+            if left > HAND:
+                return self._unsure(left, now)
+        darts, fresh = there, []
+        for d in new:
+            old = min(range(len(darts)), key=lambda i: self._gap(darts[i], d), default=None)
+            if old is not None and self._gap(darts[old], d) < NEAR:
+                moved = self._moved(darts, old, d, frames, empty)
+                if moved is not None:           # seen before, or nudged by its neighbour
+                    darts[old] = moved
+                    continue
+            fresh.append(len(darts))
+            darts.append(d)
+        if new:
+            dart_fit.polish(darts, range(len(darts)), frames, empty, self.line_ups)
+        self.darts = darts
+        out += [("dart", darts[i]) for i in fresh]
+        if left > LEFT:
+            # Without a new dart keep comparing with the board as it was, or what
+            # is there now would never be looked at again
+            if new:
+                self.before = {c: f.copy() for c, f in frames.items()}
+            return out + self._unsure(left, now)
+        self.before = {c: f.copy() for c, f in frames.items()} if darts else empty
+        self.looked, self.told = small, False
+        return out
+
+    def _there(self, dart, frames, empty):
+        return dart_fit.showing(dart, frames, empty, self.line_ups) > .3
+
+    def _moved(self, darts, old, d, frames, empty):
+        """Is `d` only the dart `old`, moved a little? Then where that is now, else
+        None. Two darts must explain the pictures clearly better than one does:
+        a few slivers beside a nudged dart easily look like another."""
+        rest, was = darts[:old] + darts[old + 1:], darts[old]
+        n, best = len(rest), None
+        # The old dart stayed where it was, or gave way a little
+        stayed = dart_fit.polish(rest + [was, d], [n + 1], frames, empty, self.line_ups)
+        gave = dart_fit.polish(list(stayed), [n, n + 1], frames, empty, self.line_ups)
+        around = [was, d, *stayed[n + 1:], *gave[n:]]
+        fits = lambda some: dart_fit.misfit(some, around, frames, empty, self.line_ups)
+        for start in (was, d):
+            one = dart_fit.polish(rest + [start], [n], frames, empty, self.line_ups)
+            best = min(best or (9, None), (fits(one), one[n]), key=lambda x: x[0])
+        if any(np.hypot(*(two[n].tip - two[n + 1].tip)) > 3 and fits(two) < .8 * best[0]
+               for two in (stayed, gave)):
+            return None
+        return best[1]
+
+    @staticmethod
+    def _gap(a, b):
+        """How close two darts' barrels come, in mm."""
+        z = np.linspace(8, 55, 10)[:, None]
+        return float(np.linalg.norm(a.tip + a.lean * z - b.tip - b.lean * z, axis=1).min())
+
+    def _unsure(self, left, now):
+        self.next_look = now + AGAIN
+        if self.told:
+            return []
+        self.told = True
+        return [("unsure", left)]

@@ -21,12 +21,14 @@ import numpy as np
 
 import arcade
 import board_wires
+import dart_fit
 import dartboard
 import game
 import games
 import history
 import line_tips
 import lineup
+import still_board
 import venues
 from platform_speech import command as speech_command
 from debug_recorder import recorder as dbg
@@ -631,6 +633,22 @@ def capture_background(readers, n_frames=20, warmup_frames=30, homographies=None
     return backgrounds, rois, board_info
 
 
+def _colour_background(readers, n_frames=8):
+    """The empty board in colour, from every camera: {index: mean picture}."""
+    out = {}
+    for reader in readers:
+        frames, end = [], time.time() + 3
+        while len(frames) < n_frames and time.time() < end and not _worker_stop.is_set():
+            f = reader.get_frame()
+            if f is None or (frames and f is frames[-1]):
+                time.sleep(0.005)
+                continue
+            frames.append(f)
+        if frames:
+            out[reader.index] = np.mean([f.astype(np.float32) for f in frames], axis=0)
+    return out
+
+
 # ── Dart detection ─────────────────────────────────────────────────────────────
 
 def detect_all_darts(frame, background, roi=None, min_aspect=1.8,
@@ -950,17 +968,11 @@ def renew_alignment(readers, homographies, n_frames=8):
     unless both the wires and the numbers can be read."""
     out, changed = dict(homographies), False
     for reader in readers:
-        label, frames, end = LABELS.get(reader.index, f"Camera {reader.index}"), [], time.time() + 3
-        while len(frames) < n_frames and time.time() < end and not _worker_stop.is_set():
-            f = reader.get_frame()
-            if f is None or (frames and f is frames[-1]):
-                time.sleep(0.005)
-                continue
-            frames.append(f)
-        if not frames:
+        label, picture = LABELS.get(reader.index, f"Camera {reader.index}"), _colour_background([reader], n_frames)
+        if not picture:
             continue
         old = homographies.get(reader.index)
-        new, read = lineup.find(frames, old)
+        new, read = lineup.find([picture[reader.index]], old)
         if new is None or not read or new.error_mm > board_wires.FAIR:
             print(f"  {label}: line-up not checked, the board or its numbers can't be read")
             continue
@@ -1327,6 +1339,7 @@ class TrackerState:
         # Set after each commit → caller refreshes the arrival-isolation
         # reference (settle_ref) to the board WITH the just-scored darts in.
         self.want_settle_snapshot = False
+        self.visit_no             = None       # whose visit the last dart was (score_still)
 
 
 def step_tracker(st, now, max_fg, shafts_by_cam, darts_by_cam, homographies,
@@ -1812,6 +1825,58 @@ def step_tracker(st, now, max_fg, shafts_by_cam, darts_by_cam, homographies,
                           + (f"  ({' '.join(co)})" if co else ""))
 
 
+# Which way our own cameras find darts: whole darts in 3D once the board is still
+# (dart_fit.py), or outlines ("outline", as before 2026-12-30). A camera lined up
+# by hand can only do the second.
+DART_FINDER = os.environ.get("DARTS_FINDER", "fit")
+
+
+def score_still(st, events, game, game_lock, *, emit=None, say=None):
+    """What still_board saw, into the game. `st` keeps what the screens show."""
+    emit = emit or (lambda *a, **k: None)
+    say = say or (lambda *a, **k: None)
+    for kind, what in events:
+        if kind == "unsure":
+            print(f"    Something in front of the board that isn't a dart it can place ({what} px)")
+            emit("unsure", left=what)
+        elif kind == "clear":
+            with game_lock:
+                # Fewer than three darts, then out they come: that was the visit,
+                # just as with Autodarts
+                if (st.dart_state == "watching" and st.scored_canonical and game and not game.over
+                        and game.visit_no == st.visit_no and 0 < len(game.turn) < 3
+                        and not getattr(game.player, "is_ai", False)):
+                    game.enter_review(reason="short_visit")
+                    game.confirm_review()
+            print("  Board clear")
+            emit("board_cleared", scored=len(st.scored_canonical))
+            st.scored_canonical, st.dart_state, st.turn_points = [], "watching", 0
+        elif st.dart_state == "watching" and game is not None:
+            pos_mm = (float(what.tip[0]), float(what.tip[1]))
+            hit = dartboard.score_detail(*pos_mm)
+            conf, reason = dart_confidence(len(what.cams))
+            with game_lock:
+                if game.over or getattr(game.player, "is_ai", False):
+                    print(f"  {hit.label} not counted: nobody to throw")
+                    continue
+                st.visit_no = game.visit_no
+                ev = game.record_hit(hit, pos_mm, confidence=conf)
+                bull = getattr(game, "bull", None)
+            st.scored_canonical.append((CANONICAL_CENTRE + pos_mm[0] * lineup.SCALE,
+                                        CANONICAL_CENTRE - pos_mm[1] * lineup.SCALE))
+            say(hit.label)
+            marks = {c: None if m is None else round(m, 2) for c, m in what.marks.items()}
+            print(f"  Dart {len(st.scored_canonical)}: {hit.label} ({hit.points}) at "
+                  f"({pos_mm[0]:.1f}, {pos_mm[1]:.1f}) mm, cameras {marks}  {ev['message']}")
+            emit("scored", n=len(st.scored_canonical), label=hit.label, points=hit.points,
+                 ring=hit.ring, segment=hit.segment, canonical=st.scored_canonical[-1], pos_mm=pos_mm,
+                 n_cams=len(what.cams), marks=marks, confidence=conf, confidence_reason=reason,
+                 bust=ev["bust"], turn_over=ev["turn_over"], message=ev["message"])
+            if len(st.scored_canonical) >= 3 or ev["turn_over"] or bull:
+                st.dart_state = "all_done"
+                print("  Turn complete: take out the darts to start the next turn.")
+
+
 def _run_detection(event_queue):
     # The worker owns the cameras for its whole lifetime. Wait for any previous
     # holder (a just-stopped worker, or an Align/Cameras stream) to release the
@@ -1851,6 +1916,7 @@ def _run_detection(event_queue):
 
     backgrounds, rois, board_info = capture_background(
         readers, homographies=homographies, stop=_worker_stop)
+    colour_backgrounds = _colour_background(readers)     # now, while the board is still empty
     # Drop any camera that produced no background (skipped on timeout) so the
     # detection loop below — which indexes backgrounds[reader.index] — only ever
     # sees cameras that are actually delivering frames.
@@ -1926,6 +1992,13 @@ def _run_detection(event_queue):
     settle_ref                = None
     last_visual_t             = 0.0
 
+    # The better way, when every camera is lined up from the wires
+    still = None
+    if DART_FINDER == "fit" and dart_fit.usable(homographies, [r.index for r in readers]):
+        still = still_board.StillBoard(homographies, colour_backgrounds)
+    print("Finding darts by fitting them in 3D" if still else
+          "Finding darts by their outlines: line the cameras up from the wires for the better way")
+
     try:
         while True:
             if _worker_stop.is_set():
@@ -1943,6 +2016,7 @@ def _run_detection(event_queue):
                 st.fg_quiet            = None   # will re-seed from max_fg this iteration
                 st.last_arrival        = 0.0
                 bg_detect = {i: b.copy() for i, b in backgrounds.items()}
+                # Darts still in the board aren't the new game's: `still` keeps them
                 print("Game changed via API — detection state reset.")
 
             tiles           = []
@@ -1973,6 +2047,8 @@ def _run_detection(event_queue):
                 gray_by_cam[reader.index] = gray
                 # Detect and measure occupancy against the healed empty-board
                 # reference. Arrival isolation below uses settle_ref separately.
+                if still and not render_visual:
+                    continue
                 if render_visual:
                     tile, _detected_tips, fg, darts = draw_tile(
                         frame, bg_detect[reader.index], rois[reader.index],
@@ -2027,38 +2103,44 @@ def _run_detection(event_queue):
                 nonlocal bg_detect
                 bg_detect = {i: b.copy() for i, b in backgrounds.items()}
 
-            # Arrival-isolation shafts: only once a dart is already in the board
-            # (settle_ref exists). Diff each current frame against the settled
-            # board so the newest dart — even one fused with an existing one in
-            # the empty-board diff — gives its own clean shafts to step_tracker.
-            new_shafts_by_cam = {}
-            if settle_ref is not None and st.scored_canonical:
-                for reader in readers:
-                    f = frames_by_cam.get(reader.index)
-                    ref = settle_ref.get(reader.index)
-                    if f is None or ref is None:
-                        continue
-                    nd, _ = detect_all_darts(
-                        f, ref, rois[reader.index],
-                        min_aspect=CAM_MIN_ASPECT.get(reader.index, 1.6),
-                        empty_background=ref, gray=gray_by_cam[reader.index])
-                    new_shafts_by_cam[reader.index] = lineup.shafts(
-                        nd, homographies.get(reader.index))
+            if still:
+                with GAME_LOCK:
+                    _game = GAME
+                score_still(st, still.step(frames_by_cam, now), _game, GAME_LOCK,
+                            emit=dbg.event, say=say)
+            else:
+                # Arrival-isolation shafts: only once a dart is already in the board
+                # (settle_ref exists). Diff each current frame against the settled
+                # board so the newest dart — even one fused with an existing one in
+                # the empty-board diff — gives its own clean shafts to step_tracker.
+                new_shafts_by_cam = {}
+                if settle_ref is not None and st.scored_canonical:
+                    for reader in readers:
+                        f = frames_by_cam.get(reader.index)
+                        ref = settle_ref.get(reader.index)
+                        if f is None or ref is None:
+                            continue
+                        nd, _ = detect_all_darts(
+                            f, ref, rois[reader.index],
+                            min_aspect=CAM_MIN_ASPECT.get(reader.index, 1.6),
+                            empty_background=ref, gray=gray_by_cam[reader.index])
+                        new_shafts_by_cam[reader.index] = lineup.shafts(
+                            nd, homographies.get(reader.index))
 
-            with GAME_LOCK:
-                _game = GAME
-            step_tracker(st, now, max_fg, shafts_by_cam, darts_by_cam, homographies,
-                         _game, GAME_LOCK, new_shafts_by_cam=new_shafts_by_cam,
-                         fg_by_cam=fg_by_cam, emit=dbg.event, say=say,
-                         heal=_heal, reset_bg_detect=_reset_bg_detect)
+                with GAME_LOCK:
+                    _game = GAME
+                step_tracker(st, now, max_fg, shafts_by_cam, darts_by_cam, homographies,
+                             _game, GAME_LOCK, new_shafts_by_cam=new_shafts_by_cam,
+                             fg_by_cam=fg_by_cam, emit=dbg.event, say=say,
+                             heal=_heal, reset_bg_detect=_reset_bg_detect)
 
-            # Maintain the arrival-isolation reference: snapshot the settled board
-            # (with the just-scored darts) after a commit; drop it when the visit
-            # resets so the next visit's first dart isolates against nothing.
-            if st.want_settle_snapshot:
-                settle_ref = {i: cv2.cvtColor(f, cv2.COLOR_BGR2GRAY)
-                              for i, f in frames_by_cam.items()}
-                st.want_settle_snapshot = False
+                # Maintain the arrival-isolation reference: snapshot the settled board
+                # (with the just-scored darts) after a commit; drop it when the visit
+                # resets so the next visit's first dart isolates against nothing.
+                if st.want_settle_snapshot:
+                    settle_ref = {i: cv2.cvtColor(f, cv2.COLOR_BGR2GRAY)
+                                  for i, f in frames_by_cam.items()}
+                    st.want_settle_snapshot = False
             if not st.scored_canonical:
                 settle_ref = None
             # History saving has been moved to server.py to ensure it saves even if the stream is not actively being viewed.
@@ -2116,6 +2198,9 @@ def _run_detection(event_queue):
                         board_info.update(new_info)
                         bg_detect = {i: b.copy() for i, b in backgrounds.items()}
                         st.pendings = []
+                        if still:
+                            still.set_empty(_colour_background(readers))
+                            st.scored_canonical, st.dart_state = [], "watching"
                     elif key == 'n':
                         new_game()
                         st.scored_canonical = []

@@ -61,6 +61,7 @@ node tests/test_play.mjs                 # what the board says: 99 matches of ra
 node tests/test_arcade.mjs                # arcade mode: how steady the hand is, the averages it gives
 python3 tests/test_highlights.py         # which visits the highlights show, in every mode
 python3 tests/test_board_wires.py        # lining the cameras up from the board's wires, on made-up pictures (tests/fake_board.py)
+python3 tests/test_dart_fit.py            # whole darts in 3D: hidden, touching, nudged, a hand; a few made-up visits (30 s)
 python3 tests/test_consensus.py          # multi-dart cross-camera tip clustering
 python3 tests/test_line_tips.py          # shaft-line intersection tip localisation
 python3 tests/test_autodarts_adapter.py  # Autodarts adapter notation + event parsing
@@ -93,7 +94,14 @@ Detection works in a **canonical board space**: a 500×500px image where the cen
    - **Cameras swap numbers**: James's 0 and 2 had changed places since the saved line-up (seen after replugging the USB cable, 2026-12-30), which put it 50 to 70 mm out without any warning. So `detect.renew_alignment()` lines up again each time detection starts, and saves it if it changed.
    - `alignment.json` then holds a matrix for *flattened* pixels plus the lens. Never use a line-up's matrix on a raw pixel: go through `lineup.to_board()`, `to_picture()`, `warp()` and `shafts()`, which also handle old line-ups made by hand.
    - The four handles (Seg 20/6/3/11 outer doubles) remain for when the board isn't found; dragging one makes it a line-up by hand again. A diamond, not a cross, because three points on one line make the matrix useless.
-3. **Detection** (`detect.py`) — background subtraction loop:
+3. **Detection, the usual way** (`dart_fit.py`, `still_board.py`, `detect.score_still()`; since 2026-12-30, when every camera is lined up from the wires). Nothing is measured while anything moves. Once the board is still for 0.3 s it looks once, which takes about a second.
+   - `dart_fit.find()` asks where every camera would see a dart stuck here, leaning so, and whether something new shows exactly there. James's dark barrels hardly differ from black beds, so `evidence()` uses all three colours, a low limit and a tone curve that evens out the exposure. A camera that could see a dart and doesn't speaks against it, which is what ends false extras; one whose view is covered doesn't count.
+   - `polish()` then places all darts together (0.4 mm typical on made-up pictures, also side by side). `find()` alone is a few mm off.
+   - `StillBoard` compares with the board as it was before the dart. A new dart close to an old one is only believed when two darts explain the pictures clearly better than one that was nudged (`_moved()`).
+   - It never guesses: a hand, or anything big it can't explain, gives `unsure` and is looked at again. A dart outside the doubles counts as a miss. Taking the darts out after one or two ends the visit, as with Autodarts.
+   - The empty board must be empty when detection starts: a dart in it then is "missing" ever after and the board never reads as clear, until `R`.
+   - `DARTS_FINDER=outline` goes back to the older way below. The replay tools still only know that one.
+4. **Detection, the older way** (`detect.py`), for cameras lined up by hand — background subtraction loop:
    - Cameras warm up (2s sleep + 30 discarded frames per camera) before background capture to let auto-exposure/AWB settle
    - `capture_background()` averages 20 distinct frames per camera (`R` recapture skips the warm-up). "Distinct" relies on `CameraReader.get_frame()` returning the *same array object* until a new frame arrives, so never make it return a copy, and treat its frames as read-only. The board ROI mask comes from `roi_from_homography()` (inverse-warps a canonical disc of 1.2× the double ring through the alignment homography — deterministic); `detect_board_roi()` (HoughCircles) is only the fallback when no alignment exists
    - Contour detection diffs against the **empty board** (`backgrounds`, lighting-healed while empty; `bg_detect` tracks it). All darts on the board are visible at once; flight-end/contamination phantoms are filtered by the downstream gates (tightness + multi-camera agreement + consecutive-consensus), **not** by absorbing scored darts into the reference — absorbing created detection *blind spots* around already-scored darts, so a nearby dart was seen by too few cameras and got missed.
@@ -239,7 +247,7 @@ DETECTION_SOURCE=autodarts AUTODARTS_URL=ws://localhost:3180/api/events python3 
 
 ### Line-based tip localisation (`line_tips.py`)
 
-Replaces dual-endpoint clustering. Each camera's dart contour is fit to a **shaft line**; the line is warped into canonical board space via the alignment homography. Because a homography maps lines to lines and maps the on-board tip pixel correctly (the flight end is ~10 cm off-plane and warps differently per camera), the **intersection of the warped shaft lines from all cameras is the true tip** — no endpoint ambiguity, no flight-end phantoms. Unit-tested in `tests/test_line_tips.py`.
+The older way, for cameras lined up by hand; `dart_fit.py` is used otherwise. Replaces dual-endpoint clustering. Each camera's dart contour is fit to a **shaft line**; the line is warped into canonical board space via the alignment homography. Because a homography maps lines to lines and maps the on-board tip pixel correctly (the flight end is ~10 cm off-plane and warps differently per camera), the **intersection of the warped shaft lines from all cameras is the true tip** — no endpoint ambiguity, no flight-end phantoms. Unit-tested in `tests/test_line_tips.py`.
 
 ### Replay rigs (`replay.py`, `replay_state.py`)
 
@@ -321,7 +329,7 @@ James decided on 2026-12-25 not to do this. Notes on what it would have needed, 
 
 ## What DartPilot does better
 
-Compared on 2026-12-30, at James's request, with https://github.com/xXCrusaderXx/DartPilot (GPL-3, like us; its engine runs on Linux only). It uses three OV9732 cameras, the same sensor as James's. The first point is built since, with our own code (`board_wires.py`); the rest isn't. Its figures come from its own docs; ours are simulated with the lens bend its tests use (700 px focal length, k1 -0.30, k2 0.10), not measured on James's rig.
+Compared on 2026-12-30, at James's request, with https://github.com/xXCrusaderXx/DartPilot (GPL-3, like us; its engine runs on Linux only). It uses three OV9732 cameras, the same sensor as James's. Since built, with our own code: the line-up (`board_wires.py`), measuring once the board is still, evening out the exposure and saying "not sure" (`dart_fit.py`, `still_board.py`). A benchmark isn't. Its figures come from its own docs; ours are simulated with the lens bend its tests use (700 px focal length, k1 -0.30, k2 0.10), not measured on James's rig.
 
 - **A line-up by hand is the biggest error.** It fits four dragged points and ignores the lens. Simulated darts around treble 20 land 2.9 mm off with perfect handles and 3.2 mm with handles 2 screen pixels off, and 16 to 18% score the wrong field; fitting about 100 wire crossings plus the lens gives 0.4 mm and 2%. DartPilot finds the wires itself on an empty board and reports 0.4 to 0.7 mm per camera on wires left out of the fit.
 - **Our cameras agree even when the line-up is wrong**: the lens moves the treble ring the same way in all three (spread 0.5 mm at a 2.9 mm error), so a small spread says nothing about accuracy. Check the line-up against the wires instead.
@@ -333,7 +341,7 @@ Compared on 2026-12-30, at James's request, with https://github.com/xXCrusaderXx
 
 James's goal (2026-12-30): "i want to replace autodarts as a dependancy - when we know for sure ours is as good as it". So Autodarts stays the default until ours is shown to be as good on James's board, with real darts. Don't switch the default, or tell users to, on simulated results.
 
-First try on real darts (2026-12-30, single pictures, not a match): of six darts pushed into known beds, five were placed in the right one (treble 20, bull, treble 6, double 14, double 11). Double 3 was missed: only one camera made it out, because James's dark barrels and shafts hardly differ from the black surround and black beds. Double 11 also gave a false single 11 from a second crossing of two cameras' lines. So finding the darts, not the line-up, is now the weak part. The pictures are in the project's files (`dartpilot/board-2026-12-30/`), not in this public repository.
+**Where it stands (2026-12-30).** All 18 darts James pushed in for pictures are read right, one at a time or three at once, also played through the live loop as if they were the cameras; positions repeat within about 2 mm. That is single pictures, not play: no live match yet, no thrown darts next to Autodarts' answers, only James's darts and light. Next: a match on our cameras, then both on the same throws. The pictures and James's labels are in the project's files (`dartpilot/board-2026-12-30/`, use what follows the last "start again"), not in this public repository.
 
 ## Darts Vision Debugging
 
