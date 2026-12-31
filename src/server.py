@@ -30,6 +30,7 @@ import autodarts_adapter
 import compare
 import coach
 import ratings
+import pub_games
 import throws
 import tour
 import tournament
@@ -437,9 +438,7 @@ async def new_game(request: Request):
         lives=cfg.get("lives"),
         killer_in=cfg.get("killer_in"),
         cups=cfg.get("cups") if isinstance(cfg.get("cups"), dict) else {},
-        sleeper=cfg.get("sleeper"),
-        reach=cfg.get("reach"),
-        inside=cfg.get("inside") is not False,
+        **{**{k: cfg.get(k) for k in pub_games.OPTIONS}, "inside": cfg.get("inside") is not False},
         phones=[p.name for p in party.phones],
         double_out=cfg.get("double_out"),
         legs_to_win=cfg.get("legs_to_win"),

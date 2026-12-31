@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import Avatar from '../components/Avatar'
 import Segmented from '../components/Segmented'
 import { GAMES, HOW_GOOD, HOW_GOOD_DEFAULT, LENGTHS, SETS, startText, X01 } from '../config/games'
 import { NEMESIS_NAME } from '../config/avatars'
 import { VENUES } from '../config/venues'
-import { CUPS, DOGS, HOLES, PITCH, SLEEPERS, isPub } from '../pub/rules'
+import PubSettings from '../pub/PubSettings'
+import { CUPS, NEEDS_TWO, PITCH, isPub } from '../pub/rules'
 import { useAsk } from './useAsk'
 
 // What each player starts on, with a question about anyone we haven't seen enough of.
@@ -64,7 +65,7 @@ export default function PhoneLobby({ ask, name, party, avatars, mayStart }) {
   })
   const count = setup.players.length + (setup.computer ? 1 : 0)
   const problem = !setup.players.length ? 'Pick who is playing.'
-    : count < 2 && !(isPub(setup.mode) && setup.mode !== 'Barrel Hunt') ? 'Pick someone to play against.'
+    : count < 2 && !(isPub(setup.mode) && !NEEDS_TWO.includes(setup.mode)) ? 'Pick someone to play against.'
       : setup.mode === 'Scram' && count !== 2 ? 'Scram needs exactly two players.' : null
 
   return (
@@ -112,38 +113,19 @@ export default function PhoneLobby({ ask, name, party, avatars, mayStart }) {
           </>
         )}
         {isPub(setup.mode) && <p className="col-span-2 text-mute">{PITCH[setup.mode]}</p>}
-        {setup.mode === 'Crazy Golf' && (
-          <>
-            <span className="text-mute">Holes</span>
-            <Segmented label="Holes" value={setup.holes} onChange={(v) => change({ holes: v })} options={HOLES} />
-            {setup.players.map((p) => (
-              <label key={p} className="contents">
-                <span className="text-mute truncate max-w-32">{p === name ? 'Your cup' : `${p}’s cup`}</span>
-                <select value={setup.cups[p] ?? 'pint'} onChange={(e) => change({ cups: { [p]: e.target.value } })} className="field w-full">
-                  {CUPS.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
-                </select>
-              </label>
-            ))}
-          </>
-        )}
-        {setup.mode === 'Woolly Jumpers' && (
-          <>
-            <span className="text-mute">Sheepdog</span>
-            <Segmented label="Sheepdog" value={setup.reach} onChange={(v) => change({ reach: v })} options={DOGS} />
-          </>
-        )}
-        {setup.mode === 'The Cellar Job' && (
-          <>
-            <span className="text-mute">Landlord</span>
-            <select value={setup.sleeper} aria-label="How the landlord sleeps" onChange={(e) => change({ sleeper: e.target.value })} className="field w-full">
-              {SLEEPERS.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
+        {isPub(setup.mode) && <PubSettings mode={setup.mode} values={setup} change={change} row={(label, control) => <Fragment key={label}><span className="text-mute">{label}</span>{control}</Fragment>} />}
+        {setup.mode === 'Crazy Golf' && setup.players.map((p) => (
+          <label key={p} className="contents">
+            <span className="text-mute truncate max-w-32">{p === name ? 'Your cup' : `${p}’s cup`}</span>
+            <select value={setup.cups[p] ?? 'pint'} onChange={(e) => change({ cups: { [p]: e.target.value } })} className="field w-full">
+              {CUPS.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
             </select>
-            {setup.players.length >= 3 && (
-              <>
-                <span className="text-mute">Inside man</span>
-                <Segmented label="Inside man" value={setup.inside} onChange={(v) => change({ inside: v })} options={[[true, 'One of you'], [false, 'Nobody']]} />
-              </>
-            )}
+          </label>
+        ))}
+        {setup.mode === 'The Cellar Job' && setup.players.length >= 3 && (
+          <>
+            <span className="text-mute">Inside man</span>
+            <Segmented label="Inside man" value={setup.inside} onChange={(v) => change({ inside: v })} options={[[true, 'One of you'], [false, 'Nobody']]} />
           </>
         )}
         {!isPub(setup.mode) && <>

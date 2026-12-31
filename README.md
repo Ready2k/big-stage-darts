@@ -49,14 +49,18 @@ A shared engine powers eleven modes, each with its own scoreboard and cinematic 
 | **Bob's 27** | Doubles practice from a starting score of 27. |
 | **Scram** | Two players: a blocker closes numbers while the scorer scores on what is left. |
 
-And four **party games** of our own, where the board becomes something else and phones hold the secrets:
+And eight **party games** of our own, where the board becomes something else and phones hold the secrets:
 
 | Party game | Description |
 |---|---|
-| **Crazy Golf** | The ball rolls from where it lies to where your dart lands. Mind the bar, the beer and the dog. |
-| **The Cellar Job** | Crack a safe together by hot, warm and cold, without waking the landlord. One of you may be working for him. |
-| **Barrel Hunt** | Find the barrels your friends hid behind the numbers, before they find yours. |
-| **Woolly Jumpers** | Your three darts are fence posts. Pen as many sheep as you can, but not the ram. |
+| **Crazy Golf** | The ball rolls from where it lies to where your dart lands. Mind the bar, the beer, the dog and the goose. Three courses, 27 holes. |
+| **The Cellar Job** | Crack a safe together by hot, warm and cold, without waking the landlord, the pirate, the mummy or the dragon. One of you may be working for them. |
+| **Barrel Hunt** | Find the barrels your friends hid behind the numbers, before they find yours. Little ones need an exact dart. |
+| **Woolly Jumpers** | Your three darts are fence posts. Pen as many sheep as you can, but not the ram. Mind the mud, the pond and the goose. |
+| **Hot Potato** | Hit a lit number to pass it on, before it goes bang in your hands. |
+| **Splat the Rat** | Rats run on after every dart. Not the cat! |
+| **Tug of War** | Two teams, one rope, and mud in the middle. |
+| **Shove a Pint** | Slide pints onto the beer mat, and shove the others off the bar. |
 
 ![Woolly Jumpers](docs/manual/sheep.webp)
 

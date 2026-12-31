@@ -1,4 +1,4 @@
-"""Crazy Golf, The Cellar Job, Barrel Hunt and Woolly Jumpers (src/pub_games.py).
+"""The party games (src/pub_games.py and more_pub_games.py).
 Run from the repo root: python3 tests/test_pub_games.py"""
 import json
 import math
@@ -10,6 +10,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 import ai
 import games
+import golf_holes
+import more_pub_games as more
 import pub_games as pub
 import throws
 from autodarts_adapter import notation_to_hit
@@ -104,18 +106,38 @@ check("a ball lying against a bar can't be rolled through it", pub.stroke(front,
 corridor = pub.HOLES[7]
 check("nor tapped in from the other side of one", pub.stroke(corridor, None, (0, 40), (6, 120), "bucket")[4], "rest")
 r, cheats = random.Random(1), 0
-for hole in pub.HOLES:
-    for i in range(1500):
+every = [h for course in golf_holes.COURSES.values() for h in course]
+for hole in [h for h in every + [golf_holes.mirrored(h) for h in every[9:]] if h["walls"]]:
+    mouths = [m for p in hole["pipes"] for m in ((p[:2], p[2:]), (p[2:], p[:2]))]
+    for i in range(500):
         ball, size = hole["tee"], list(pub.CUPS)[i % 3]
         for _ in range(5):
             x1, y1, x2, y2 = r.choice(hole["walls"])
             u = r.random()
             aim = (x1 + (x2 - x1) * u, y1 + (y2 - y1) * u) if r.random() < 0.4 else hole["cup"]
             ball, _, done, path, _ = pub.stroke(hole, None, tuple(ball), (r.gauss(aim[0], 15), r.gauss(aim[1], 15)), size)
-            cheats += any(through(a, b, w) for a, b in zip(path, path[1:]) for w in hole["walls"])
+            cheats += any(through(a, b, w) for a, b in zip(path, path[1:]) for w in hole["walls"] if (a, b) not in mouths)
             if done:
                 break
 check("nothing gets through a bar on any hole", cheats, 0)
+
+gate = golf_holes.COURSES["haunted"][0]
+path, end = pub.roll(gate, None, gate["tee"], (-60, -45))
+check("a secret passage comes out on the other side", (path[1:3], path[-1][1] > 45), ([(-60, -50), (0, 45)], True))
+bucket = golf_holes.COURSES["seaside"][0]
+lie, _, _, _, end = pub.stroke(bucket, None, (0, -145), (0, 95), "pint")
+check("sand stops the ball", (end, round(lie[1])), ("sand", -32))
+check("and lets it go again", pub.stroke(bucket, None, lie, (0, 95), "pint")[4], "in")
+g = make("Crazy Golf", course="mix", rounds=9)
+check("a mix has nine different holes", (len({h["name"] for h in g.holes}), len({h["theme"] for h in g.holes}) > 1), (9, True))
+check("and others the next time", [h["name"] for h in g.holes] != [h["name"] for h in make("Crazy Golf", course="mix", rounds=9, seed=6).holes])
+check("twice mirrored is as it was", golf_holes.mirrored(golf_holes.mirrored(gate)), gate)
+check("no goose in the plain nine", make("Crazy Golf").goose, None)
+g = next(g for g in (make("Crazy Golf", course="pub", seed=s) for s in range(30)) if g.goose)
+g.holes = [dict(g.hole, walls=[], beer=[])] * 9
+g.dog, was = (150, 0), g.goose
+at(g, *was)
+check("the goose drops the ball somewhere else and moves on", (g.moment["end"], g.moment["dropped"] == tuple(g.players[0].state["ball"]) != was, g.goose != was), ("goose", True, True))
 
 print("The Cellar Job")
 crew = ["Ann", "Bo", "Cy"]
@@ -184,6 +206,24 @@ on(g, "Miss")
 g.do(honest[0], "vote", g.bent), g.do(bent, "vote", crew.index(honest[0]))
 check("a tie, and they get away", g.settle("reveal") and g.to_dict()["table"]["won_by"], "inside")
 
+g = make("The Cellar Job", crew, place="ship")
+other = next(n for n in pub.SEGMENTS if n not in (g.parrot, g.code[0]))
+on(g, f"S{other}")
+check("the parrot sits still while it is left alone", (g.noise, "squawk" in g.moment), (1, False))
+perch = g.parrot
+on(g, f"S{perch}")
+check("and squawks when it isn't", (g.noise, g.moment["squawk"], g.parrot != perch), (2 + pub.SQUAWK, True, True))
+g = make("The Cellar Job", crew, place="tomb")
+wrong = [n for n in pub.SEGMENTS if n not in g.code][:6]
+on(g, *[f"S{n}" for n in wrong])
+check("the sand covers the older clues", [t["n"] for t in g.tries], wrong[-pub.CLUES:])
+g = make("The Cellar Job", crew, place="cave")
+wrong = [n for n in pub.SEGMENTS if n not in g.code]
+on(g, f"S{wrong[0]}", f"D{wrong[1]}", f"T{wrong[2]}")
+check("in the cave only singles are loud", g.noise, 2)
+check("a random place, and another the next time", len({make("The Cellar Job", crew, place="random", seed=s).place for s in range(30)}), 4)
+check("a rematch asks for random again", g.rules()["place"] == "cave" and make("The Cellar Job", crew, place="random").rules()["place"], "random")
+
 print("Barrel Hunt")
 g = make("Barrel Hunt", phones=["Ann"])
 check("sizes for two", [b["size"] for b in g.players[0].hidden], [3, 2])
@@ -216,6 +256,27 @@ on(g, "Bull")
 check("with a phone they choose", (g.players[0].state["rolls"], g.may_move(0), g.may_move(1)), (1, True, False))
 n = next(n for n in pub.SEGMENTS if g._allowed({"who": 0, "do": "barrel", "data": {"barrel": 0, "n": n}}))
 check("once", (g.do("Ann", "barrel", {"barrel": 0, "n": n}), g.may_move(0)), (True, False))
+
+check("more or less beer", [make("Barrel Hunt", stock=k).players[0].score for k in ("few", "normal", "many")], [3, 5, 8])
+g = make("Barrel Hunt", ["Ann", "Bo", "Cy"], stock="few", pins=1, phones=["Ann"])
+pin = next(b for b in g.players[1].hidden if b["pin"])
+n = pub.bay(pin["start"])
+for i in (0, 2):
+    for b in g.players[i].hidden:       # out of the way
+        b["start"] = next(s for s in range(20) if s != pin["start"] and g._fits(g.players[i].hidden, b, s))
+near, deep = pub.bed(n, 70), pub.bed(n, 135)
+right, wrong = (deep, near) if pin["far"] else (near, deep)
+at(g, *wrong)
+check("a dart at the wrong end only clinks", (g.moment["end"], pin["state"], g.to_dict()["table"]["tapped"]), ("clink", ["whole"], {str(n): "clink-near" if pin["far"] else "clink-far"}))
+at(g, *right)
+check("at the right end it cracks", (g.moment["end"], pin["state"]), ("cracked", ["cracked"]))
+at(g, *right)
+check("and then breaks", (pin["state"], g.players[1].score), (["smashed"], 2))
+g = make("Barrel Hunt", pins=1, phones=["Ann"])
+k, pin = next((k, b) for k, b in enumerate(g.players[0].hidden) if b["pin"])
+here = pub.bay(pin["start"])
+check("a pin can be turned round where it is", (g.do("Ann", "barrel", {"barrel": k, "n": here, "far": pin["far"]}), g.do("Ann", "barrel", {"barrel": k, "n": here, "far": not pin["far"]})), (False, True))
+check("nobody is told of a pin before it is found", '"far"' not in public(g))
 
 print("Woolly Jumpers")
 square = [[-60, -60], [60, -60], [0, 80]]
@@ -263,7 +324,103 @@ g = make("Woolly Jumpers", reach=6)
 check("hard: six numbers", (whistle("Ann", 20, 10), whistle("Ann", 20, 6)), (False, True))
 check("no dog", (make("Woolly Jumpers", reach=0).may_whistle(), make("Woolly Jumpers", reach=6).rules()["reach"]), (False, 6))
 
+mud = [(0, 0, 30)]
+check("a sheep in the mud stays put", pub.frighten(flock, (0, -20), mud)[0], flock[0])
+check("also for the dog", pub.herd(edge, 20, 3, [(150, 0, 30)])[0], edge[0])
+check("on snow they slide twice as far", round(pub.frighten(flock, (0, -20), slide=2)[0]["y"], 1), round(2 * ran[0]["y"], 1))
+pond = (0, 40, 36)
+check("sheep walk round the pond", math.dist(pub.dry(0, 30, pond), pond[:2]) >= 36)
+g = make("Woolly Jumpers", land="pond")
+check("ducks and a goose live there", [sum(s["kind"] == k for s in g.sheep) for k in ("duck", "goose")], [3, 1])
+check("and no sheep in the water", all(math.dist((s["x"], s["y"]), g.pond[:2]) > g.pond[2] for s in g.sheep if s["kind"] not in pub.BIRDS))
+goose = next(s for s in g.sheep if s["kind"] == "goose")
+at(g, goose["x"], goose["y"])
+check("the goose runs off with the post", (g.posts[0] == g.moment["stolen"]["to"], math.dist(g.posts[0], (goose["x"], goose["y"])) > 20), (True, True))
+
+print("Hot Potato")
+g = make("Hot Potato", ["Ann", "Bo", "Cy"])
+g.fuse = 99
+check("the fuse isn't sent out", "fuse" not in public(g))
+dark = next(n for n in pub.SEGMENTS if n not in g.lit)
+on(g, f"S{dark}")
+check("still holding it", (g.moment["end"], g.current, g.warm), ("held", 0, 1))
+on(g, f"S{g.lit[0]}")
+check("a lit number passes it on and ends the turn", (g.moment["end"], g.current, len(g.turn), len(g.lit)), ("passed", 1, 0, 6))
+g.players[0].score = 2
+on(g, f"D{g.lit[0]}")
+check("a double hurls it at whoever has the most lives", (g.moment["end"], g.current), ("lobbed", 2))
+on(g, "Miss")
+check("dropping it makes it hotter", g.warm, 5)
+on(g, "Bull")
+check("the bull cools it down", (g.moment["end"], g.warm, g.current), ("cooled", 2, 0))
+dark = next(n for n in pub.SEGMENTS if n not in g.lit)
+on(g, *[f"S{dark}"] * 3)
+check("three darts and it's still yours", (g.current, len(g.turn)), (0, 0))
+g.fuse = g.warm + 1
+on(g, f"S{dark}")
+check("bang", (g.moment["end"], g.players[0].score, g.current, g.warm), ("bang", 1, 1, 0))
+for _ in range(9):
+    if not g.over:
+        g.fuse = 1
+        on(g, "S20")
+check("until one is left", (g.over, [p.state["out"] for p in g.players].count(False)), (True, 1))
+check("two to five lives", [make("Hot Potato", burns=b).players[0].score for b in (2, 3, 5, 9)], [2, 3, 5, 3])
+
+print("Splat the Rat")
+g = make("Splat the Rat")
+rat = lambda kind, place, way=1: {"id": place, "kind": kind, "at": place, "way": way}
+g.rats, g.next_id = [rat("fat", 0), rat("thin", 0), rat("cat", 5)], 50
+at(g, 0, 60)
+check("near the bull only the fat one is hit", (g.players[0].score, g.moment["hits"]), (1, [{"id": 0, "kind": "fat", "at": 0}]))
+g.rats = [rat("fat", 0), rat("thin", 0), rat("cat", 5), rat("thin", 10, -1)]
+at(g, 0, 130)
+check("further out both are", g.players[0].score, 5)
+check("the others run on, and new ones come out", (sorted((q["kind"], q["at"]) for q in g.rats)[0], [q["at"] for q in g.rats if q["id"] == 10], len(g.rats)), (("cat", 6), [8], 4))
+g.rats = [rat("fat", 0), rat("cat", 6)]
+at(g, 0, 166)
+check("a double counts twice, and three in a row three more", (g.moment["points"], g.moment["trick"], g.players[0].score), (5, True, 10))
+g.rats = [rat("cat", 6)]
+at(g, *pub.bed(pub.bay(6)))
+check("nobody goes below nothing for the cat", (g.moment["end"], g.players[1].score), ("cat", 0))
+
+print("Tug of War")
+g = make("Tug of War", ["Ann", "Bo", "Cy"])
+check("the Blues start ahead, because the Reds pull first", g.rope, 3)
+g.lit, g.rope = [20, 1, 18], 0
+on(g, "S20", "T1", "S5")
+check("lit numbers pull", (g.rope, g.players[0].score, g.current), (-4, 4, 1))
+check("whoever is ahead has less to hold on to", len(g.lit) > 6)
+on(g, "Miss", "Miss", "Miss")
+check("off the board is a step back", g.rope, -7)
+check("the teams take turns, and so do their players", g.current, 2)
+g.lit, g.rope = [20], 0
+on(g, "S20", "S20", "S20")
+check("three out of three is a heave", (g.moment["end"], g.rope), ("heave", -5))
+check("the lonely one is up every other time", g.current, 1)
+g.lit, g.rope = [20], 8
+on(g, "T20")
+check("splash", (g.over, g.winner, g.to_dict()["table"]["won_by"]), (True, None, 1))
+
+print("Shove a Pint")
+g = make("Shove a Pint", rounds=1)
+g.mat_at = (0, 0)
+at(g, 0, 0)
+check("in the middle", (g.moment["end"], g.players[0].state["now"]), ("bang-on", 5))
+at(g, 30, 0)
+check("a pint next to another shoves it", (g.moment["end"], g.pints[0]["x"], g.players[0].state["now"]), ("shoved", -8.0, 8))
+at(g, 300, 0)
+g.pints[0].update(x=150, y=0)
+at(g, 140, 0)
+check("over the edge", (g.moment["end"], len(g.moment["off"]), g.players[0].state["now"]), ("crash", 1, 3))
+at(g, 0, 60), at(g, 0, -300)
+check("the score is counted when all have thrown", (g.over, g.moment["tally"], g.winner.name), (True, [3, 1], "Ann"))
+a, b = make("Shove a Pint"), make("Shove a Pint", mat="coaster")
+check("a coaster is smaller", a.to_dict()["table"]["rings"] > b.to_dict()["table"]["rings"])
+
 print("all of them")
+ODD = {"Crazy Golf": {"course": "mix"}, "The Cellar Job": {"place": "random"}, "Barrel Hunt": {"pins": 2}, "Woolly Jumpers": {"land": "random"}}
+check("every setting is taken by a game, and has a default", {k for t in pub.TAKES.values() for k in t} - {"rounds", "cups"}, set(pub.OPTIONS))
+check("which is one of its values", all(pub.DEFAULTS[k] in v for k, v in pub.OPTIONS.items()))
 rng = random.Random(3)
 random.seed(3)
 for mode in pub.GAMES:
@@ -271,7 +428,7 @@ for mode in pub.GAMES:
     for seed in range(12):
         names = [{"name": "Ann"}, {"name": "Bo"}, {"name": "Cy"}, {"name": "Dee", "is_ai": True, "ai_level": "Semi Pro"}]
         phones = ["Ann", "Bo", "Cy"] if seed % 2 else []
-        new = lambda: make(mode, names, seed=seed, phones=phones, rounds=2)
+        new = lambda: make(mode, names, seed=seed, phones=phones, rounds=2, **(ODD.get(mode, {}) if seed > 3 else {}))
         g = new()
         while not g.over:
             if getattr(g, "voting", False):

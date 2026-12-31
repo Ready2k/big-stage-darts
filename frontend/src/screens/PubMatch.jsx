@@ -27,16 +27,19 @@ import { useIntroStage } from '../hooks/useIntroStage'
 import PubBoard from '../pub/PubBoard'
 import PubSide from '../pub/PubSide'
 import { COLOURS, DIAL_HALF } from '../pub/geometry'
-import { INSIDE_MAN, PITCH, WITH_PHONES, holeText, howTo } from '../pub/rules'
+import { insideMan, PITCH, WITH_PHONES, holeText, howTo, placeOf } from '../pub/rules'
 import Ending from '../pub/Ending'
 import Unlocked from '../pub/Unlocked'
 import { RESULT_MS, endingOf, unlocked } from '../pub/lastScene'
+import { Rope } from '../pub/Tug'
+import { colourOf } from '../pub/skins'
 import { useAct } from '../pub/useAct'
 import { useCall } from '../pub/useCall'
 
 const CARD_SECS = 25     // how long the rules stay up when nobody is at this screen
 
-const POSES = { in: 'celebrate', mat: 'proud', dog: 'wince', beer: 'wince', safe: 'celebrate', open: 'proud', clang: 'wince', woken: 'wince', smashed: 'proud', own: 'wince', pen: 'celebrate', ram: 'wince', empty: 'sulk', miss: 'sulk', gone: 'sulk' }
+const POSES = { in: 'celebrate', mat: 'proud', dog: 'wince', beer: 'wince', safe: 'celebrate', open: 'proud', clang: 'wince', woken: 'wince', smashed: 'proud', own: 'wince', pen: 'celebrate', ram: 'wince', empty: 'sulk', miss: 'sulk', gone: 'sulk',
+  goose: 'wince', bang: 'wince', passed: 'proud', lobbed: 'celebrate', splat: 'proud', king: 'celebrate', cat: 'wince', heave: 'celebrate', slip: 'wince', crash: 'proud', 'bang-on': 'celebrate' }
 
 // The arena behind it all, and its crowd, in the broadcast view.
 function Hall({ game, venue, cue }) {
@@ -66,7 +69,7 @@ function Hall({ game, venue, cue }) {
 
 function Panel({ game, player, index, avatar, active, darts, pose }) {
   return (
-    <li aria-current={active ? 'true' : undefined} style={{ borderColor: COLOURS[index] }}
+    <li aria-current={active ? 'true' : undefined} style={{ borderColor: colourOf(game, index) }}
       className={`flex items-center gap-3 rounded-lg border-l-[0.6rem] px-3 py-2 min-h-0 min-w-0 lg:max-h-36 ${active ? 'bg-sisal text-ink' : 'bg-panel'} ${player.state.out ? 'opacity-45' : ''}`}>
       <Avatar id={avatar} pose={pose} className="w-12 h-12 lg:w-14 lg:h-14 short:w-11 short:h-11 shrink-0" />
       <span className="flex-1 min-w-0">
@@ -93,7 +96,7 @@ function RulesCard({ game, onStart, auto, onNavigate }) {
         <div><h2 className="font-score font-bold text-6xl leading-none">{game.mode}</h2><p className="text-xl mt-2">{PITCH[game.mode]}</p></div>
         <ol className="grid sm:grid-cols-2 gap-x-8 gap-y-3 text-lg leading-snug list-decimal pl-6">{howTo(game).map((r) => <li key={r}>{r}</li>)}</ol>
         {game.mode === 'The Cellar Job' && <p className="text-lg">Drawn at random: <b>{game.players[game.current].name}</b> throws first.</p>}
-        {extra && <p className="text-lg font-semibold">{extra}{game.table.watch ? ` ${INSIDE_MAN}` : ''}</p>}
+        {extra && <p className="text-lg font-semibold">{extra}{game.table.watch ? ` ${insideMan(game)}` : ''}</p>}
         <div className="flex flex-wrap items-stretch gap-3">
           <button type="button" className="btn-go" onClick={onStart} autoFocus>Let’s play</button>
           <EndGame game={game} onNavigate={onNavigate} className="btn-quiet" />
@@ -109,7 +112,7 @@ function Voting({ game, onNavigate }) {
     <section aria-label="The vote" className="absolute inset-0 z-30 grid place-items-center bg-pit/80 p-4">
       <div className="animate-pop max-w-2xl rounded-lg bg-sisal text-ink p-7 sm:p-10 flex flex-col gap-5 text-center items-center">
         <h2 className="font-score font-bold text-6xl leading-none">Who was the inside man?</h2>
-        <p className="text-xl">The landlord is up, and somebody here helped him. Vote on your phone. Name the right one, and the crew still wins.</p>
+        <p className="text-xl">The {placeOf(game).who} is up, and that was somebody here’s doing. Vote on your phone. Name the right one, and the crew still wins.</p>
         <p role="status" className="text-lg font-semibold">{waiting.length ? `Waiting for ${waiting.join(', ')}` : 'All in'}</p>
         <div className="flex flex-wrap justify-center items-stretch gap-3">
           <button type="button" className="btn-quiet" onClick={() => post('/game/settle', { choice: 'reveal' })}>Count the votes now</button>
@@ -138,14 +141,14 @@ export default function PubMatch({ game, config, avatarMap, throwing, broadcast,
     else if (game.dart_seq && !read) setRead(true)
   }
   const card = !read && !game.over
-  useIntroStage(card ? 'cards' : act?.moment.hole_over || act?.moment.caught || act?.moment.end === 'open' ? 'show' : null, game.party?.go, () => setRead(true), game.mode)
+  useIntroStage(card ? 'cards' : act?.moment.hole_over || act?.moment.caught || act?.moment.tally || act?.moment.end === 'bang' || act?.moment.end === 'open' ? 'show' : null, game.party?.go, () => setRead(true), game.mode)
 
   // Sounds and words, once the dart has done what it does. `cue` counts them.
   const [cue, setCue] = useState([0, step(game)])
   if (!moving && step(game) !== cue[1]) setCue([step(game) > cue[1] && moment.end ? cue[0] + 1 : cue[0], step(game)])
   const speak = useEffectEvent(() => {
     pubNoise(moment)
-    for (const line of pubCalls(game)) sound.say(line.text, { ...line, priority: game.over || moment.end === 'woken' })
+    for (const line of pubCalls(game)) sound.say(line.text, { ...line, priority: game.over || ['woken', 'bang'].includes(moment.end) })
     if (game.over && !endingOf(game)) sound.cheer(true)
   })
   useEffect(() => { if (cue[0]) speak() }, [cue])
@@ -172,9 +175,9 @@ export default function PubMatch({ game, config, avatarMap, throwing, broadcast,
   // The game is over, so nothing in it changes any more.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game.over, settled, act])
-  const onBeat = (kind, n) => {
+  const onBeat = (kind, n, place) => {
     endingNoise(kind, n)
-    const line = endingCall(kind, n)
+    const line = endingCall(kind, n, place)
     if (line) sound.say(line.text, { ...line, priority: true })
     if (n === cast.beats.length - (kind === 'safe' ? 0 : 1)) sound.cheer(true)
   }
@@ -227,8 +230,9 @@ export default function PubMatch({ game, config, avatarMap, throwing, broadcast,
           ))}
         </ol>
         <div className="flex flex-col items-center gap-1 max-lg:order-1 lg:h-full min-h-0 justify-center">
+          {game.mode === 'Tug of War' && <Rope table={table} className="max-w-md" />}
           {game.mode === 'Crazy Golf' && <h2 className="heading">{holeText((act?.from ?? game).table)}<span className="ml-3 text-[#ffd98a]">Par {(act?.from ?? game).table.hole.par}</span></h2>}
-          <div className={`relative w-full aspect-square rounded-full max-w-[min(92vw,38rem)] lg:max-w-none ${game.mode === 'Crazy Golf' ? 'lg:w-[min(50cqw,100cqh-2.5rem)]' : 'lg:w-[min(50cqw,100cqh)]'} ${input.correcting ? 'ring-4 ring-treble' : ''}`}>
+          <div className={`relative w-full aspect-square rounded-full max-w-[min(92vw,38rem)] lg:max-w-none ${game.mode === 'Tug of War' ? 'lg:w-[min(50cqw,100cqh-6rem)]' : game.mode === 'Crazy Golf' ? 'lg:w-[min(50cqw,100cqh-2.5rem)]' : 'lg:w-[min(50cqw,100cqh)]'} ${input.correcting ? 'ring-4 ring-treble' : ''}`}>
             <PubBoard game={moving && game.mode === 'Crazy Golf' ? before : game} act={act} call={dog.call} darts={dog.call ? [] : toBoardDarts(onBoard.darts, undefined, look)} onPick={act ? null : dog.call ? dog.pick : input.onPick} />
             {!dog.call && <HandHere input={input} game={game} avatarMap={avatarMap} half={DIAL_HALF} wait={!!act || card} />}
           </div>

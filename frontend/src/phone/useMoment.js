@@ -11,6 +11,8 @@ const LASTS = 2600   // ms
 const PUB_WAIT = 3200
 const DOG_WAIT = 4500      // it is worth watching
 const CODE_WAIT = 400      // nothing to wait for but the dart
+const AWAKE = { ship: 'Who’s at me treasure?', tomb: 'Who wakes the dead?', cave: 'I smell burglars!' }
+
 function pubMoment(prev, game) {
   // The last scene, when the main screen has it too.
   const cast = !prev.over && endingOf(game)
@@ -20,9 +22,9 @@ function pubMoment(prev, game) {
   if (step(game) <= step(prev)) return null
   const { end, who, times, holed, strokes } = game.moment
   const found = game.over && !prev.over ? { kind: 'pubOver', name: game.winner ?? undefined, over: true }
-    : holed && strokes === 1 ? { kind: 'ace' } : end === 'dog' ? { kind: 'dog' } : end === 'woken' ? { kind: 'woken' }
+    : holed && strokes === 1 ? { kind: 'ace' } : end === 'dog' ? { kind: 'dog' } : end === 'goose' ? { kind: 'goose' } : end === 'bang' ? { kind: 'bang' } : end === 'woken' ? { kind: 'woken', text: AWAKE[game.table.place] }
       : end === 'pen' && times > 1 ? { kind: 'pen' } : end === 'ram' ? { kind: 'ram' } : null
-  return found && { name: end === 'woken' ? undefined : game.players[who]?.name, ...found, wait: end === 'dog' ? DOG_WAIT : PUB_WAIT }
+  return found && { name: end === 'woken' ? undefined : game.players[who]?.name, ...found, wait: end === 'dog' || end === 'goose' ? DOG_WAIT : end === 'bang' ? WAIT : PUB_WAIT }
 }
 
 // What only some of the classic games have. Not on the phone of whoever is still

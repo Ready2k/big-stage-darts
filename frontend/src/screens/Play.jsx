@@ -7,7 +7,8 @@ import { load, store } from '../config/storage'
 import { GAMES, HOW_GOOD, HOW_GOOD_DEFAULT, LENGTHS, SETS, startText, X01 } from '../config/games'
 import { DEFAULT_VENUE, VENUES } from '../config/venues'
 import PartyMenu from '../pub/PartyMenu'
-import { CUPS, DOGS, HOLES, SLEEPERS, isPub } from '../pub/rules'
+import PubSettings from '../pub/PubSettings'
+import { CUPS, NEEDS_TWO, START_WITH, isPub, roundsOf } from '../pub/rules'
 import { NEMESIS_AVATAR_ID, NEMESIS_NAME } from '../config/avatars'
 import { unlockAudio } from '../cinematic/audio'
 
@@ -18,13 +19,14 @@ const NOTES = {
   "Bob's 27": 'Start on 27, then D1 to D20 and bull. Hits add the double, a blank round takes it away. Below 1 and you’re out.',
 }
 
-const ROUNDS = { 'Count Up': [5, 8, 10], Shanghai: [7, 10, 20], 'Woolly Jumpers': [5, 8, 10] }
+const ROUNDS = { 'Count Up': [5, 8, 10], Shanghai: [7, 10, 20] }
+const roundsFor = (game) => ROUNDS[game] ?? roundsOf(game)
 
 const DEFAULTS = {
   game: '501',
   players: [{ name: 'Player 1', avatar: 'pubguy', is_ai: false, ai_level: 'Beginner' }],
   checkIn: 'straight', doubleOut: true, legs: 3, sets: 1, venue: DEFAULT_VENUE,
-  rounds: 8, lives: 3, killerIn: 'marks', gotchaTarget: 301, handicap: false, holes: 9, reach: 11, sleeper: 'snoring', inside: true,
+  rounds: 8, lives: 3, killerIn: 'marks', gotchaTarget: 301, handicap: false, ...START_WITH,
 }
 
 function problemWith({ game, players }) {
@@ -32,7 +34,7 @@ function problemWith({ game, players }) {
   if (names.some((n) => !n)) return 'Give every player a name.'
   if (new Set(names).size < names.length) return 'Two players share a name.'
   if (game === 'Scram' && players.length !== 2) return 'Scram needs exactly two players.'
-  if (['Killer', 'Barrel Hunt'].includes(game) && players.length < 2) return `${game} needs at least two players.`
+  if (['Killer', ...NEEDS_TWO].includes(game) && players.length < 2) return `${game} needs at least two players.`
   return null
 }
 
@@ -115,10 +117,10 @@ export default function Play({ config, onStarted, onPhones }) {
       double_in: isX01 && setup.checkIn !== 'straight',
       double_out: setup.doubleOut,
       // Nine innings said outright: the server reuses the last game's rounds.
-      rounds: game === 'Baseball' ? 9 : game === 'Crazy Golf' ? setup.holes : ROUNDS[game] ? setup.rounds : null,
+      rounds: game === 'Baseball' ? 9 : game === 'Crazy Golf' ? setup.holes : roundsFor(game) ? (roundsFor(game).includes(setup.rounds) ? setup.rounds : roundsFor(game)[1]) : null,
       lives: game === 'Killer' ? setup.lives : null,
       killer_in: game === 'Killer' ? setup.killerIn : null,
-      ...(party && { reach: setup.reach, sleeper: setup.sleeper, inside: setup.inside, cups: Object.fromEntries(players.filter((p) => !p.is_ai).map((p) => [p.name.trim(), p.cup ?? 'pint'])) }),
+      ...(party && { ...Object.fromEntries(Object.keys(START_WITH).map((k) => [k, setup[k]])), cups: Object.fromEntries(players.filter((p) => !p.is_ai).map((p) => [p.name.trim(), p.cup ?? 'pint'])) }),
       legs_to_win: party ? 1 : Math.ceil(setup.legs / 2), sets_to_win: !party && setup.legs > 1 ? Math.ceil(setup.sets / 2) : 1,
       venue: setup.venue,
       debug: load('debugRecording', false),
@@ -241,9 +243,9 @@ export default function Play({ config, onStarted, onPhones }) {
               )}
             </>
           )}
-          {ROUNDS[game] && (
+          {roundsFor(game) && (
             <Rule label="Rounds">
-              <Segmented label="Rounds" value={setup.rounds} onChange={(v) => set({ rounds: v })} options={numbers(ROUNDS[game])} />
+              <Segmented label="Rounds" value={roundsFor(game).includes(setup.rounds) ? setup.rounds : roundsFor(game)[1]} onChange={(v) => set({ rounds: v })} options={numbers(roundsFor(game))} />
             </Rule>
           )}
           {game === 'Killer' && (
@@ -262,15 +264,7 @@ export default function Play({ config, onStarted, onPhones }) {
               <Segmented label="Race to" value={setup.gotchaTarget} onChange={(v) => set({ gotchaTarget: v })} options={numbers([201, 301, 501])} />
             </Rule>
           )}
-          {game === 'Crazy Golf' && (
-            <Rule label="Holes"><Segmented label="Holes" value={setup.holes} onChange={(v) => set({ holes: v })} options={HOLES} /></Rule>
-          )}
-          {game === 'Woolly Jumpers' && (
-            <Rule label="Sheepdog"><Segmented label="Sheepdog" value={setup.reach} onChange={(v) => set({ reach: v })} options={DOGS} /></Rule>
-          )}
-          {game === 'The Cellar Job' && (
-            <Rule label="Landlord"><Segmented label="How the landlord sleeps" value={setup.sleeper} onChange={(v) => set({ sleeper: v })} options={SLEEPERS} className="[&>button]:px-1" /></Rule>
-          )}
+          {party && <PubSettings mode={game} values={setup} change={set} row={(label, control) => <Rule key={label} label={label}>{control}</Rule>} />}
           {!party && <Rule label={setup.legs > 1 && setup.sets > 1 ? 'Each set' : 'Match'}>
             <Segmented label="Match length" value={setup.legs} onChange={(v) => set({ legs: v })} options={LENGTHS} className="[&>button]:px-1" />
           </Rule>}

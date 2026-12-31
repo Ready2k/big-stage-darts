@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { step } from '../gameInfo'
 import { UNLOCKED_MS } from './lastScene'
-import { lapMs, rollMs } from './geometry'
+import { flightMs, lapMs, rollMs } from './geometry'
 
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -10,9 +10,12 @@ const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matche
 function lengthOf(m, before) {
   if (m.end === 'herded') return [still() ? 60 : 500 + m.run.length * 190, 900]
   if (m.end === 'dog') return [still() ? 60 : rollMs(m.path), still() ? 1500 : lapMs(m, before.table.hole.tee) + 300]
+  if (m.end === 'goose') return [still() ? 60 : rollMs(m.path), still() ? 1500 : flightMs(m) + 300]
   if (m.path) return [still() ? 60 : rollMs(m.path), m.hole_over ? 3200 : m.done ? 1500 : 700]
   // The padlock fills the screen; the last number has a scene of its own.
   if (m.end === 'open') return [30, UNLOCKED_MS]
+  if (m.end === 'bang') return [600, 2300]
+  if (m.tally) return [700, 3000]
   if (['pen', 'ram', 'empty', 'gap'].includes(m.end)) return [500, m.end === 'pen' ? 2600 : 2000]
   return null
 }

@@ -5,39 +5,14 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import Caricature from '../art/Caricature'
 import { getAvatar } from '../config/avatars'
 import { Barrel } from './Barrels'
+import { Potato } from './Potato'
+import { Rat } from './Rats'
+import { Chaser } from './Sleepers'
 import { RunningDog } from './Dog'
 import { Sheep } from './Field'
 import { COLOURS, INK } from './geometry'
 
 const ink = { stroke: INK, strokeWidth: 3.4, strokeLinejoin: 'round', strokeLinecap: 'round' }
-
-// In his nightshirt, with a broom.
-function RunningLandlord() {
-  return (
-    <svg viewBox="-20 -10 250 300" aria-hidden="true" className="h-full w-auto overflow-visible">
-      <ellipse cx="96" cy="278" rx="62" ry="8" fill="rgba(0,0,0,.3)" />
-      <g {...ink}>
-        <g className="pub-stride-b" style={{ transformOrigin: '84px 220px' }}><path d="M84,216L70,262" fill="none" strokeWidth="25" /><path d="M84,216L70,262" stroke="#f0c8a0" strokeWidth="18" /><path d="M54,262q18,-12 36,2l2,10h-40z" fill="#c4222e" /></g>
-        <g className="pub-stride-a" style={{ transformOrigin: '112px 220px' }}><path d="M112,216L122,262" fill="none" strokeWidth="25" /><path d="M112,216L122,262" stroke="#f0c8a0" strokeWidth="18" /><path d="M108,262q18,-12 36,2l2,10h-40z" fill="#c4222e" /></g>
-        <path d="M66,132C96,118 128,124 138,140C152,170 154,206 160,232L142,226L128,238L110,228L92,240L74,228L54,236C50,200 52,160 66,132Z" fill="#f2e6c6" />
-        <path d="M74,142L64,226M98,134V230M122,138L140,224" stroke="#8fb0d0" strokeWidth="4" fill="none" />
-        <g className="pub-broom" style={{ transformOrigin: '130px 150px' }}>
-          <path d="M128,196L194,24" strokeWidth="12" /><path d="M128,196L194,24" stroke="#8a5a33" strokeWidth="6" />
-          <path d="M184,30L206,38L222,-6C208,-16 196,-18 186,-14Z" fill="#e0bd62" /><path d="M194,30L200,-10M202,33L212,-6" strokeWidth="2" />
-          <path d="M126,150L160,112" strokeWidth="29" /><path d="M126,150L160,112" stroke="#f2e6c6" strokeWidth="22" /><circle cx="163" cy="107" r="14" fill="#f0c8a0" />
-        </g>
-        <path d="M74,152L46,184L70,196" strokeWidth="29" fill="none" /><path d="M74,152L46,184L70,196" stroke="#f2e6c6" strokeWidth="22" fill="none" /><circle cx="74" cy="196" r="14" fill="#f0c8a0" />
-        <path d="M50,78C48,40 78,26 104,30C134,34 148,58 142,92C138,122 114,132 90,128C64,124 50,106 50,78Z" fill="#ee9d7c" />
-        <path d="M46,62C44,18 86,0 118,16C136,24 146,44 146,60C116,46 78,46 46,62Z" fill="#c4222e" /><path d="M62,24C30,6 6,22 -4,52" fill="none" strokeWidth="22" /><path d="M62,24C30,6 6,22 -4,52" fill="none" stroke="#c4222e" strokeWidth="15" /><circle cx="-6" cy="58" r="13" fill="#f2e6c6" />
-        <path d="M44,58C78,40 116,40 148,56L147,70C116,54 78,56 46,72Z" fill="#f2e6c6" />
-        <circle cx="96" cy="78" r="11" fill="#fff" /><circle cx="126" cy="78" r="11" fill="#fff" /><circle cx="99" cy="79" r="3" fill={INK} /><circle cx="129" cy="79" r="3" fill={INK} />
-        <path d="M80,62L106,74M142,62L117,74" strokeWidth="7" /><path d="M112,82q14,6 4,14h-10" fill="#e27f62" />
-        <path d="M74,100C88,92 102,94 111,99C122,93 134,96 142,104C134,110 120,108 111,104C100,110 86,110 74,100Z" fill="#6b4328" />
-        <path d="M94,110h32c2,18 -30,18 -32,0z" fill="#5b1420" />
-      </g>
-    </svg>
-  )
-}
 
 const Trophy = () => <g {...ink} strokeWidth="2"><path d="M-9,-14H9C9,0 6,6 0,7C-6,6 -9,0 -9,-14ZM-9,-11C-17,-12 -16,-1 -7,-1M9,-11C17,-12 16,-1 7,-1" fill="#f0c33c" /><path d="M-2,7h4v5h5v4h-14v-4h5z" fill="#f0c33c" /></g>
 const DogAndTrophy = () => <svg viewBox="-34 -30 84 56" aria-hidden="true" className="h-full w-auto overflow-visible"><RunningDog /><g className="pub-bound" ><g transform="translate(42 -9) rotate(68)"><Trophy /></g></g></svg>
@@ -68,11 +43,41 @@ const Vaults = () => [0, 200, 400, 600].map((x, i) => (
   <g key={x}><rect x={x} y="0" width="200" height="300" fill="#4b433d" /><path d={`M${x + 24},300V130a76,76 0 0 1 152,0V300Z`} fill="#2a2522" {...ink} />
     <g transform={`translate(${x + 100} 262) scale(2)`}>{i % 2 ? <Barrel state="whole" colour={COLOURS[i]} /> : <><g transform="translate(-20 0)"><Barrel state="whole" colour={COLOURS[i]} /></g><g transform="translate(20 0)"><Barrel state="cracked" colour={COLOURS[i + 1]} /></g></>}</g></g>
 ))
-const PLACES = { landlord: ['#131c33', '#4b5058', Street], dog: ['#7fb8d8', '#2f8a57', () => <Meadow flags />], barrels: ['#4b433d', '#6b625a', Vaults], sheep: ['#8cc3e0', '#6fa651', Meadow] }
+const Deck = () => [0, 400].map((x) => (
+  <g key={x}><path d={`M${x},212q25,-16 50,0t50,0t50,0t50,0t50,0t50,0t50,0t50,0V300H${x}Z`} fill="#2f7fa8" {...ink} /><path d={`M${x + 200},300V-40`} {...ink} strokeWidth="18" /><path d={`M${x + 200},300V-40`} stroke="#8a5a33" strokeWidth="11" />
+    <path d={`M${x + 90},0C${x + 160},30 ${x + 250},30 ${x + 320},0L${x + 306},140C${x + 250},168 ${x + 150},168 ${x + 100},140Z`} fill="#f2e6c6" {...ink} /><circle cx={x + 205} cy="78" r="20" fill={INK} /><circle cx={x + 198} cy="75" r="5" fill="#f2e6c6" /><circle cx={x + 212} cy="75" r="5" fill="#f2e6c6" />
+    {[20, 100, 300, 380].map((q) => <path key={q} d={`M${x + q},300V250`} stroke="#8a5a33" strokeWidth="9" />)}<path d={`M${x},252H${x + 400}`} stroke="#8a5a33" strokeWidth="10" /></g>
+))
+const Desert = () => (
+  <>
+    {[[20, 250], [330, 330], [590, 200]].map(([x, w]) => <g key={x} {...ink}><path d={`M${x},300L${x + w / 2},${300 - w * 0.62}L${x + w},300Z`} fill="#d9ae62" /><path d={`M${x + w / 2},${300 - w * 0.62}L${x + w},300H${x + w * 0.62}Z`} fill="#a87a34" /></g>)}
+    {[290, 700].map((x) => <g key={x} {...ink} transform={`translate(${x} 300)`}><path d="M0,0V-96M0,-30H-24V-60M0,-44H22V-74" fill="none" strokeWidth="21" /><path d="M0,0V-96M0,-30H-24V-60M0,-44H22V-74" fill="none" stroke="#3f8a4c" strokeWidth="14" /></g>)}
+  </>
+)
+const Cave = () => [0, 200, 400, 600].map((x, i) => (
+  <g key={x} {...ink}><path d={`M${x},-60H${x + 200}V40L${x + 170},${110 - (i % 2) * 40}L${x + 140},20L${x + 95},${70 + (i % 2) * 50}L${x + 60},16L${x + 28},84Z`} fill="#2c2731" /><path d={`M${x},300L${x + 40},230L${x + 74},300Z`} fill="#3c3543" />
+    <path d={`M${x + 80},300C${x + 96},252 ${x + 150},244 ${x + 188},300Z`} fill="#e0bd62" />{[100, 128, 156].map((q) => <ellipse key={q} cx={x + q} cy={284 - (q % 3) * 6} rx="10" ry="5" fill="#f0c33c" strokeWidth="2" />)}</g>
+))
+const Taproom = () => [0, 400].map((x) => (
+  <g key={x} {...ink}><rect x={x} y="0" width="400" height="300" fill="#6b3f38" strokeWidth="0" stroke="none" /><path d={`M${x},90H${x + 400}M${x},180H${x + 400}`} stroke="#4a2e1c" strokeWidth="12" />
+    {[24, 74, 124, 224, 274, 324, 370].map((q, i) => <path key={q} d={`M${x + q},84V${52 - (i % 3) * 6}q0,-8 4,-10V26h10v16q4,2 4,10V84Z`} fill={['#2c7a4a', '#d98a45', '#a9c7cf'][i % 3]} strokeWidth="2.6" />)}{[40, 100, 160, 240, 300, 350].map((q) => <path key={q} d={`M${x + q},174v-32h24v32z`} fill="#dd9a2b" strokeWidth="2.6" />)}
+    <rect x={x} y="226" width="400" height="74" fill="#8a5a33" /></g>
+))
+const Flood = () => (
+  <svg viewBox="0 0 220 240" aria-hidden="true" className="h-full w-auto overflow-visible"><path d="M-160,240V90C-90,30 -20,4 60,14C130,20 190,60 206,120C186,102 160,104 150,124C176,150 196,196 220,240Z" fill="#6b4728" {...ink} /><path d="M-60,120C0,70 70,60 120,90M-80,180C0,140 90,140 150,180" fill="none" stroke="#8a5f38" strokeWidth="9" strokeLinecap="round" />
+    {[[180, 40, 11], [212, 78, 8], [150, 6, 8]].map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r} fill="#6b4728" {...ink} />)}</svg>
+)
+const FlyingPotato = () => <svg viewBox="-30 -42 60 62" aria-hidden="true" className="h-full w-auto overflow-visible"><Potato warm={3} /></svg>
+const BigRat = ({ kind }) => <svg viewBox="-28 -30 56 46" aria-hidden="true" className="h-full w-auto overflow-visible"><Rat kind={kind} /></svg>
+const SlidingPint = ({ colour }) => (
+  <svg viewBox="-22 -34 48 60" aria-hidden="true" className="h-full w-auto overflow-visible"><g {...ink} strokeWidth="2"><path d="M12,-14C28,-16 28,12 11,10" fill="none" strokeWidth="8" /><path d="M12,-14C28,-16 28,12 11,10" fill="none" stroke="#dff0ee" strokeWidth="4" /><path d="M-15,-22H15L12,22H-12Z" fill="#dd9a2b" /><path d="M-13,6H13L12,14H-12Z" fill={colour} /><path d="M-18,-20C-20,-32 -6,-32 -2,-28C4,-36 20,-32 17,-20C14,-12 8,-20 2,-16C-6,-10 -14,-12 -18,-20Z" fill="#fff6dc" /></g></svg>
+)
+const PLACES = { landlord: ['#131c33', '#4b5058', Street], dog: ['#7fb8d8', '#2f8a57', () => <Meadow flags />], barrels: ['#4b433d', '#6b625a', Vaults], potato: ['#131c33', '#4b5058', Street], rats: ['#131c33', '#4b5058', Street], mud: ['#7fb8d8', '#6b4728', () => <Meadow flags />], pints: ['#6b3f38', '#4a2e1c', Taproom],
+  ship: ['#8cc3e0', '#8a5a33', Deck], tomb: ['#f0c98a', '#d9ae62', Desert], cave: ['#57505d', '#4b4550', Cave], sheep: ['#8cc3e0', '#6fa651', Meadow] }
 
 function Chase({ cast, looks, beat }) {
-  const { kind, runners, stay, rider } = cast
-  const [sky, ground, Behind] = PLACES[kind]
+  const { kind, runners, stay, rider, place } = cast
+  const [sky, ground, Behind] = PLACES[place] ?? PLACES[kind]
   const n = runners.length
   // Everybody's place across the screen, from the back of the race to the front.
   const from = kind === 'dog' ? 14 : 48, to = kind === 'sheep' ? 62 : kind === 'dog' ? 52 : 86
@@ -85,18 +90,22 @@ function Chase({ cast, looks, beat }) {
   const player = (i, pose) => <Caricature look={looks[i]} pose={pose} className="h-full w-auto max-w-none" />
   return (
     <div className="absolute inset-0 overflow-hidden" style={{ background: sky, '--tall': `min(46cqh, ${n > 2 ? 48 : 58}cqw)` }}>
-      {kind === 'landlord' && <div className="absolute right-[12%] top-[24%] w-[min(14cqw,16cqh)] aspect-square rounded-full bg-[#f2e6c6]" />}
+      {['landlord', 'potato', 'rats'].includes(kind) && Behind === Street && <div className="absolute right-[12%] top-[24%] w-[min(14cqw,16cqh)] aspect-square rounded-full bg-[#f2e6c6]" />}
       <div className="absolute inset-x-0 bottom-0 h-[34%]" style={{ background: ground, borderTop: `4px solid ${INK}` }} />
       <div className="absolute left-0 bottom-[33%] h-[max(38%,30cqw)] w-max flex pub-scroll">
         {[0, 1, 2, 3].map((i) => <svg key={i} viewBox="0 0 800 300" aria-hidden="true" className="h-full w-auto shrink-0 overflow-visible"><Behind /></svg>)}
       </div>
       <div className={`absolute inset-0 pub-run-off ${beat < 3 ? 'pub-run-on' : 'pub-gone'}`}>
-        {kind === 'landlord' && at(13, 10, 1.15, 'landlord', <div className="h-full pub-surge"><RunningLandlord /></div>)}
+        {kind === 'landlord' && at(13, 10, 1.15, 'landlord', <div className="h-full pub-surge"><Chaser place={place} /></div>)}
         {kind === 'dog' && at(77, 12, 0.5, 'dog', <DogAndTrophy />, 'pub-surge')}
         {kind === 'barrels' && [6, 24].map((x, k) => at(x, k ? 22 : 7, 0.55, `b${k}`, <RollingBarrel colour={COLOURS[k + 2]} />, 'pub-surge'))}
-        {kind === 'barrels' && at(18, 10, 1.4, 'rider', <div className="h-full flex flex-col items-center"><div className="h-[66%] -mb-[8%] z-10">{player(rider, 'celebrate')}</div><div className="h-[42%]"><RollingBarrel colour={COLOURS[rider]} /></div></div>, 'pub-surge')}
+        {kind === 'potato' && at(17, 9, 0.95, 'potato', <FlyingPotato />, 'pub-surge')}
+        {kind === 'mud' && at(6, 0, 1.25, 'mud', <Flood />, 'pub-surge')}
+        {kind === 'rats' && [['fat', 5, 24], ['thin', 28, 26], ['fat', 34, 4]].map(([k, x, lane]) => at(x, lane, 0.4, `${k}${x}`, <BigRat kind={k} />))}
+        {kind === 'pints' && [4, 30].map((x, k) => at(x, k ? 24 : 5, 0.45, `p${k}`, <SlidingPint colour={COLOURS[k + 2]} />, 'pub-surge'))}
+        {rider !== undefined && at(18, 10, 1.4, 'rider', <div className="h-full flex flex-col items-center"><div className="h-[66%] -mb-[8%] z-10">{player(rider, 'celebrate')}</div><div className="h-[42%]">{kind === 'rats' ? <BigRat kind="king" /> : kind === 'pints' ? <SlidingPint colour={COLOURS[rider]} /> : <RollingBarrel colour={COLOURS[rider]} />}</div></div>, 'pub-surge')}
         {kind === 'sheep' && [['ram', 12, 9], ['white', 74, 24], ['black', 84, 8], ['white', 94, 20], ['white', 66, 5]].map(([k, x, lane]) => at(x, lane, k === 'ram' ? 0.5 : 0.36, `${k}${x}`, <Ewe kind={k} />))}
-        {runners.map((i, k) => at(spot(k), stay.length ? 22 : k % 2 ? 19 : 8, 1, i, player(i, cast.runners.length > 1 && k === n - 1 && kind !== 'landlord' && kind !== 'barrels' ? 'celebrate' : 'panic')))}
+        {runners.map((i, k) => at(spot(k), stay.length ? 22 : k % 2 ? 19 : 8, 1, i, player(i, cast.runners.length > 1 && k === n - 1 && ['dog', 'sheep'].includes(kind) ? 'celebrate' : 'panic')))}
       </div>
       {/* Whoever got away with it, or caught somebody, watches from the side. */}
       {stay.map((i, k) => <div key={i} className="absolute z-30 pub-pop-up" style={{ height: 'min(34cqh, 44cqw)', bottom: '-6%', right: `${2 + k * (60 / Math.max(3, stay.length))}%` }}>{player(i, 'celebrate')}</div>)}
@@ -107,7 +116,11 @@ function Chase({ cast, looks, beat }) {
 const TURNS = [0, 210, -75, 160, -200]      // where the dial stops for each number
 const COINS = Array.from({ length: 26 }, (_, i) => [((i * 73) % 100) - 50, -90 - ((i * 37) % 80), (i % 9) * 0.09])
 
+// The door, for each place: [frame, door, its edge].
+const DOORS = { cellar: ['#59636a', '#7b868c', '#59636a'], ship: ['#4a2e1c', '#8b5d37', '#e0bd62'], tomb: ['#a87a34', '#d9ae62', '#2f7f86'], cave: ['#4b4550', '#e0bd62', '#a3541f'] }
+
 function Crack({ cast, looks, beat }) {
+  const [frame, door, edge] = DOORS[cast.place] ?? DOORS.cellar
   const { runners, stay, code } = cast, open = beat >= 6, clicked = Math.min(beat, 4)
   const [first, ...rest] = runners
   const figure = (i, pose, style, className = '') => <div key={i} className={`absolute bottom-[3%] h-[min(44cqh,62cqw)] ${className}`} style={style}><Caricature look={looks[i]} pose={pose} className="h-full w-auto max-w-none" /></div>
@@ -117,14 +130,14 @@ function Crack({ cast, looks, beat }) {
       <div className="absolute inset-0" style={{ background: 'radial-gradient(circle at 50% 52%, rgba(246,210,122,.38), transparent 46cqmax)' }} />
       <svg viewBox="-170 -180 340 350" aria-hidden="true" className="absolute left-1/2 -translate-x-1/2 bottom-[13%] h-[min(62cqh,96cqw)] overflow-visible">
         <g {...ink} strokeWidth="5">
-          <path d="M-128,146h44v22h-44zM84,146h44v22h-44z" fill="#2c3338" /><rect x="-150" y="-150" width="300" height="300" rx="20" fill="#59636a" /><rect x="-124" y="-124" width="248" height="248" rx="10" fill="#15100c" />
+          <path d="M-128,146h44v22h-44zM84,146h44v22h-44z" fill="#2c3338" /><rect x="-150" y="-150" width="300" height="300" rx="20" fill={frame} /><rect x="-124" y="-124" width="248" height="248" rx="10" fill="#15100c" />
           <path d="M-118,40H118" stroke="#6d4326" strokeWidth="9" />
           {[-88, -52, -16].map((x) => [0, 1, 2, 3].map((k) => <ellipse key={`${x}${k}`} cx={x} cy={32 - k * 11} rx="17" ry="7" fill="#e0bd62" strokeWidth="2.4" />))}
           <g strokeWidth="1.6"><g transform="translate(64 -4) scale(2.4)"><Trophy /></g>{[-84, -28, 28, 84].map((x, i) => <g key={x} transform={`translate(${x} 82) scale(1.7)`}><Barrel state="whole" colour={COLOURS[i]} /></g>)}</g>
         </g>
         <g className="pub-door" style={{ transform: open ? 'scaleX(-0.32) skewY(-9deg)' : 'none' }}>
           <g {...ink} strokeWidth="5">
-            <rect x="-124" y="-124" width="248" height="248" rx="10" fill="#7b868c" /><rect x="-104" y="-104" width="208" height="208" rx="8" fill="none" stroke="#59636a" />
+            <rect x="-124" y="-124" width="248" height="248" rx="10" fill={door} /><rect x="-104" y="-104" width="208" height="208" rx="8" fill="none" stroke={edge} />
             {[-100, 100].map((x) => [-100, 100].map((y) => <circle key={`${x}${y}`} cx={x} cy={y} r="6" fill="#a9b3b8" strokeWidth="2.6" />))}
             <path d="M-6,-86l6,12l6,-12z" fill="#c4222e" strokeWidth="2.6" />
             <g style={{ transform: `rotate(${TURNS[Math.min(4, beat + 1)] ?? 0}deg)`, transition: 'transform .75s cubic-bezier(.5,0,.2,1)' }}>
@@ -151,7 +164,7 @@ function Crack({ cast, looks, beat }) {
 // `onDone` when it is over or somebody skips it.
 export default function Ending({ cast, players, avatars, onBeat, onDone }) {
   const [beat, setBeat] = useState(0)
-  const tell = useEffectEvent((n) => onBeat?.(cast.kind, n)), done = useEffectEvent(() => onDone())
+  const tell = useEffectEvent((n) => onBeat?.(cast.kind, n, cast.place)), done = useEffectEvent(() => onDone())
   useEffect(() => {
     const timers = cast.beats.map((ms, i) => setTimeout(() => { setBeat(i + 1); tell(i + 1) }, ms))
     timers.push(setTimeout(() => done(), cast.ms))
