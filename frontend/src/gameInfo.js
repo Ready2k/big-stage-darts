@@ -3,7 +3,7 @@
 
 import { startText } from './config/games.js'
 import { walkOnsFrom } from './config/walkons.js'
-import { cellarVerdict } from './pub/rules.js'
+import { verdictOf } from './pub/rules.js'
 
 const MODE = (game) => game?.mode ?? 'X01'
 
@@ -98,6 +98,10 @@ export function panelSub(game, p) {
     case 'The Cellar Job': return ''
     case 'Barrel Hunt': return s.out ? 'Out of beer' : `of ${s.all} left${s.rolls ? ', may roll one' : ''}`
     case 'Woolly Jumpers': return s.best ? `Best pen ${s.best}` : 'No sheep yet'
+    case 'Hot Potato': return s.out ? 'Mashed' : p.score === 1 ? 'Last life' : 'Lives left'
+    case 'Splat the Rat': return `${s.splats} ${s.splats === 1 ? 'rat' : 'rats'} splatted`
+    case 'Tug of War': return `${game.table.teams[s.team]}, steps pulled`
+    case 'Shove a Pint': return s.now ? `${s.now} on the mat now` : s.best ? `Best round ${s.best}` : 'Nothing on the mat'
     // Until there is an average to show.
     case 'X01': return game.handicap && !p.darts ? startText(p, game.double_out) : undefined
     default: return undefined
@@ -144,7 +148,7 @@ export function bullText(game) {
 
 // Why a finished match has no winning dart, or null when it does.
 export function howItEnded(game) {
-  if (game.pub) return cellarVerdict(game)?.[1] ?? ''
+  if (game.pub) return verdictOf(game)?.[1] ?? ''
   const nobody = `Nobody finished in ${game.darts_limit} darts each`
   if (game.drawn) return `${nobody}.`
   return { bull: `${nobody}. Nearest the bull won it.`, lowest: `${nobody}. The lowest score won it.` }[game.decided?.by] ?? null
@@ -167,6 +171,10 @@ export function winStats(game, p) {
     case 'The Cellar Job': return [darts]
     case 'Barrel Hunt': return [['Barrels left', dash(p.score)], darts]
     case 'Woolly Jumpers': return [['Points', dash(p.score)], ['Sheep penned', dash(p.state.penned)], ['Best pen', dash(p.state.best)], darts]
+    case 'Hot Potato': return [['Lives left', dash(p.score)], ['Times mashed', dash(p.state.burns)], darts]
+    case 'Splat the Rat': return [['Points', dash(p.score)], ['Rats splatted', dash(p.state.splats)], ['Best dart', dash(p.state.best)], darts]
+    case 'Tug of War': return [['Steps pulled', dash(p.score)], darts]
+    case 'Shove a Pint': return [['Points', dash(p.score)], ['Best round', dash(p.state.best)], darts]
     case 'X01': return [
       ['Average', dash(p.avg)],
       ...(game.handicap ? [['Started on', p.start]] : []),

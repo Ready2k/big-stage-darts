@@ -41,5 +41,9 @@ export const GAMES = [
     ['The Cellar Job', 'Crack the safe together. Trust nobody'],
     ['Barrel Hunt', 'Find their beer before they find yours'],
     ['Woolly Jumpers', 'Three darts, one fence, a field of sheep'],
+    ['Hot Potato', 'Pass it on before it goes bang'],
+    ['Splat the Rat', 'They run on after every dart'],
+    ['Tug of War', 'Two teams, one rope, lots of mud'],
+    ['Shove a Pint', 'On the mat, or over the edge'],
   ]],
 ]

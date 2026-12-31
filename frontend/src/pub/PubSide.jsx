@@ -5,6 +5,7 @@ import { API_URL } from '../config/api'
 import { Code, CouldBe, Landlord } from './Safe'
 import { Key, MyCellar } from './Barrels'
 import { FieldKey } from './Field'
+import MoreSide from './MoreSide'
 import { COLOURS } from './geometry'
 
 function ScoreCard({ game }) {
@@ -56,7 +57,7 @@ export default function PubSide({ game }) {
     case 'The Cellar Job': return (
       <>
         <Code code={t.code} found={t.found} length={t.length} over={!!t.outcome} />
-        <Landlord noise={t.noise} wakes={t.wakes} outcome={t.outcome} />
+        <Landlord table={t} />
         {!t.outcome && <div className="short:hidden"><p className="text-mute mb-1">It can still be:</p><CouldBe can={t.can} /></div>}
       </>
     )
@@ -66,6 +67,7 @@ export default function PubSide({ game }) {
         <Peek names={game.players.map((p, i) => ({ name: p.name, colour: COLOURS[i], p })).filter(({ p }) => !p.is_ai && !p.state.out && !game.phones.includes(p.name))} />
       </>
     )
-    default: return <><p className="heading">Round {Math.min(game.round, t.rounds)} of {t.rounds}</p><FieldKey pens={t.pens} /></>
+    case 'Woolly Jumpers': return <><p className="heading">Round {Math.min(game.round, t.rounds)} of {t.rounds}</p><FieldKey pens={t.pens} sheep={t.sheep} /></>
+    default: return <MoreSide game={game} />
   }
 }

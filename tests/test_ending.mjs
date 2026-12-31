@@ -22,7 +22,16 @@ check('only the inside man runs when he is caught', who(cellar({ outcome: 'woken
 const casts = ['Crazy Golf', 'Barrel Hunt', 'Woolly Jumpers'].map((mode) => endingOf(game(mode, { winner: 'Bob' })))
 check('the other games have a chase too', casts.map((c) => [c.kind, c.runners, c.words[1]]),
   [['dog', [0, 2, 1], 'Bob wins!'], ['barrels', [0, 2], 'Bob wins!'], ['sheep', [0, 2, 1], 'Bob wins!']])
-for (const cast of [...casts, cellar({ outcome: 'open', won_by: 'crew' }), cellar({ outcome: 'woken', won_by: 'landlord' })]) {
+for (const place of ['ship', 'tomb', 'cave']) {
+  const won = cellar({ outcome: 'open', won_by: 'crew', place }), lost = cellar({ outcome: 'woken', won_by: 'landlord', place })
+  check(`${place}: its own safe and its own guard`, [won.place, lost.place, !!endingCall('safe', 6, place), !!endingCall('landlord', 1, place), lost.words[0] !== cellar({ outcome: 'woken', won_by: 'landlord' }).words[0]], [place, place, true, true, true])
+}
+const teams = players.map((p, i) => ({ ...p, state: { team: i % 2 } }))
+const tug = endingOf(game('Tug of War', { players: teams, table: { won_by: 0, outcome: 0, team: 0, teams: 2, rope: 10, goal: 10 } }))
+check('the team that lost the rope runs from the mud', who(tug), ['mud', [1], [0, 2]])
+const newer = ['Hot Potato', 'Splat the Rat', 'Shove a Pint'].map((mode) => endingOf(game(mode, { winner: 'Bob' })))
+check('and the newer games', newer.map((c) => [c.kind, c.runners]), [['potato', [0, 2]], ['rats', [0, 2]], ['pints', [0, 2]]])
+for (const cast of [...casts, ...newer, tug, cellar({ outcome: 'open', won_by: 'crew' }), cellar({ outcome: 'woken', won_by: 'landlord' })]) {
   check(`${cast.kind}: somebody says something, and it ends after its last step`,
     [cast.beats.some((_, i) => endingCall(cast.kind, i + 1)), cast.ms > cast.beats.at(-1)], [true, true])
 }

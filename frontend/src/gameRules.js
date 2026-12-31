@@ -1,13 +1,13 @@
 // How each game is played, for the rules card (with `say` for the caller) and for
 // phones: { title, tagline, lines, say?, extra? }. It uses the live game, so round
 // counts and start scores are right.
-import { INSIDE_MAN, PITCH, WITH_PHONES, howTo, isPub } from './pub/rules.js'
+import { insideMan, PITCH, WITH_PHONES, howTo, isPub } from './pub/rules.js'
 
 export function rulesFor(game) {
   const mode = game?.mode ?? 'X01'
   if (isPub(mode)) {
     const extra = game.phones?.length > 0 && WITH_PHONES[mode]
-    return { title: mode, tagline: PITCH[mode], lines: howTo(game), extra: extra ? `${extra}${game.table.watch ? ` ${INSIDE_MAN}` : ''}` : undefined }
+    return { title: mode, tagline: PITCH[mode], lines: howTo(game), extra: extra ? `${extra}${game.table.watch ? ` ${insideMan(game)}` : ''}` : undefined }
   }
   const rounds = game?.rounds
   switch (mode) {

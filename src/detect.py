@@ -31,6 +31,7 @@ import games
 import history
 import line_tips
 import lineup
+import pub_games
 import still_board
 import venues
 from platform_speech import command as speech_command
@@ -55,9 +56,7 @@ GAME_CONFIG = {
     "lives":       None,     # Killer lives per player
     "killer_in":   "marks",  # Killer arming: "double" (Hard) | "marks" (Standard)
     "cups":        None,     # Crazy Golf: {player name: "bucket" | "pint" | "thimble"}
-    "reach":       None,     # Woolly Jumpers: numbers the sheepdog runs past, 11 | 6 | 0 (no dog)
-    "sleeper":     None,     # The Cellar Job: "heavy" | "snoring" | "light"
-    "inside":      None,     # The Cellar Job: whether somebody works for the landlord
+    **dict.fromkeys(pub_games.OPTIONS),     # the settings of the party games
     "legs_to_win": 3,
     "sets_to_win": 1,
     "debug":       False,    # record this match for debugging (video + telemetry)
@@ -84,7 +83,7 @@ def new_game(venue=None, limit=True, phones=(), **overrides):
             legs_to_win=GAME_CONFIG["legs_to_win"],
             sets_to_win=GAME_CONFIG["sets_to_win"],
             phones=phones,
-            **{k: GAME_CONFIG[k] for k in ("cups", "sleeper", "inside", "reach")},
+            **{k: GAME_CONFIG[k] for k in ("cups", *pub_games.OPTIONS)},
         )
         if alt is not None:
             GAME = alt

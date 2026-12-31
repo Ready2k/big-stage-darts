@@ -6,7 +6,7 @@ import { wearKit } from '../config/looks'
 import { post } from '../config/api'
 import { COACH_LOOK, COACH_NAME } from '../config/coach'
 import { load } from '../config/storage'
-import { cellarVerdict, pubWinners } from '../pub/rules'
+import { verdictOf, pubWinners } from '../pub/rules'
 import { cupKit, gameTitle, howItEnded, isCupTie, newWalkOns, rematchPayload, shortLabel, signed, winStats } from '../gameInfo'
 
 // The end of a match, in both views. `onHighlights` shows the best moments again,
@@ -15,7 +15,7 @@ export default function Winner({ game, avatarMap, onNavigate, onHighlights, onRe
   const [state, setState] = useState('idle')   // idle | busy | failed
   const index = game.players.findIndex((p) => p.name === game.winner)
   const player = game.players[index]
-  const verdict = cellarVerdict(game)
+  const verdict = verdictOf(game)
   if (!player && !game.drawn && !verdict) return null
   // Nobody wins a draw, so two of the players are on show.
   const happy = verdict ? pubWinners(game) : []
