@@ -12,6 +12,19 @@ player, the tour and the coach all work on a train.
   side for the broadcast show, also in the middle of a match. If your iPhone is locked
   upright, press **Big show**, and the button with a phone on it to go back.
 
+The first time, The Gaffer shows you how to throw: three darts, then a short match against Dave
+from next door. Only then does it ask your name. Press **Skip** if you know how it works. To see
+it again, press **Learn to throw again**, in Settings or, on an upright iPhone, under **Me**. The
+match with Dave counts for nothing.
+
+The menu is shorter than on the computer:
+
+| | |
+|---|---|
+| **Play** | Five well-known games, and the others under **More games** |
+| **Career** | The tour, the coach and your stats |
+| **Party** | The party games and, on an iPad or an iPhone's side, cups |
+
 It isn't in the App Store. You put it on your own iPhone or iPad from a Mac. The steps below say
 iPhone; an iPad works the same way.
 

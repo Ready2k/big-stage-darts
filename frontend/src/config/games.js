@@ -13,6 +13,9 @@ export const HOW_GOOD_DEFAULT = 'casual'
 // `level` is the double_out of the game itself.
 export const startText = (p, level) => `Starts on ${p.start}${level && !p.double_out ? ', any finish' : ''}`
 
+// What the app shows first; the rest is under More games.
+export const WELL_KNOWN = ['301', '501', 'Cricket', 'Around the Clock', 'Killer']
+
 // Every game on offer, grouped as the menus show it. Phones list the same ones;
 // src/party.py holds the rules a phone starts each of them with.
 export const GAMES = [

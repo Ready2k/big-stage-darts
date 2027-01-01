@@ -139,7 +139,7 @@ class PhonePages:
         self.last_start = party.last_start
         if not self.alone:
             return                  # the main screen has its own introductions
-        if game is None or coach.practising() or tour.tag():
+        if game is None or coach.practising() or tour.tag() or getattr(game, "warm_up", False):
             party.set_intro(None)
         elif rematch:
             party.set_intro("spin" if getattr(game, "mode", None) == "Killer" else None)

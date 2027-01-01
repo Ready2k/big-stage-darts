@@ -90,22 +90,42 @@ await main('game/end', {})
 await now((s) => !s.players)
 phone.show('phone')
 
-// The leg alone that the tour asks for first, up to its sixth dart.
-const { needs } = (await phone.ask('career')).data
-check('the tour starts', !(await phone.ask('career/play', { venue: null })).error)
+// Somebody's first game: no cards in the way, and nothing kept of it.
+phone.show('phone')
+const before = Object.keys(phone.files).length
+await main('game/new', { players: [{ name: 'You' }, { name: 'Dave Next Door', is_ai: true, ai_level: 17 }], mode: 'X01', start_score: 101,
+  double_out: false, legs_to_win: 1, sets_to_win: 1, warm_up: true })
+await now((s) => s.players?.[0].name === 'You' && s.dart_seq === 0)
+await nap(300)
+check('a first game starts without the rules card', phone.state.party.intro === null)
+for (const [x_mm, y_mm, seq] of [[0, 103, 0], [0, 134, 1], [0, 134, 2]]) await main('arcade/throw', { x_mm, y_mm, seq })
+check('Dave throws back', await now((s) => s.dart_seq >= 4))
+await now((s) => s.players[s.current].name === 'You' && s.arcade.pulled)
+await main('arcade/throw', { x_mm: 134 * Math.sin(Math.PI / 10), y_mm: 134 * Math.cos(Math.PI / 10), seq: phone.main.dart_seq })
+check('and any dart can win it', await now((s) => s.over && s.winner === 'You'))
+await nap(1200)
+check('nothing of it is saved', Object.keys(phone.files).length === before && (await main('history')).every((m) => m.winner !== 'You'))
+await main('game/end', {})
+await now((s) => !s.players)
+
+// The tour is open to somebody who hasn't thrown a dart.
+const tour = async () => (await phone.ask('career')).data
+const { average, needs, venues } = await tour()
+check('the road is open at once', needs === undefined && venues[0].open && venues[0].route[0].name === 'Dave Next Door')
+check('the tour starts', !(await phone.ask('career/play', { venue: 0 })).error)
 await phone.until((s) => s.game?.tour)
 for (let seq = 0; seq < 6; seq++) {
-  await phone.until((s) => s.game.dart_seq === seq && (s.game.turn.length || s.game.arcade.pulled))
-  await phone.ask('throw', { x_mm: 0, y_mm: 103, seq })
+  await phone.until((s) => s.game.current === 0 && (s.game.turn.length || s.game.arcade.pulled) && s.game.dart_seq >= seq)
+  await phone.ask('throw', { x_mm: 0, y_mm: 103, seq: phone.state.game.dart_seq })
+  await nap(150)
 }
-await phone.until((s) => s.game.dart_seq === 6)
 await nap(1200)
 check('darts are saved', Object.entries(phone.files).some(([name, text]) => name.startsWith('arcade/throws/') && text.includes('"x":')))
 
 const { files } = phone
 phone = await open(files)
 await phone.ask('join', { name: 'Sam' })
-check('and still count after a restart', (await phone.ask('career')).data.needs === needs - 6)
+check('and still count after a restart', (await tour()).average > average + 5)
 
 console.log(`\n${passed} passed, ${failed} failed`)
 process.exit(failed ? 1 : 0)

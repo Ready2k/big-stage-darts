@@ -38,18 +38,19 @@ function words(how, held, fell) {
 
 // `half` is how many mm from the bull to the edge of the board's drawing, and
 // `below` how many mm of room for a finger there is under it. `onThrow(x, y, seq)` resolves to whether the
-// dart counted. `onRelease(how)` hears 'clean', 'early' or 'late'. `wait` holds the hand back while something else is going on.
-export default function Oche({ game, look, half, below = 0, wait = false, onThrow, onRelease, onLand }) {
+// dart counted. `guide` (true or false) is for somebody's first darts: true says when to let go. `onRelease(how)` hears 'clean', 'early' or 'late'. `wait` holds the hand back while something else is going on.
+export default function Oche({ game, look, half, below = 0, wait = false, guide = null, onThrow, onRelease, onLand }) {
   const svg = useRef(null), hand = useRef(null), sight = useRef(null), ring = useRef(null), dart = useRef(null)
   const [flying, setFlying] = useState(null)       // { x, y, seq, from, tilt }: a dart on its way, or not scored yet
   const [learning, setLearning] = useState(() => load(KEY, 0) < LEARNING)
   const [told, setTold] = useState(null)           // { how, text }: how the last dart was let go
+  const [cue, setCue] = useState(null)             // with `guide`, what to do right now: 'hold' or 'now'
   const [keeping, setKeeping] = useState(false)    // aimed off the board, so letting go throws nothing
   if (flying && game.dart_seq !== flying.seq) setFlying(null)
   const ready = canThrow(game) && !wait && !flying
   const hot = !game.pub && !game.practice && isHot(game, game.current)
   const live = useRef(null)
-  if (live.current == null) live.current = { aim: [30, half * 0.45], at: [30, half * 0.45], since: null, away: 1, out: null, seen: false, off: false, let: null }
+  if (live.current == null) live.current = { aim: [30, half * 0.45], at: [30, half * 0.45], since: null, away: 1, out: null, seen: false, off: false, let: null, cue: null }
 
   const level = handLevel()
   const heldFor = (now) => (live.current.since == null ? null : (now - live.current.since) / 1000)
@@ -85,6 +86,8 @@ export default function Oche({ game, look, half, below = 0, wait = false, onThro
     sight.current.setAttribute('transform', left ? `translate(${left.x} ${left.y})` : `translate(${x} ${y})`)
     for (const c of ring.current.children) c.setAttribute('r', left ? left.r : ringAt(held, level))
     const how = left ? left.how : held == null ? null : release(held, level)
+    const due = !guide || left || held == null ? null : how === 'clean' ? 'now' : 'hold'
+    if (due !== s.cue) { s.cue = due; setCue(due) }
     sight.current.style.opacity = s.off && !left ? 0.35 : 1
     sight.current.style.color = left ? COLOURS[how] : isTiring(held) ? '#ff6b5e' : how === 'clean' && !s.off ? COLOURS.clean : '#fff'
   })
@@ -184,7 +187,8 @@ export default function Oche({ game, look, half, below = 0, wait = false, onThro
   }, [flying])
 
   const line = keeping ? { text: 'Let go to keep the dart', size: 22 } : told ? { text: told.text, colour: COLOURS[told.how], size: 22 }
-    : ready && learning ? { text: below || TOUCH ? 'Hold below your aim. Let go on green.' : 'Hold, and let go when the ring is green.', size: 18 } : null
+    : cue && ready ? { text: cue === 'now' ? 'Let go!' : 'Keep holding…', colour: cue === 'now' ? COLOURS.clean : undefined, size: 26 }
+    : ready && learning && guide == null ? { text: below || TOUCH ? 'Hold below your aim. Let go on green.' : 'Hold, and let go when the ring is green.', size: 18 } : null
 
   return (
     <svg ref={svg} viewBox={`${-half} ${-half} ${2 * half} ${2 * half + below}`} role="application" data-ready={ready}

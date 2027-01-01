@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Caricature from '../art/Caricature'
+import Segmented from '../components/Segmented'
 import { AVATARS, NEMESIS_NAME, draftOf, getAvatar, withGuests } from '../config/avatars'
 import { TOUR_AVATARS } from '../config/tour'
 import Join from './Join'
@@ -17,7 +18,10 @@ import Unlocked from '../pub/Unlocked'
 import { useMoment } from './useMoment'
 import { usePhone } from './usePhone'
 
-const TABS = ['Game', 'Tour', 'Coach', 'Stats', 'My player']
+const TABS = [['Game', 'Game'], ['Tour', 'Tour'], ['Coach', 'Coach'], ['Stats', 'Stats'], ['My player', 'My player']]
+// On its own, in the app, a phone has the same three places as the big screen.
+const PLACES = [['Game', 'Play'], ['Tour', 'Career'], ['Party', 'Party'], ['My player', 'Me']]
+const CAREER = [['Tour', 'Tour'], ['Coach', 'Coach'], ['Stats', 'Stats']]
 const SHOUTS = { 180: ['180!', 'proud'], bust: ['Bust!', 'wince'], leg: ['Game shot!', 'celebrate'], set: ['Game shot, and the set!', 'celebrate'], win: ['Game shot!', 'celebrate'],
   bull: ['Nearest wins!', 'celebrate'], lowest: ['Lowest wins!', 'celebrate'],
   pubOver: ['That’s the game!', 'celebrate'], ace: ['Hole in one!', 'celebrate'], dog: ['You woke the dog!', 'wince'], woken: ['Who’s down there?', 'wince'],
@@ -61,7 +65,7 @@ export default function PhoneApp({ useLink = usePhone, Welcome = Join, onShow })
   const stage = !game ? 'lobby' : game.practice ? 'practice' : game.over && !winning ? 'result'
     : state.party.intro ? 'intro' : 'match'
   const [seenStage, setSeenStage] = useState(stage)
-  if (stage !== seenStage) { setSeenStage(stage); setTab(seenStage === 'practice' && stage === 'lobby' ? 'Coach' : 'Game') }
+  if (stage !== seenStage) { setSeenStage(stage); setTab(seenStage === 'practice' && stage === 'lobby' ? 'Coach' : tab === 'Party' ? 'Party' : 'Game') }
 
   const name = session?.name
   const nameless = !!state && !state.characters[name]
@@ -92,22 +96,26 @@ export default function PhoneApp({ useLink = usePhone, Welcome = Join, onShow })
     mayStart: party.rules.start === 'anyone' || !!me?.host,
     mayControl: !!me?.host || !!game?.players.some((p) => p.name === name),
   }
+  const tabs = party.alone ? PLACES : TABS
+  const onCareer = party.alone && CAREER.some(([id]) => id === tab)
+  const isOn = (t) => t === tab || (onCareer && t === 'Tour')
   const Stage = { lobby: PhoneLobby, practice: PhonePractice, intro: PhoneIntro, match: PhoneMatch, result: PhoneResult }[stage]
 
   return (
     <div className="h-dvh flex flex-col max-w-xl mx-auto">
       {!online && <p role="alert" className="bg-treble text-white font-semibold text-center px-4 py-2">Lost the game. Trying again…</p>}
       <main key={tab + stage} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pt-5 pb-4 flex flex-col">
-        {tab === 'Game' && <Stage {...shared} onTour={() => setTab('Tour')} />}
+        {onCareer && <Segmented label="Career" value={tab} onChange={setTab} options={CAREER} className="mb-4 shrink-0" />}
+        {(tab === 'Game' || tab === 'Party') && <Stage {...shared} kind={party.alone ? (tab === 'Party' ? 'party' : 'darts') : undefined} onTour={() => setTab('Tour')} />}
         {tab === 'Tour' && <PhoneTour {...shared} onGo={() => setTab('Game')} />}
         {tab === 'Coach' && <PhoneCoach {...shared} onGo={() => setTab('Game')} />}
         {tab === 'Stats' && <PhoneStats {...shared} />}
         {tab === 'My player' && <PhonePlayer {...shared} onLeave={() => { ask('leave', {}); setSession(null) }} />}
       </main>
-      <nav aria-label="Phone menu" className="grid grid-cols-[repeat(4,1fr)_auto] gap-1 bg-pit px-2 pt-2 pb-[max(0.6rem,env(safe-area-inset-bottom))]">
-        {TABS.map((t) => (
-          <button key={t} type="button" onClick={() => setTab(t)} aria-current={t === tab ? 'page' : undefined}
-            className={`min-h-12 px-2 rounded-md font-semibold ${t === tab ? 'bg-sisal text-ink' : 'text-sisal'}`}>{t}</button>
+      <nav aria-label="Phone menu" className={`grid ${party.alone ? 'grid-cols-4' : 'grid-cols-[repeat(4,1fr)_auto]'} gap-1 bg-pit px-2 pt-2 pb-[max(0.6rem,env(safe-area-inset-bottom))]`}>
+        {tabs.map(([t, label]) => (
+          <button key={t} type="button" onClick={() => setTab(t)} aria-current={isOn(t) ? 'page' : undefined}
+            className={`min-h-12 px-2 rounded-md font-semibold ${isOn(t) ? 'bg-sisal text-ink' : 'text-sisal'}`}>{label}</button>
         ))}
       </nav>
       {moment?.kind === 'unlocked' ? <Unlocked moment={moment} me={name} onSkip={skip} />

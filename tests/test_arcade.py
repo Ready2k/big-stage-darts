@@ -151,8 +151,30 @@ real = [n for n in os.listdir(HOME) if n != "arcade"]
 check("every dart is kept, in arcade", len(os.listdir("throws")) >= 1)
 check(f"nothing was written next to it {real}", not set(real) - {"phone_players.json"})
 
+# ── somebody's first game, and their tour ──
+import throws
+import tour
+kept = len(throws.load_all())
+new([{"name": "You"}, {"name": "Dave Next Door", "is_ai": True, "ai_level": 17}], start_score=101, double_out=False, warm_up=True)
+throw(0, 103, 0)
+throws.save(detect.GAME)
+check("a warm-up's darts aren't kept", len(detect.GAME.throws) == 1 and len(throws.load_all()) == kept)
+check("the main screen can ask for one", main.post("/api/game/new", json={"players": ["You"], "warm_up": True}).status_code == 200 and detect.GAME.warm_up)
+check("and the next game is an ordinary one", main.post("/api/game/new", json={"players": ["You"]}).status_code == 200 and not detect.GAME.warm_up)
+v = tour.view("Newcomer")
+check("the tour is open without a dart", "needs" not in v and v["venues"][0]["open"] and v["average"] == tour.NEWCOMER)
+check("and doesn't claim to know them", "average" not in v["text"])
+tour.play("Newcomer", 0)
+check("against somebody they can beat", detect.GAME.players[1].name == "Dave Next Door" and detect.GAME.players[1].ai_level < tour.NEWCOMER)
+real = tour.form
+tour.form = lambda name, records=None: (90.0, 30)
+check("their own darts count as they come", tour.standing("Newcomer") == ((90 + tour.NEWCOMER) / 2, tour.ENOUGH_DARTS))
+tour.form = real
+detect.end_game()
+
 # ── and without it ──
 arcade.ON = False
+check("a real board's tour still asks for a leg first", tour.view("Stranger")["needs"] == tour.ENOUGH_DARTS)
 new(PAIR)
 check("outside arcade mode nothing can be thrown", throw(0, 103, 0) == 409 and phone_throw(token["Sam"], 0) == 409)
 check("nor is the computer hurried", not hurry() and not ai.is_brisk(detect.GAME))
