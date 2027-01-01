@@ -35,7 +35,7 @@ export function useThrowAnimation() {
     timerRefs.current.push(t)
   }, [clearTimers, flushScored])
 
-  const triggerThrow = useCallback(({ dartResult, event = null, landed = false, onScored }) => {
+  const triggerThrow = useCallback(({ dartResult, event = null, landed = false, quick = false, onScored }) => {
     flushScored();          // commit the previous dart if it hasn't scored yet
     clearTimers();
     setCurrentDart(dartResult);
@@ -49,7 +49,7 @@ export function useThrowAnimation() {
       return;
     }
 
-    const mult = (event?.replay?.slowMotion) ? (event.replay.multiplier || TIMING.SLOW_MO_MULTIPLIER) : 1;
+    const mult = (event?.replay?.slowMotion) ? (event.replay.multiplier || TIMING.SLOW_MO_MULTIPLIER) : quick ? TIMING.QUICK : 1;
     if (event?.replay?.slowMotion) {
       setAnimState(ThrowState.REPLAYING);
     }

@@ -16,6 +16,7 @@ export const TIMING = {
   AIM_DURATION: 400,        // Time spent in aiming pose
   THROW_DURATION: 150,      // Time for follow-through release pose
   FLIGHT_DURATION: 350,     // Time dart is flying (CSS animation duration)
+  QUICK: 0.75,              // the computer's darts in arcade mode, where they come faster (src/ai.py)
   IMPACT_DELAY: 150,        // Time to wait after impact before scoring/resetting
   
   // Demo Mode Constants

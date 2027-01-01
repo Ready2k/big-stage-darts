@@ -136,6 +136,7 @@ function App() {
           dartResult: newDart,
           mode: 'detected',
           landed: isOwn(newDart.pos),
+          quick: !!flight.game.arcade && !flight.game.pub,
           // Also called when the next dart or a change of player cuts the flight
           // short, so the call belongs here and not to the animation's last step.
           onScored: () => {
