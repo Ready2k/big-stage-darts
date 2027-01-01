@@ -197,10 +197,11 @@ ask("start", token=sam)
 check("a barrel can be hidden", any(ask("do", {"do": "barrel", "barrel": 0, "n": n}, alex).status_code == 200 for n in (20, 6, 3, 11)))
 detect.end_game()
 check("no secrets in other games", ask("secret", token=sam, method="GET").json() == {})
-ask("setup", {"mode": "Crazy Golf", "holes": 3, "course": "pub", "cups": {"Sam": "bucket", "Kim": "bath"}}, sam)
+ask("setup", {"mode": "Crazy Golf", "holes": 3, "cups": {"Sam": "bucket", "Kim": "bath"}}, sam)
 ask("start", token=sam)
 check("golf has the holes and cups", detect.GAME.rounds == 3 and [p.state["cup"] for p in detect.GAME.players] == ["bucket", "pint", "pint"])
-check("someone who waits moves the dog", ask("do", {"do": "dog", "x": 0, "y": -20}, alex).status_code == 200
+spots = [(0, -20), (0, 120), (0, -120), (120, 0), (-120, 0)]     # the hole is drawn at random, and something may lie there
+check("someone who waits moves the dog", any(ask("do", {"do": "dog", "x": x, "y": y}, alex).status_code == 200 for x, y in spots)
       and ask("do", {"do": "dog", "x": 0, "y": -30}, sam).status_code == 409)
 detect.end_game()
 check("the sheepdog has no such reach", ask("setup", {"reach": 12}, sam).status_code == 400)
