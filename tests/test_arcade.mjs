@@ -1,7 +1,8 @@
 // Arcade mode's hand: thrown badly it must miss, thrown well it must pay.
 // Run: node tests/test_arcade.mjs
 import { HANDS, canThrow, fingerAim, isTiring, land, offBoard, release, ringAt, swayAt } from '../frontend/src/arcade/aim.js'
-import { bedAt } from '../frontend/src/boardMm.js'
+import { START, TRIES, hint, lesson, verdict } from '../frontend/src/arcade/first.js'
+import { bedAt, spotOf } from '../frontend/src/boardMm.js'
 
 let failed = 0
 const check = (name, ok) => { console.log(`  ${ok ? 'OK ' : 'FAIL'} ${name}`); if (!ok) failed++ }
@@ -65,6 +66,29 @@ check('your turn', canThrow(game))
 check('not in a real match', !canThrow({ ...game, arcade: undefined }))
 check('not before the darts are out', !canThrow({ ...game, arcade: { pulled: false } }) && canThrow({ ...game, arcade: { pulled: false }, turn: [{}] }))
 check('not for the computer, when it’s over, paused or being settled', ![{ players: [{ is_ai: true }] }, { over: true }, { paused: true }, { asking: true }].some((g) => canThrow({ ...game, ...g })))
+
+// ── The first game ──
+check('the lesson always gets to its end', lesson(true).every((_, step) => ['T20', '20', '3', 'Bull', 'Miss'].every((bed) => ['clean', 'early', 'late'].every((how) => verdict(step, bed, how, TRIES).ok))))
+check('a board hit is enough for the first dart, and green for the second', verdict(0, '7', 'early', 1).ok && !verdict(0, 'Miss', 'clean', 1).ok && verdict(1, '7', 'clean', 1).ok && !verdict(1, '20', 'early', 1).ok)
+check('what it says to hit never takes too much', Array.from({ length: START }, (_, i) => i + 1).every((left) => hint(left).n <= left))
+// Somebody new, on Easy: 20 mm beside what they aim at, and a quarter of a second off the green.
+function firstGame() {
+  for (let left = START, visits = 1; ; visits++) {
+    const from = left
+    for (let dart = 0; dart < 3; dart++) {
+      const { n } = hint(left), [x, y] = spotOf(n === 25 ? 'DBull' : String(n))
+      const at = land([x + 20 * gauss(), -y + 20 * gauss()], Math.max(0.1, CLOSED + 0.25 * gauss()), 'steady', random)
+      const bed = bedAt(at[0], -at[1])
+      const points = bed === 'Miss' ? 0 : bed === 'DBull' ? 50 : bed === 'Bull' ? 25 : Number(bed.replace(/\D/g, '')) * ({ T: 3, D: 2 }[bed[0]] ?? 1)
+      left -= points
+      if (!left) return visits
+      if (left < 0) { left = from; break }
+    }
+  }
+}
+const games = Array.from({ length: 4000 }, firstGame).sort((a, b) => a - b)
+console.log(`  a first game takes ${games[2000]} turns, and one in ten takes more than ${games[3600]}`)
+check('a first game is over in a few turns', games[2000] <= 6)
 
 console.log(failed ? `${failed} failed` : 'All passed.')
 process.exit(failed ? 1 : 0)

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import Avatar from '../components/Avatar'
 import Segmented from '../components/Segmented'
-import { GAMES, HOW_GOOD, HOW_GOOD_DEFAULT, LENGTHS, SETS, startText, X01 } from '../config/games'
+import { GAMES, HOW_GOOD, HOW_GOOD_DEFAULT, LENGTHS, SETS, startText, WELL_KNOWN, X01 } from '../config/games'
 import { NEMESIS_NAME } from '../config/avatars'
 import { VENUES } from '../config/venues'
 import { CUPS, DOGS, HOLES, PITCH, SLEEPERS, isPub } from '../pub/rules'
@@ -46,9 +46,17 @@ function Chip({ on, avatar, onClick, children }) {
   )
 }
 
-export default function PhoneLobby({ ask, name, party, avatars, mayStart, onShow }) {
+export default function PhoneLobby({ ask, name, party, avatars, mayStart, onShow, kind }) {
   const { busy, error, send } = useAsk(ask)
   const { setup, people } = party
+  // `kind` ('darts' or 'party') is a page with only those games, in the app.
+  const astray = !!kind && mayStart && isPub(setup.mode) !== (kind === 'party')
+  useEffect(() => { if (astray) ask('setup', { mode: kind === 'party' ? 'Crazy Golf' : '301' }) }, [ask, astray, kind])
+  const [more, setMore] = useState(false)
+  const unusual = more || !WELL_KNOWN.includes(setup.mode)
+  const games = GAMES.flatMap(([, list]) => list).filter(([id]) => !kind || isPub(id) === (kind === 'party'))
+  const shown = kind !== 'darts' ? games : WELL_KNOWN.map((id) => games.find(([g]) => g === id))
+    .concat(unusual ? games.filter(([id]) => !WELL_KNOWN.includes(id)) : [])
   if (!mayStart) {
     return (
       <div className="m-auto flex flex-col items-center gap-4 text-center">
@@ -98,13 +106,17 @@ export default function PhoneLobby({ ask, name, party, avatars, mayStart, onShow
       <section className="flex flex-col gap-2.5">
         <h2 className="heading">Pick a game</h2>
         <div className="grid grid-cols-2 gap-2">
-          {GAMES.flatMap(([, games]) => games).map(([id, about]) => (
+          {shown.map(([id, about]) => (
             <button key={id} type="button" onClick={() => change({ mode: id })} aria-pressed={setup.mode === id}
               className={`text-left min-h-[72px] px-3 py-2 rounded-md border ${setup.mode === id ? 'bg-sisal border-sisal text-ink' : 'border-line'}`}>
               <span className="block font-score font-bold text-2xl leading-tight">{id}</span>
               <span className="block text-[15px] leading-tight">{about}</span>
             </button>
           ))}
+          {kind === 'darts' && (
+            <button type="button" aria-expanded={unusual} className="btn min-h-[72px]"
+              onClick={() => { setMore(!unusual); if (unusual && !WELL_KNOWN.includes(setup.mode)) change({ mode: '301' }) }}>{unusual ? 'Fewer games' : 'More games'}</button>
+          )}
         </div>
       </section>
 

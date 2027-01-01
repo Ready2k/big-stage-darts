@@ -142,7 +142,7 @@ async def _watch_game():
             over_now = state.get("over", False)
             if over_now and not game_was_over:
                 # A drill is not a match, and the pub games are only for fun.
-                if detect.GAME and not coach.practising() and not getattr(detect.GAME, "pub", False):
+                if detect.GAME and not coach.practising() and not getattr(detect.GAME, "pub", False) and not getattr(detect.GAME, "warm_up", False):
                     print("Game is over, saving match history...")
                     history.save_match(detect.GAME)
                     # Nemesis: ramp its difficulty when it beats the humans.
@@ -402,7 +402,7 @@ def get_game():
 async def new_game(request: Request):
     """Start a new game. Body: players[] (names, or {name, is_ai, ai_level}, and for a head start in X01
     `start` and `double_out`; see /api/handicap), start_score, double_in, double_out, legs_to_win, sets_to_win,
-    venue (see venues.py)."""
+    venue (see venues.py), warm_up (true for a game that counts for nothing)."""
     cfg = await request.json()
     players_raw = cfg.get("players")
     players = []
@@ -435,6 +435,7 @@ async def new_game(request: Request):
         sets_to_win=cfg.get("sets_to_win"),
         debug=bool(cfg.get("debug", False)),
         venue=cfg.get("venue"),
+        warm_up=cfg.get("warm_up") is True,
     )
     return detect.game_state()
 

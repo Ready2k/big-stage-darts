@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { HAND_NAMES, handLevel, setHandLevel } from '../arcade/aim'
+import { learnAgain } from '../arcade/first'
 import ArtStylePicker from '../components/ArtStylePicker'
 import CameraDialog from '../components/CameraDialog'
 import Segmented from '../components/Segmented'
@@ -81,7 +82,7 @@ function Scoring({ config, onSave }) {
   )
 }
 
-function Arcade() {
+function Arcade({ busy }) {
   const [hand, setHand] = useState(handLevel)
   return (
     <Section title="Arcade mode">
@@ -89,6 +90,7 @@ function Arcade() {
         <Segmented label="Throwing" value={hand} options={HAND_NAMES} onChange={(level) => { setHand(level); setHandLevel(level) }} />
       </Row>
       <p className="text-mute">{IN_APP ? 'Hold a finger below your aim' : 'Move to aim, hold the button or the space bar'}, and let go when the ring is green. Too early goes high, too late drops. Move off the board to keep the dart.</p>
+      {IN_APP && <button type="button" className="btn self-start" disabled={busy} onClick={learnAgain}>Learn to throw again</button>}
       {!IN_APP && <p className="text-mute">Results, stats, cups and the tour are kept apart from your real ones. To play on the real board, stop the server and start it again without demo mode.</p>}
     </Section>
   )
@@ -157,7 +159,7 @@ export default function SettingsScreen({ config, onSaveConfig, hasLiveGame, broa
       </Section>
 
       <div className="flex flex-col gap-5">
-      {config.source === 'arcade' ? <Arcade /> : <Scoring config={config} onSave={onSaveConfig} />}
+      {config.source === 'arcade' ? <Arcade busy={hasLiveGame} /> : <Scoring config={config} onSave={onSaveConfig} />}
 
       {VERSION && <p className="text-mute">Version {VERSION}</p>}
 

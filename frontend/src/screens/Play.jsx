@@ -4,7 +4,7 @@ import AvatarPicker from '../components/AvatarPicker'
 import Segmented from '../components/Segmented'
 import { IN_APP, post } from '../config/api'
 import { load, store } from '../config/storage'
-import { GAMES, HOW_GOOD, HOW_GOOD_DEFAULT, LENGTHS, SETS, startText, X01 } from '../config/games'
+import { GAMES, HOW_GOOD, HOW_GOOD_DEFAULT, LENGTHS, SETS, startText, WELL_KNOWN, X01 } from '../config/games'
 import { DEFAULT_VENUE, VENUES } from '../config/venues'
 import PartyMenu from '../pub/PartyMenu'
 import { CUPS, DOGS, HOLES, PITCH, SLEEPERS, isPub } from '../pub/rules'
@@ -48,15 +48,32 @@ async function headStarts({ game, players, doubleOut, checkIn }) {
 function Rule({ label, children }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 side:flex-nowrap side:gap-x-2">
-      <span className="w-24 side:w-15 side:text-sm text-mute">{label}</span>
+      <span className="w-24 side:w-15 side:text-sm side:whitespace-nowrap text-mute">{label}</span>
       <div className="flex-1 basis-56 side:min-w-0 side:text-sm side:[&>div]:flex-nowrap side:[&_button]:min-w-0 side:[&_button]:min-h-10 side:[&_button]:px-0.5 side:[&_button]:text-[0.8125rem]">{children}</div>
     </div>
   )
 }
 
-export default function Play({ config, onStarted, onPhones }) {
+const DARTS = GAMES.filter(([, items]) => !isPub(items[0][0]))
+const ALL = DARTS.flatMap(([, items]) => items)
+// The app's list: a few games most people have heard of, and the others when asked for.
+const shortList = (more) => [
+  ['', WELL_KNOWN.map((id) => ALL.find(([g]) => g === id))],
+  ...(more ? [['More games', ALL.filter(([id]) => !WELL_KNOWN.includes(id))]] : []),
+]
+
+// The last setup, with a game of this `kind`.
+function lastSetup(kind) {
+  const setup = { ...DEFAULTS, ...load('lastSetup', {}) }
+  if (!kind || isPub(setup.game) === (kind === 'party')) return setup
+  return { ...setup, game: kind === 'party' ? 'Crazy Golf' : '301' }
+}
+
+// `kind`: 'darts' or 'party' for a page with only those games. Without it, both, with a switch.
+export default function Play({ config, kind, onStarted, onPhones }) {
   // Starts from the last game set up on this device.
-  const [setup, setSetup] = useState(() => ({ ...DEFAULTS, ...load('lastSetup', {}) }))
+  const [setup, setSetup] = useState(() => lastSetup(kind))
+  const [more, setMore] = useState(!WELL_KNOWN.includes(setup.game))
   const [menu, setMenu] = useState(isPub(setup.game) ? 'party' : 'darts')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -136,16 +153,16 @@ export default function Play({ config, onStarted, onPhones }) {
     <div className="flex-1 flex flex-wrap-reverse lg:flex-nowrap gap-8 side:gap-4">
       <section className="flex-[999_1_35rem] side:flex-[0_0_16rem] min-w-0 flex flex-col gap-4 short:gap-2 side:gap-1.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="title side:hidden">Tonight’s games</h1>
-          <Segmented label="Kind of game" value={menu} onChange={setMenu} options={[['darts', 'Darts'], ['party', 'Party games']]} className="w-52 mr-auto side:w-full" />
+          <h1 className="title side:hidden">{kind === 'party' ? 'Party games' : 'Tonight’s games'}</h1>
+          {!kind && <Segmented label="Kind of game" value={menu} onChange={setMenu} options={[['darts', 'Darts'], ['party', 'Party games']]} className="w-52 mr-auto side:w-full" />}
           {!IN_APP && <button type="button" className="btn" onClick={async () => setNoPhones(!await onPhones())}><Smartphone className="w-4 h-4" /> Play with phones</button>}
         </div>
         {noPhones && <p role="alert" className="font-semibold">Phones can’t connect right now. Restart the server, then try again.</p>}
-        {menu === 'party' ? <PartyMenu game={game} onPick={pickGame} /> : GAMES.filter(([, items]) => !isPub(items[0][0])).map(([section, items]) => (
+        {menu === 'party' ? <PartyMenu game={game} onPick={pickGame} /> : (kind ? shortList(more) : DARTS).map(([section, items]) => (
           <div key={section} className="flex flex-col gap-2.5 short:gap-1.5 side:gap-1"
             style={{ flexGrow: Math.ceil(items.length / 3), maxHeight: `${4 + 9 * Math.ceil(items.length / 3)}rem` }}>
-            <h2 className="text-lg font-semibold text-mute border-b-2 border-dashed border-line pb-1.5 side:text-sm side:border-0 side:pb-0 side:leading-tight">{section}</h2>
-            <div className="flex-1 grid auto-rows-fr grid-cols-[repeat(auto-fill,minmax(min(13.125rem,100%),1fr))] lg:grid-cols-3 gap-2 short:gap-1.5">
+            <h2 hidden={!section} className="text-lg font-semibold text-mute border-b-2 border-dashed border-line pb-1.5 side:text-sm side:border-0 side:pb-0 side:leading-tight">{section}</h2>
+            <div className={`flex-1 grid auto-rows-fr grid-cols-[repeat(auto-fill,minmax(min(13.125rem,100%),1fr))] lg:grid-cols-3 gap-2 short:gap-1.5 ${kind && !more ? 'side:grid-cols-1!' : ''}`}>
               {items.map(([id, desc]) => (
                 <button key={id} type="button" onClick={() => pickGame(id)} aria-pressed={game === id}
                   className={`text-left min-h-[4.75rem] short:min-h-0 px-3.5 py-2.5 short:py-1 side:px-2 side:min-h-11 rounded-md border transition-colors ${
@@ -157,6 +174,11 @@ export default function Play({ config, onStarted, onPhones }) {
             </div>
           </div>
         ))}
+        {kind === 'darts' && (
+          <button type="button" className="btn self-start side:self-stretch" aria-expanded={more} onClick={() => { setMore(!more); if (more && !WELL_KNOWN.includes(game)) pickGame('301') }}>
+            {more ? 'Fewer games' : 'More games'}
+          </button>
+        )}
       </section>
 
       <section aria-label="Players and rules"
@@ -181,7 +203,7 @@ export default function Play({ config, onStarted, onPhones }) {
                 <select value={p.is_ai ? p.ai_level : 'Human'} aria-label={`Who plays as ${p.name}`}
                   onChange={(e) => setPlayer(i, e.target.value === 'Human'
                     ? { is_ai: false } : { is_ai: true, ai_level: e.target.value })}
-                  className="field flex-[1_1_7.5rem] side:flex-[1_1_3.5rem] side:min-w-0 side:px-1">
+                  className="field flex-[1_1_7.5rem] side:flex-[1_1_3.5rem] side:min-w-0 side:px-1 side:text-sm">
                   <option value="Human">Human</option>
                   <option value="Beginner">AI, Beginner</option>
                   <option value="Semi Pro">AI, Semi Pro</option>

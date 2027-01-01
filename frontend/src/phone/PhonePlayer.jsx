@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Pencil, Shuffle } from 'lucide-react'
 import { HAND_NAMES, handLevel, setHandLevel } from '../arcade/aim'
+import { learnAgain } from '../arcade/first'
 import Caricature from '../art/Caricature'
 import Avatar from '../components/Avatar'
 import PersonaEditor from '../components/PersonaEditor'
@@ -11,7 +12,7 @@ import { useAsk } from './useAsk'
 
 const presets = AVATARS.filter((a) => !a.isNemesis)
 
-export default function PhonePlayer({ ask, name, party, avatars, onLeave }) {
+export default function PhonePlayer({ ask, name, party, game, avatars, onLeave }) {
   const [hand, setHand] = useState(handLevel)
   const { busy, error, send } = useAsk(ask)
   const [editing, setEditing] = useState(false)
@@ -34,6 +35,7 @@ export default function PhonePlayer({ ask, name, party, avatars, onLeave }) {
         <section>
           <h2 className="heading mb-2">How hard is throwing?</h2>
           <Segmented label="How hard is throwing?" value={hand} options={HAND_NAMES} onChange={(level) => { setHand(level); setHandLevel(level) }} />
+          {party.alone && <button type="button" className="btn w-full mt-2" disabled={!!game && !game.over} onClick={learnAgain}>Learn to throw again</button>}
         </section>
       )}
       <section>

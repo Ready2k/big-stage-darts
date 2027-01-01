@@ -632,7 +632,8 @@ Every match is 501, finishing on a double. You get more points the further you g
 lost night earns some. Points never go down, so you always get there in the end.
 
 - **The first time**, The Gaffer has to see you throw. If you haven't played enough 501 yet,
-  you throw a leg on your own first.
+  you throw a leg on your own first. Not in arcade mode: there the tour is open at once, and the
+  opponents adjust as you throw.
 - **Your opponents** are chosen from your own average, so the tour is as hard for a beginner as
   for a good player. They settle on your first night out and stay put after that: get better and
   you start to beat them. Win the world final and they come back as good as you have become.

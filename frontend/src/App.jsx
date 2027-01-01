@@ -1,3 +1,4 @@
+import { Settings } from 'lucide-react'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { isOwn } from './arcade/aim'
 import { useGame } from './hooks/useGame'
@@ -11,6 +12,7 @@ import { withGuests } from './config/avatars'
 import { load, store } from './config/storage'
 import { TOUR_AVATARS } from './config/tour'
 import { gearFor } from './config/gear'
+import Segmented from './components/Segmented'
 import GearToast from './components/GearToast'
 import JibeBubble from './components/JibeBubble'
 import ReviewDialog from './components/ReviewDialog'
@@ -33,6 +35,17 @@ import Upright from './components/Upright'
 import icon from './assets/icon-small.svg'
 
 const NAV = [['play', 'Play'], ['tour', 'Tour'], ['cups', 'Cups'], ['stats', 'Stats'], ['coach', 'Coach'], ['settings', 'Settings']]
+
+// The app has three places to go, with what belongs together under one of them.
+const PLACES = [
+  ['play', 'Play', [['play', 'Games']]],
+  ['tour', 'Career', [['tour', 'Tour'], ['coach', 'Coach'], ['stats', 'Stats']]],
+  ['party', 'Party', [['party', 'Party games'], ['cups', 'Cup']]],
+]
+const placeOf = (screen) => PLACES.find(([, , pages]) => pages.some(([id]) => id === screen))
+
+// The person who played here last, so that their career opens without asking whose it is.
+const lastPlayer = () => (IN_APP ? load('lastSetup', null)?.players?.find((p) => !p.is_ai)?.name.trim() || null : null)
 
 const hasGame = (g) => g && g.running !== false && Array.isArray(g.players)
 
@@ -224,17 +237,19 @@ function App({ openOn = 'play' }) {
     if (res?.ok) setScreen('lobby')
     return !!res?.ok
   }
-  const [practising, setPractising] = useState(null)   // whose session the Coach screen shows
-  const [touring, setTouring] = useState(null)         // and whose career the Tour screen shows
+  const [practising, setPractising] = useState(lastPlayer)   // whose session the Coach screen shows
+  const [touring, setTouring] = useState(lastPlayer)         // and whose career the Tour screen shows
   const onPractice = live && !!uiGame?.practice
   const leaveMatch = (to) => {
     if (to === 'tour') setTouring(uiGame.tour.player)
-    setScreen(to === 'play' && party ? 'lobby' : to)
+    setScreen(to === 'play' && party ? 'lobby' : to === 'play' && IN_APP && uiGame.pub ? 'party' : to)
   }
   // The phones' lobby is home while a party is open: a game that ends goes back to it.
   const onLobby = !!party && (screen === 'lobby' || (screen === 'match' && !live))
   const onMatch = screen === 'match' && live && hasGame(uiGame) && (!staleGame || (game !== staleGame && uiGame !== staleGame))
   const shownScreen = screen === 'match' || screen === 'lobby' ? 'play' : screen
+  const place = placeOf(shownScreen)
+  const isOn = (id) => (IN_APP ? place?.[0] === id : shownScreen === id)
 
   return (
     <>
@@ -271,16 +286,20 @@ function App({ openOn = 'play' }) {
                 {arcade && !IN_APP && <span className="rounded-md bg-treble text-white text-xl px-2.5 py-0.5">Arcade</span>}
               </span>
               <nav aria-label="Main" className="flex gap-1 max-sm:order-last max-sm:w-full">
-                {NAV.map(([id, label]) => (
-                  <button key={id} type="button" onClick={() => setScreen(id)} aria-current={shownScreen === id ? 'page' : undefined}
+                {(IN_APP ? PLACES : NAV).map(([id, label]) => (
+                  <button key={id} type="button" onClick={() => setScreen(id)} aria-current={isOn(id) ? 'page' : undefined}
                     className={`min-h-11 px-1 sm:px-4 rounded-md font-semibold max-sm:flex-1 max-sm:text-[0.9375rem] ${
-                      shownScreen === id ? 'bg-sisal text-ink' : 'text-sisal hover:bg-panel'}`}>{label}</button>
+                      isOn(id) ? 'bg-sisal text-ink' : 'text-sisal hover:bg-panel'}`}>{label}</button>
                 ))}
               </nav>
               {party && <button type="button" onClick={() => setScreen('lobby')} className="btn ml-auto">Phone lobby</button>}
-              <Upright className="ml-auto" />
+              {IN_APP && (
+                <button type="button" onClick={() => setScreen('settings')} aria-label="Settings" aria-current={shownScreen === 'settings' ? 'page' : undefined}
+                  className={`btn ml-auto px-3 ${shownScreen === 'settings' ? 'bg-sisal border-sisal text-ink' : ''}`}><Settings className="w-5 h-5" /></button>
+              )}
+              <Upright className={IN_APP ? '' : 'ml-auto'} />
               {live && (
-                <button type="button" onClick={() => setScreen('match')} className={`btn ${party ? '' : 'ml-auto'}`}>
+                <button type="button" onClick={() => setScreen('match')} className={`btn ${party || IN_APP ? '' : 'ml-auto'}`}>
                   {onPractice ? 'Back to practice' : game.over ? 'See result' : 'Back to match'}
                 </button>
               )}
@@ -292,8 +311,11 @@ function App({ openOn = 'play' }) {
             </p>
           )}
           <main className="flex-1 w-full max-w-[120rem] mx-auto px-4 sm:px-8 py-6 sm:py-8 short:py-4 side:pt-2 side:pb-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col">
-            {shownScreen === 'play' && (
-              <Play config={config} onPhones={openParty} onStarted={(avatars) => { rememberAvatars(avatars); goToMatch() }} />
+            {IN_APP && place?.[2].length > 1 && (
+              <Segmented label={place[1]} value={shownScreen} onChange={setScreen} options={place[2]} className="self-start mb-5 side:mb-2 short:mb-3" />
+            )}
+            {(shownScreen === 'play' || shownScreen === 'party') && (
+              <Play key={shownScreen} kind={IN_APP ? (shownScreen === 'party' ? 'party' : 'darts') : undefined} config={config} onPhones={openParty} onStarted={(avatars) => { rememberAvatars(avatars); goToMatch() }} />
             )}
             {shownScreen === 'tour' && (
               <Tour avatarMap={avatars} picked={touring} onPick={setTouring} game={live ? game : null}

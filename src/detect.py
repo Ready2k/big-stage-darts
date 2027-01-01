@@ -57,12 +57,13 @@ GAME_CONFIG = {
 }
 
 
-def new_game(venue=None, limit=True, phones=(), **overrides):
+def new_game(venue=None, limit=True, phones=(), warm_up=False, **overrides):
     """(Re)start the X01 game. Thread-safe — called from the web API or 'N' key.
     `venue` is the arena broadcast view shows; unlike the rules it isn't kept
     from the last game. `limit=False` plays 301, 501 and 701 to a finish, however
     long that takes. `phones` names the players who have joined on one, for the
-    games with secrets (pub_games.py)."""
+    games with secrets (pub_games.py). A `warm_up` counts for nothing and is saved
+    nowhere: it is somebody's first game (frontend/src/arcade/FirstGame.jsx)."""
     global GAME
     for k, v in overrides.items():
         if v is not None and k in GAME_CONFIG:
@@ -93,6 +94,7 @@ def new_game(venue=None, limit=True, phones=(), **overrides):
                 visit_limit=game.VISIT_LIMIT if limit else None,
             )
         GAME.venue = venues.valid(venue)
+        GAME.warm_up = warm_up
     STATUS["game_gen"] += 1
     STATUS["paused"] = False   # a pause belongs to the game it was pressed in
     STATUS["ai_waits_until"] = 0
