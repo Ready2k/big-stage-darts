@@ -831,11 +831,13 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
         )}
         {live && !game.over && (
           <>
-            <button type="button" className="btn" onClick={input.undo}><Undo2 className="w-4 h-4" /> Undo dart</button>
-            <button type="button" className={`btn ${input.correcting ? 'bg-sisal border-sisal text-ink' : ''}`}
-              disabled={!input.canCorrect} onClick={input.toggleCorrect} aria-pressed={input.correcting}>
-              {input.correcting ? 'Cancel correction' : 'Correct a dart'}
-            </button>
+            {input.mayFix && <>
+              <button type="button" className="btn" onClick={input.undo}><Undo2 className="w-4 h-4" /> Undo dart</button>
+              <button type="button" className={`btn ${input.correcting ? 'bg-sisal border-sisal text-ink' : ''}`}
+                disabled={!input.canCorrect} onClick={input.toggleCorrect} aria-pressed={input.correcting}>
+                {input.correcting ? 'Cancel correction' : 'Correct a dart'}
+              </button>
+            </>}
             <button type="button" onClick={togglePause} className="btn px-3" aria-label={paused ? 'Resume' : 'Pause'}>
               {paused ? <Play className="w-5 h-5" /> : <Pause className="w-5 h-5" />}
             </button>

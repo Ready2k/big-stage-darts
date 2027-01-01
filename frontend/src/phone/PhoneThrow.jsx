@@ -1,6 +1,7 @@
 // Arcade mode on a phone: the board, whoever is throwing, and the player's own
 // hand when it's them. Every throw is scored by the main computer.
 import { useEffect } from 'react'
+import Hurry from '../arcade/Hurry'
 import Oche from '../arcade/Oche'
 import GameBoard from '../play/GameBoard'
 import { useNews } from '../play/useNews'
@@ -25,14 +26,13 @@ export function HandOnPhone({ ask, name, game, avatars, half, wait, room = '50dv
   const sound = news && game.players[news.who]?.name === name ? news : null
   useEffect(wakeOnTouch, [])
   useEffect(() => { if (sound) landed(sound.end?.tone ?? sound.tone) }, [sound])
-  const send = async (x_mm, y_mm, seq) => {
-    navigator.vibrate?.(25)
-    return !(await ask('throw', { x_mm, y_mm, seq })).error
-  }
+  const send = async (x_mm, y_mm, seq) => !(await ask('throw', { x_mm, y_mm, seq })).error
   return (
     <div className="relative mx-auto shrink-0" style={{ width: `min(100%, ${room})`, touchAction: mine ? 'none' : undefined, aspectRatio: `${2 * half} / ${2 * half + (mine ? BELOW : 0)}` }}>
       <div className="relative aspect-square">{children}</div>
-      {mine && <Oche game={game} look={getAvatar(avatars[name]).look} half={half} below={BELOW} wait={wait} onThrow={send} onRelease={thrown} onLand={thud} />}
+      {mine && <Oche game={game} look={getAvatar(avatars[name]).look} half={half} below={BELOW} wait={wait} onThrow={send}
+        onRelease={(how) => { if (how === 'clean') navigator.vibrate?.(10); thrown() }} onLand={() => { navigator.vibrate?.(25); thud() }} />}
+      {!wait && <Hurry game={game} onHurry={() => ask('hurry', {})} />}
     </div>
   )
 }

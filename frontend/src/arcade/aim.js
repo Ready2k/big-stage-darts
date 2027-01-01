@@ -2,43 +2,76 @@
 // on the board. No screen code here, so tests/test_arcade.mjs can play with it.
 import { load, store } from '../config/storage.js'
 
-// `ring` is how far from the sight a dart can stray once the hand is steady, and
-// `sway` how far the sight wanders about by itself.
+// While a dart is held the ring around the sight closes, opens and closes again, and
+// the dart lands inside the ring as it was when it was let go. `tight` and `open` are
+// its size then, `sway` how far the sight wanders about by itself, and `clean` how many
+// seconds to either side of the closed ring still count as a clean release.
 export const HANDS = {
-  steady: { ring: 12, sway: 10 },
-  normal: { ring: 17, sway: 17 },
-  shaky: { ring: 26, sway: 25 },
+  steady: { tight: 9, open: 21, sway: 14, clean: 0.2 },
+  normal: { tight: 8.5, open: 27, sway: 23, clean: 0.13 },
+  shaky: { tight: 8, open: 33, sway: 32, clean: 0.08 },
 }
-export const HAND_NAMES = [['steady', 'Steady'], ['normal', 'Normal'], ['shaky', 'Shaky']]
+// Saved under the names they had when they were how steady the hand was.
+export const HAND_NAMES = [['steady', 'Easy'], ['normal', 'Normal'], ['shaky', 'Expert']]
 
-const LOOSE = 3.6       // the ring before the hand is steady, in steady rings
-const SETTLE = 0.9      // seconds of holding until it is
-const HOLD = 1          // and until the arm gets tired
+const CLOSE = 0.9       // seconds of holding until the ring is closed
+const BEAT = 1.5        // and from then until it is closed again
+const CHANCES = 3       // how often it closes before the arm gets tired
+const LOOSE = 1.6       // the ring before anything is held, in open rings
 const STRAY = 0.45      // how the darts spread inside the ring
+const LEAN = 0.6        // how much of a badly timed throw goes up or down
 
-// Seconds held → how wide the ring is, in steady rings. Not held: loose.
-export function looseness(held) {
-  if (held == null || held <= 0) return LOOSE
-  if (held < SETTLE) return 1 + (LOOSE - 1) * (1 - held / SETTLE) ** 2
-  return Math.min(LOOSE, 1 + Math.max(0, held - SETTLE - HOLD) * 0.9)
+export const isTiring = (held) => held != null && held > CLOSE + (CHANCES - 0.5) * BEAT
+
+// Seconds from the closest moment the ring was closed: below zero is too early.
+export function offBeat(held) {
+  if (held < CLOSE) return held - CLOSE
+  return ((held - CLOSE + BEAT / 2) % BEAT) - BEAT / 2
 }
-export const isSteady = (held) => held != null && held >= SETTLE * 0.8 && held <= SETTLE + HOLD
-export const isTiring = (held) => held != null && held > SETTLE + HOLD
+
+// How far from the sight a dart let go now can land.
+export function ringAt(held, hand) {
+  const { tight, open } = HANDS[hand]
+  if (held == null || held <= 0) return open * LOOSE
+  if (held < CLOSE) return tight + (open * LOOSE - tight) * (1 - held / CLOSE) ** 2
+  const beat = tight + (open - tight) * (1 - Math.cos((2 * Math.PI * (held - CLOSE)) / BEAT)) / 2
+  return isTiring(held) ? Math.min(open * LOOSE, Math.max(beat, tight * 2 + (held - CLOSE - (CHANCES - 0.5) * BEAT) * 12)) : beat
+}
+
+// How a dart was let go: 'clean', 'early' or 'late'.
+export function release(held, hand) {
+  if (isTiring(held)) return 'late'
+  const off = offBeat(held)
+  return Math.abs(off) <= HANDS[hand].clean ? 'clean' : off < 0 ? 'early' : 'late'
+}
 
 // Where the sight has wandered to, `t` seconds in.
 export function swayAt(t, held, hand) {
-  const far = (HANDS[hand].sway * (isTiring(held) ? looseness(held) : 1)) / 1.6
+  const far = (HANDS[hand].sway * (isTiring(held) ? 1.5 : 1)) / 1.6
   return [far * (Math.sin(1.9 * t) + 0.6 * Math.sin(3.1 * t + 1.3)), far * (Math.sin(2.3 * t + 2) + 0.6 * Math.sin(3.7 * t))]
 }
 
-// Where a dart let go at `sight` lands: near the middle of the ring more often
-// than at its edge, and never outside it.
+// Where a dart let go at `sight` lands (y points down): never outside the ring, and near
+// the middle of it more often than at its edge. Let go too early it goes high, and too
+// late it drops, as a real dart does.
 export function land([x, y], held, hand, random = Math.random) {
-  const ring = HANDS[hand].ring * looseness(held)
-  const far = ring * Math.min(1, STRAY * Math.sqrt(-2 * Math.log(1 - random())))
+  const ring = ringAt(held, hand), how = release(held, hand)
+  const lean = how === 'clean' ? 0 : LEAN * (ring - HANDS[hand].tight) * (how === 'early' ? -1 : 1)
+  const far = (ring - Math.abs(lean)) * Math.min(1, STRAY * Math.sqrt(-2 * Math.log(1 - random())))
   const angle = 2 * Math.PI * random()
-  return [x + far * Math.cos(angle), y + far * Math.sin(angle)]
+  return [x + far * Math.cos(angle), y + lean + far * Math.sin(angle)]
 }
+
+// Where a finger at `y` mm under the bull aims, when `lowest` is the furthest down a
+// finger can go: well above it, so that it can be seen, but closer in the lower half where
+// the screen would otherwise end before the bottom of the board is reached.
+const FINGER = 96, REACH = 182
+export function fingerAim(y, lowest) {
+  if (y <= 0 || lowest >= REACH + FINGER) return y - FINGER
+  return y * ((REACH + FINGER) / Math.max(lowest, FINGER)) - FINGER
+}
+// Aimed past the edge of the board, letting go keeps the dart in the hand.
+export const offBoard = ([x, y]) => Math.hypot(x, y) > 195
 
 const KEY = 'arcadeHand'
 export const handLevel = () => { const kept = load(KEY, 'normal'); return HANDS[kept] ? kept : 'normal' }

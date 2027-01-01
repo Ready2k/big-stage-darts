@@ -147,7 +147,7 @@ async def _watch_game():
             over_now = state.get("over", False)
             if over_now and not game_was_over:
                 # A drill is not a match, and the pub games are only for fun.
-                if detect.GAME and not coach.practising() and not getattr(detect.GAME, "pub", False):
+                if detect.GAME and not coach.practising() and not getattr(detect.GAME, "pub", False) and not getattr(detect.GAME, "warm_up", False):
                     print("Game is over, saving match history...")
                     history.save_match(detect.GAME)
                     # Nemesis: ramp its difficulty when it beats the humans.
@@ -414,7 +414,7 @@ def get_game():
 async def new_game(request: Request):
     """Start a new game. Body: players[] (names, or {name, is_ai, ai_level}, and for a head start in X01
     `start` and `double_out`; see /api/handicap), start_score, double_in, double_out, legs_to_win, sets_to_win,
-    venue (see venues.py)."""
+    venue (see venues.py), warm_up (true for a game that counts for nothing)."""
     cfg = await request.json()
     players_raw = cfg.get("players")
     players = []
@@ -445,6 +445,7 @@ async def new_game(request: Request):
         sets_to_win=cfg.get("sets_to_win"),
         debug=bool(cfg.get("debug", False)),
         venue=cfg.get("venue"),
+        warm_up=cfg.get("warm_up") is True,
     )
     return detect.game_state()
 
@@ -492,9 +493,16 @@ async def game_intro(request: Request):
     return {"ok": True}
 
 
+def _not_in_arcade():
+    """A dart thrown on the screen can't have been misread, so nobody may change it."""
+    if arcade.ON:
+        raise HTTPException(409, "Darts thrown on the screen can’t be changed.")
+
+
 @app.post("/api/game/undo")
 def undo_game():
     """Undo the last recorded dart (manual misread correction)."""
+    _not_in_arcade()
     with detect.GAME_LOCK:
         ok = detect.GAME.undo_by_hand() if detect.GAME else False
     if ok:
@@ -842,6 +850,7 @@ async def correct_game(request: Request):
     {x_mm, y_mm} or {remove: true}, plus `seq`, the dart's number in the game
     state's `visits` (the last dart if left out)."""
     import dartboard
+    _not_in_arcade()
     data = await _json_object(request)
     seq = data.get("seq")
     if seq is not None and type(seq) is not int:
@@ -933,6 +942,12 @@ async def arcade_throw(request: Request):
     if not done:
         raise HTTPException(409, "That dart can’t be thrown now.")
     return {"ok": True}
+
+@app.post("/api/arcade/hurry")
+def arcade_hurry():
+    """Arcade mode: the computer finishes its visit without waiting between darts."""
+    with detect.GAME_LOCK:
+        return {"ok": arcade.hurry(detect.GAME)}
 
 @app.post("/api/event/detect")
 async def detect_event(request: Request):

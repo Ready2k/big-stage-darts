@@ -612,11 +612,18 @@ Windows) and throw on the screen instead, with your own hand, sleeve and darts.
 
 ![Arcade mode: aiming at treble 20 on the computer, and on a phone](manual/arcade.webp)
 
-1. **Aim** by moving the mouse. The ring shows where the dart can land, and it wanders a
-   little by itself.
-2. **Hold** the button. Your hand steadies and the ring gets small and green. Hold for more
-   than about two seconds and your arm gets tired: the ring turns red and grows again.
-3. **Let go** to throw, best when the ring is just where you want it.
+The first time, The Gaffer shows you how with three darts, and then Dave from next door wants a
+short match that counts for nothing. Press **Skip** if you know how it works, or **Learn to throw
+again** under **Settings** to see it once more.
+
+1. **Aim** by moving the mouse. The sight wanders a little by itself, so keep following it.
+2. **Hold** the button. The ring closes, turns green for a moment, and opens again. The dart
+   always lands inside the ring.
+3. **Let go** while it's green and the dart goes where you aim. Too early and it tends to go
+   high, too late and it drops. The board tells you which it was.
+
+Missed the moment? Keep holding: the ring closes three times before your arm gets tired and
+it turns red. Changed your mind? Move off the board and let go, and the dart stays in your hand.
 
 On a trackpad it can be easier to aim with a finger and hold the **space bar**.
 
@@ -625,7 +632,9 @@ board, **below** the spot you're aiming at so that you can see it, and let go to
 phone still needs the computer to be running, on the same Wi-Fi.
 
 Every game works, and so do the computer players, the tour, cups and the coach. The darts
-come out by themselves after each visit.
+come out by themselves after each visit. The computer throws faster here than at the real board,
+and a tap on the board finishes its turn at once (not in the party games). There is no undo
+or **Correct a dart**: what you throw on the screen counts.
 
 Everybody's score stays above the board while you throw. Under it is what to go for, or what
 you're about to lose.
@@ -636,7 +645,7 @@ The phone makes small sounds for your own darts. Turn them off with **Sound on**
 board; turning them on again plays two notes, so you can hear that it works. The caller, the crowd
 and everybody else's darts are only heard from the computer.
 
-**Too easy, or too hard?** Choose a *Steady*, *Normal* or *Shaky* hand under **Settings** on
+**Too easy, or too hard?** Choose *Easy*, *Normal* or *Expert* throwing under **Settings** on
 the computer, or under **My player** on a phone. Each has its own.
 
 Nothing you do here counts towards your real results, stats, ratings, tour or unlocked gear:
@@ -707,7 +716,8 @@ Every match is 501, finishing on a double. You get more points the further you g
 lost night earns some. Points never go down, so you always get there in the end.
 
 - **The first time**, The Gaffer has to see you throw. If you haven't played enough 501 yet,
-  you throw a leg on your own first.
+  you throw a leg on your own first. Not in arcade mode: there the tour is open at once, and the
+  opponents adjust as you throw.
 - **Your opponents** are chosen from your own average, so the tour is as hard for a beginner as
   for a good player. They settle on your first night out and stay put after that: get better and
   you start to beat them. Win the world final and they come back as good as you have become.

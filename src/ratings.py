@@ -57,7 +57,7 @@ def note(game):
     if _noted["key"] == key:
         return
     change = None
-    if game.throws and rated(throws.record_of(game)):
+    if game.throws and not getattr(game, "warm_up", False) and rated(throws.record_of(game)):
         here = {p.name.casefold() for p in game.players if not p.is_ai}
         change = {p["name"]: [p["rating"], p["last"]] for p in table() if p["name"].casefold() in here}
     _noted.update(key=key, game=game, change=change)

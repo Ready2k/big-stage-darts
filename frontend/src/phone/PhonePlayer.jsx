@@ -32,8 +32,8 @@ export default function PhonePlayer({ ask, name, party, avatars, onLeave }) {
       {error && <p role="alert" className="font-semibold">{error}</p>}
       {party.arcade && (
         <section>
-          <h2 className="heading mb-2">How steady is your hand?</h2>
-          <Segmented label="How steady is your hand?" value={hand} options={HAND_NAMES} onChange={(level) => { setHand(level); setHandLevel(level) }} />
+          <h2 className="heading mb-2">How hard is throwing?</h2>
+          <Segmented label="How hard is throwing?" value={hand} options={HAND_NAMES} onChange={(level) => { setHand(level); setHandLevel(level) }} />
         </section>
       )}
       <section>

@@ -10,7 +10,9 @@ export function useBoardInput(game, config) {
   // Nothing is watching the board, so clicks on it are the only way to score.
   const manual = arcade ? false : config.source === 'autodarts' ? !config.autodarts_connected : config.cameras_present === false || game?.cameras?.state === 'none'
   const visits = game?.visits ?? []
-  const canCorrect = visits.length > 0 && (!game.over || !!game.practice)   // a drill isn't final
+  // A dart thrown on the screen can't have been misread, so it stands.
+  const mayFix = !arcade
+  const canCorrect = mayFix && visits.length > 0 && (!game.over || !!game.practice)   // a drill isn't final
   // Undone, or two visits ago by now: stop, rather than correct another dart.
   const visit = canCorrect ? visits.find((v) => v.darts.some((d) => d.seq === seq)) : undefined
   const correcting = !!visit
@@ -32,6 +34,7 @@ export function useBoardInput(game, config) {
   return {
     manual,
     arcade,
+    mayFix,
     canCorrect,
     correcting,
     replacing,

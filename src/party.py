@@ -756,6 +756,8 @@ def _dart(data):
 async def fix(request: Request, phone=Depends(_player)):
     """The cameras misread a dart: replace it, or take it away with
     {"remove": true}. `seq` says which one; without it, the last."""
+    if arcade.ON:
+        raise HTTPException(409, "Darts thrown on the screen can’t be changed.")
     data = await _body(request)
     remove = data.get("remove") is True
     seq = data.get("seq")
@@ -785,6 +787,13 @@ async def throw(request: Request, phone=Depends(_me)):
     if not done:
         raise HTTPException(409, "That dart can’t be thrown now.")
     return {"ok": True}
+
+
+@app.post("/api/hurry")
+async def hurry(phone=Depends(_player)):
+    """Arcade mode: the computer finishes its visit at once."""
+    with detect.GAME_LOCK:
+        return {"ok": arcade.hurry(detect.GAME)}
 
 
 @app.post("/api/settle")

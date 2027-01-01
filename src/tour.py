@@ -19,6 +19,7 @@ import threading
 import time
 from pathlib import Path
 
+import arcade
 import coach
 import detect
 import player_stats
@@ -28,6 +29,7 @@ from files import replace_text
 CAREERS_FILE = Path("careers.json")
 ENOUGH_DARTS = 60       # darts at X01 before an average means anything
 FORM_DARTS = 450        # how far back the current average looks
+NEWCOMER = 45           # the average arcade mode takes somebody new for, until their darts say more
 
 # id: (name, their average as a share of the player's `start`, below).
 # Their characters are in frontend/src/config/tour.js, by the same ids.
@@ -135,6 +137,15 @@ def form(name, records=None):
     return best
 
 
+def standing(name):
+    """form(), to pick opponents by. In arcade mode nobody has to throw first: NEWCOMER fills up what is missing,
+    and counts for less with every dart. Opponents follow while the tour is at home."""
+    average, darts = form(name)
+    if arcade.ON and darts < ENOUGH_DARTS:
+        return (average * darts + NEWCOMER * (ENOUGH_DARTS - darts)) / ENOUGH_DARTS, ENOUGH_DARTS
+    return average, darts
+
+
 def match_odds(me, foe, first):
     """How often a player averaging `me` beats one averaging `foe`, first to
     `first` legs. The 4.5 fits legs thrown by ai.py at averages from 28 to 75."""
@@ -208,6 +219,10 @@ def says(career, average):
             return f"{name} is waiting", f"You’re in the draw at {v['name']}. Play when you’re ready."
         return f"{name} next", f"You’re still in it at {v['name']}. Breathe, have some water, same throw."
     if not last:
+        if arcade.ON and form(career["name"])[1] < ENOUGH_DARTS:
+            return "Everyone starts in somebody’s front room", (
+                f"I’ve found a mate you can beat. The more I see you throw, the better I pick them. "
+                f"{VENUES[1]['at']} points and {VENUES[1]['name']} opens.")
         return "Everyone starts in somebody’s front room", (
             f"You average {average:.0f}, so I’ve found mates you can beat. {VENUES[1]['at']} points and {VENUES[1]['name']} opens.")
     took = f"You take {last['gained']} points."
@@ -229,7 +244,7 @@ def view(name):
     """Everything the tour screen shows for one player."""
     with _lock:
         career = _load().get(name.casefold())
-        average, darts = form(name)
+        average, darts = standing(name)
         rows, place = ranking(name)
         out = {"name": career["name"] if career else name, "average": round(average, 1), "place": place, "ranking": rows,
                "computers": len(LADDER)}
@@ -273,7 +288,7 @@ def play(name, venue=None, debug=False):
     ValueError with what to tell them. The caller checks the board is free."""
     with _lock:
         career = _load().get(name.casefold())
-        average, darts = form(name)
+        average, darts = standing(name)
         if not career:
             if darts < ENOUGH_DARTS:
                 _begin([{"name": name}], 1, debug, name=name, counts=False, tag={

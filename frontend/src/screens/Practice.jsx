@@ -37,11 +37,13 @@ export default function Practice({ game, config, avatarMap, throwing, onNavigate
         <Avatar id={avatarMap[player.name]} className="w-11 h-11" />
         <h1 className="heading mr-auto truncate">{player.name}</h1>
         {game.autodarts && !ownCameras && <AutodartsStatus status={game.autodarts} />}
-        <button type="button" className="btn" onClick={input.undo}><Undo2 className="w-4 h-4" /> Undo dart</button>
-        <button type="button" className={`btn ${input.correcting ? 'bg-sisal border-sisal text-ink' : ''}`}
-          disabled={!input.canCorrect} onClick={input.toggleCorrect} aria-pressed={input.correcting}>
-          {input.correcting ? 'Cancel correction' : 'Correct a dart'}
-        </button>
+        {input.mayFix && <>
+          <button type="button" className="btn" onClick={input.undo}><Undo2 className="w-4 h-4" /> Undo dart</button>
+          <button type="button" className={`btn ${input.correcting ? 'bg-sisal border-sisal text-ink' : ''}`}
+            disabled={!input.canCorrect} onClick={input.toggleCorrect} aria-pressed={input.correcting}>
+            {input.correcting ? 'Cancel correction' : 'Correct a dart'}
+          </button>
+        </>}
         <button type="button" className="btn" onClick={() => setSwitching(true)}>Switch player</button>
       </header>
 

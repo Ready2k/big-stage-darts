@@ -20,6 +20,10 @@ HOME = Path.cwd()
 FOLDER = "arcade"
 REACH = 400             # mm from the bull: anything further off is not a throw
 FETCH = 1.6             # seconds a finished visit stays in the board
+FETCH_RUSHED = 0.7      # and the computer's, when somebody was in a hurry
+
+_rushed = None          # whose turn a tap is finishing: a computer player, until it's over
+_rushed_visit = None    # (game, its last dart) of a visit that was finished that way
 
 if ON:
     (HOME / FOLDER).mkdir(exist_ok=True)
@@ -35,7 +39,8 @@ def shared(name):
 def state(game):
     """What the screens need to know during a game. `pulled` is when the last
     visit's darts are out of the board and the next can be thrown."""
-    pulled = not game.turn and (not game.throws or time.time() - game.throws[-1]["at"] >= FETCH)
+    fetch = FETCH_RUSHED if _rushed_visit == (id(game), game.dart_seq) else FETCH
+    pulled = not game.turn and (not game.throws or time.time() - game.throws[-1]["at"] >= fetch)
     return {"pulled": pulled}
 
 
@@ -50,6 +55,28 @@ def throw(game, x, y, seq, name=None):
         return False
     game.record_hit(dartboard.score_detail(x, y), (x, y))
     return True
+
+
+def hurry(game):
+    """Somebody doesn't want to wait for the computer: it throws the rest of this
+    visit at once. Call with detect.GAME_LOCK held. Returns whether there was one."""
+    global _rushed
+    if (not ON or game is None or game.over or not game.player.is_ai
+            or getattr(game, "asking", False) or getattr(game, "pub", False)):
+        return False
+    _rushed = game.player
+    return True
+
+
+def rushed(player):
+    return _rushed is not None and _rushed is player
+
+
+def thrown(game, player):
+    """The computer `player` has thrown a dart. A tap only finishes one visit."""
+    global _rushed, _rushed_visit
+    if rushed(player) and not game.turn:
+        _rushed, _rushed_visit = None, (id(game), game.dart_seq)
 
 
 def place(data):
