@@ -56,7 +56,7 @@ export const PITCH = {
 
 export const HOW_TO = {
   'Crazy Golf': ['The ball rolls in a straight line from where it lies to your dart, and bounces off the bar.', 'Roll over the cup and it drops in, unless you hit it far too hard. Stop on the beer mat and you tap in, for one more stroke.',
-    'Beer and darts off the board cost a stroke. Wake the dog, and it runs off with your ball, drops it on the tee and lies down somewhere else.', 'Six strokes a hole at most. The bigger your cup, the easier it is.'],
+    'Beer and darts off the board cost a stroke. Wake the dog, and it runs off with your ball, drops it on the tee and lies down somewhere else.', 'Whoever isn’t throwing can move the sleeping dog, once a hole: click it, then a new place.', 'Six strokes a hole at most. The bigger your cup, the easier it is.'],
   'The Cellar Job': ['The board is the dial of a safe. Four different numbers open it, one after the other.', 'Each dart tells you: hot is within two numbers, warm three to five, cold further away. A double or treble also says which way to turn.',
     'Every dart makes noise, and one off the board makes three times as much. The bull lulls the landlord back to sleep.', 'Open the safe and the crew wins.'],
   'Barrel Hunt': ['Each number is a bay of the cellar. A single cracks a barrel, a second hit smashes it. A double or treble smashes it at once.', 'If nothing is there, listen: dripping means there is beer in the next bay.',
@@ -93,7 +93,7 @@ export function howTo(game) {
     ...(reach ? [`Too many sheep at the edge? Call the sheepdog before your first dart, once a turn. Pick two numbers, and it runs round the edge from one to the other and drives the sheep in. It runs past ${reach} numbers at most${reach === 11 ? ', like 20 round to 3' : ''}.`] : []), ...lines.slice(2)]
 }
 export const WITH_PHONES = {
-  'Crazy Golf': 'While you wait, you can move the dog from your phone, once a hole.',
+  'Crazy Golf': 'While you wait, tap the course on your phone to move the dog.',
   'The Cellar Job': 'Your phone has a secret tip. Keep it to yourself, or share it and see who believes you.',
   'Barrel Hunt': 'Hide your barrels on your phone now, before the first dart.',
 }

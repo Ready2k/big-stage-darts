@@ -25,6 +25,7 @@ import { camerasBusy, dartsPulled, gameTitle, lastThrower, panelScore, panelSub,
 import { useBoardInput } from '../hooks/useBoardInput'
 import { useIntroStage } from '../hooks/useIntroStage'
 import PubBoard from '../pub/PubBoard'
+import DogHandle from '../pub/DogHandle'
 import PubSide from '../pub/PubSide'
 import { COLOURS, DIAL_HALF } from '../pub/geometry'
 import { insideMan, PITCH, WITH_PHONES, holeText, howTo, placeOf } from '../pub/rules'
@@ -35,6 +36,7 @@ import { Rope } from '../pub/Tug'
 import { colourOf } from '../pub/skins'
 import { useAct } from '../pub/useAct'
 import { useCall } from '../pub/useCall'
+import { useDog } from '../pub/useDog'
 
 const CARD_SECS = 25     // how long the rules stay up when nobody is at this screen
 
@@ -165,6 +167,9 @@ export default function PubMatch({ game, config, avatarMap, throwing, broadcast,
   const mayCall = !!table.may_whistle && !act && !card && !input.correcting && !game.paused && !players[game.current].is_ai
   const dog = useCall(game, mayCall, (first, last) => post('/game/whistle', { first, last }))
 
+  // Golf's dog, for whoever waits at this screen.
+  const golfDog = useDog(table, !!table.movers?.length && !act && !card && !input.correcting && !game.paused && !game.over, async (x, y) => !!(await post('/game/dog', { x, y }))?.ok)
+
   const [settled, setSettled] = useState(game.over)
   const [cast, setCast] = useState(null)       // the last scene, until it has been seen
   if (!game.over && settled) { setSettled(false); setCast(null) }
@@ -198,9 +203,9 @@ export default function PubMatch({ game, config, avatarMap, throwing, broadcast,
   const count = herding ? 0 : act && !midVisit ? game.display_turn.length : midVisit?.length ?? 0
 
   const next = players[game.current].name
-  const toThrow = dog.asks ? dog.asks : game.paused ? 'Paused' : input.replacing ? 'Dart undone. Click the board where it landed, or throw it again.' : ownCameras && config.awaiting_clear ? 'Take out your darts.'
+  const toThrow = dog.asks ? dog.asks : golfDog.asks ? golfDog.asks : game.paused ? 'Paused' : input.replacing ? 'Dart undone. Click the board where it landed, or throw it again.' : ownCameras && config.awaiting_clear ? 'Take out your darts.'
     : input.manual && input.onPick ? `${next} to throw. Click the board where the dart lands.` : `${next} to throw`
-  const says = dog.call || moving || game.paused || !game.message ? null : game.message
+  const says = dog.call || golfDog.held || moving || game.paused || !game.message ? null : game.message
 
   return (
     <div className="relative isolate min-h-dvh lg:h-dvh flex flex-col gap-3 p-3 sm:p-4">
@@ -233,8 +238,9 @@ export default function PubMatch({ game, config, avatarMap, throwing, broadcast,
           {game.mode === 'Tug of War' && <Rope table={table} className="max-w-md" />}
           {game.mode === 'Crazy Golf' && <h2 className="heading">{holeText((act?.from ?? game).table)}<span className="ml-3 text-[#ffd98a]">Par {(act?.from ?? game).table.hole.par}</span></h2>}
           <div className={`relative w-full aspect-square rounded-full max-w-[min(92vw,38rem)] lg:max-w-none ${game.mode === 'Tug of War' ? 'lg:w-[min(50cqw,100cqh-6rem)]' : game.mode === 'Crazy Golf' ? 'lg:w-[min(50cqw,100cqh-2.5rem)]' : 'lg:w-[min(50cqw,100cqh)]'} ${input.correcting ? 'ring-4 ring-treble' : ''}`}>
-            <PubBoard game={moving && game.mode === 'Crazy Golf' ? before : game} act={act} call={dog.call} darts={dog.call ? [] : toBoardDarts(onBoard.darts, undefined, look)} onPick={act ? null : dog.call ? dog.pick : input.onPick} />
-            {!dog.call && <HandHere input={input} game={game} avatarMap={avatarMap} half={DIAL_HALF} wait={!!act || card} />}
+            <PubBoard game={golfDog.held ? { ...game, table: { ...table, dog: null } } : moving && game.mode === 'Crazy Golf' ? before : game} act={act} call={dog.call} darts={dog.call ? [] : toBoardDarts(onBoard.darts, undefined, look)} onPick={act || golfDog.held ? null : dog.call ? dog.pick : input.onPick} />
+            {!dog.call && !golfDog.held && <HandHere input={input} game={game} avatarMap={avatarMap} half={DIAL_HALF} wait={!!act || card} />}
+            {golfDog.may && <DogHandle dog={golfDog} at={table.dog} />}
           </div>
         </div>
         <aside className="max-lg:order-3 lg:max-h-full min-h-0 lg:overflow-y-auto text-lg flex flex-col gap-5 justify-center rounded-lg bg-baize/85 p-4"><PubSide game={before} /></aside>
@@ -246,6 +252,7 @@ export default function PubMatch({ game, config, avatarMap, throwing, broadcast,
             {says}{says && !game.over && !act && !table.voting && ' '}{!game.over && !act && !table.voting && <span className={says ? 'text-mute' : ''}>{toThrow}</span>}
           </p>
         )}
+        {golfDog.may && <button type="button" aria-pressed={golfDog.held} onClick={golfDog.held ? golfDog.leave : golfDog.take} className={`btn shrink-0 min-h-12 ${golfDog.held ? 'bg-sisal border-sisal text-ink' : ''}`}>{golfDog.held ? 'Leave the dog' : 'Move the dog'}</button>}
         {mayCall && <button type="button" aria-pressed={!!dog.call} onClick={dog.call ? dog.close : dog.open} className={`btn shrink-0 min-h-12 ${dog.call ? 'bg-sisal border-sisal text-ink' : ''}`}>{dog.call ? 'Leave the dog' : 'Call the sheepdog'}</button>}
         {ownCameras && config.cameras_present && dialog !== 'cameras' && (
           <div className="relative shrink-0">

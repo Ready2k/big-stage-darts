@@ -127,6 +127,9 @@
 @keyframes pub-flame { to { transform: scale(1.12, 0.86); } }
 .pub-shiver { animation: pub-shiver 0.09s linear infinite alternate; }
 @keyframes pub-shiver { from { transform: translateX(-1px) rotate(-1.5deg); } to { transform: translateX(1px) rotate(1.5deg); } }
+.pub-pick { animation: pub-pick 1.3s ease-in-out infinite alternate; }
+.pub-picked { animation-duration: 0.45s; }
+@keyframes pub-pick { from { stroke-opacity: 0.25; } to { stroke-opacity: 1; } }
 .pub-swirl { animation: pub-swirl 3s linear infinite; }
 @keyframes pub-swirl { to { transform: rotate(360deg); } }
 .pub-leg-a, .pub-leg-b { animation: pub-leg 0.16s ease-in-out infinite alternate; }

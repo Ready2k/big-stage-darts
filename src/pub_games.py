@@ -100,7 +100,7 @@ class PubGame(BaseGame):
     # ── what players do between darts ──
 
     def do(self, name, action, data=None):
-        """`name` does something from their phone. Returns whether it was allowed."""
+        """`name` does something, from their phone or at the main screen. Returns whether it was allowed."""
         move = {"who": self.index_of(name), "do": action, "data": data}
         if move["who"] is None or self.over or not self._allowed(move):
             return False
@@ -355,9 +355,10 @@ class GolfGame(PubGame):
                 and all(math.dist((x, y), m) > 40 for p in self.hole["pipes"] for m in (p[:2], p[2:])))
 
     def movers(self):
-        """Who may still move the dog on this hole: not whoever is throwing."""
-        return [i for i, p in enumerate(self.players)
-                if p.name in self.phones and i != self.current and i not in self.dog_moved]
+        """Who may still move the dog on this hole: not whoever is throwing, unless
+        nobody else here could."""
+        people = [i for i, p in enumerate(self.players) if not p.is_ai]
+        return [i for i in people if (i != self.current or len(people) == 1) and i not in self.dog_moved]
 
     def _allowed(self, move):
         d = move["data"]
@@ -436,7 +437,7 @@ class GolfGame(PubGame):
         self.message += f" All square, so {_listed([self.players[i].name for i in best])} play the last hole again."
 
     def _wander(self):
-        """With no phones to move it, the dog gets up by itself once a hole."""
+        """With no phones, and when nobody has moved it, the dog gets up by itself once a hole."""
         place = self._new_place("dog")
         if place:
             self.dog, self.dog_moved = place, [-1]

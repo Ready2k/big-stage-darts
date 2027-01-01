@@ -540,6 +540,21 @@ async def whistle(request: Request):
     return {"ok": True}
 
 
+@app.post("/api/game/dog")
+async def move_dog(request: Request):
+    """Crazy Golf: move the sleeping dog to `{x, y}` in mm. Nobody can tell who is at the
+    main screen, so it counts for somebody who waits, first for those without a phone."""
+    data = await _json_object(request)
+    spot = {k: _finite(data, k) for k in ("x", "y")}
+    with detect.GAME_LOCK:
+        g = detect.GAME
+        who = sorted(g.movers(), key=lambda i: g.players[i].name in g.phones) if getattr(g, "mode", "") == "Crazy Golf" else []
+        ok = bool(who) and g.do(g.players[who[0]].name, "dog", spot)
+    if not ok:
+        raise HTTPException(409, "The dog can’t lie there.")
+    return {"ok": True}
+
+
 @app.post("/api/game/pause")
 async def pause_game(request: Request):
     """Pause/resume the live game. Body `{paused: bool}` sets it explicitly;
