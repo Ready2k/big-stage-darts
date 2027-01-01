@@ -13,7 +13,7 @@ permissions:
 jobs:
   iphone:
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 50     # starting the two simulated devices takes 10 to 25 minutes of it
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
