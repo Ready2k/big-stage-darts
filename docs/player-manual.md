@@ -382,8 +382,12 @@ cup in as few strokes as you can, over 3, 6 or 9 holes. The fewest strokes wins.
 rounds are alike. The pub, the seaside and the haunted house have nine of their own each.
 
 Give a new player a **bucket** to aim at and a good one a **shot glass**: that is the
-handicap. With phones, whoever isn't throwing can tap the course to move the dog, once a hole.
-Without, it wanders off by itself.
+handicap.
+
+Whoever isn't throwing can **move the sleeping dog**, once a hole. On the main screen, click the dog
+and then a new place, or drag it there. On a phone, tap the course. It needs some room round the cup
+and the balls. Against the computer alone you can move it on your own turn. If nobody has a phone
+and nobody moves it, it wanders off by itself.
 
 ### The Cellar Job
 

@@ -85,6 +85,14 @@ check("the main screen's throw is closed to phones", phones.post("/api/arcade/th
 new([{"name": "Bot", "is_ai": True, "ai_level": "Pro"}, {"name": "Sam"}])
 check("nobody throws for the computer", throw(0, 0, 0) == 409)
 
+new(PAIR, mode="Crazy Golf", course="pub")
+move = lambda x, y: main.post("/api/game/dog", json={"x": x, "y": y}).status_code
+check("the dog is moved on the main screen, for whoever waits, once a hole", (move(*detect.GAME.hole["cup"]), move(0, -20), detect.GAME.dog_moved, move(0, 20)) == (409, 200, [1], 409))
+check("only to a real place", main.post("/api/game/dog", json={"x": "a", "y": 0}).status_code == 400)
+new(PAIR)
+check("and only in golf", move(0, 0) == 409)
+check("phones have their own way to do it", phones.post("/api/game/dog", json={"x": 0, "y": 0}).status_code in (404, 405))
+
 # ── a whole game, with the server's own watcher saving it ──
 with main:
     new(PAIR, start_score=101)

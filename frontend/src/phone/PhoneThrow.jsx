@@ -64,7 +64,7 @@ function PubThrow(props) {
   const index = game.players.findIndex((p) => p.name === name), t = game.table
   const whistle = !!t.may_whistle && index === game.current && !game.paused && !act
   const { call, open, close, pick, asks } = useCall(game, whistle, (first, last) => send('do', { do: 'herd', first, last }))
-  const movesDog = game.mode === 'Crazy Golf' && !act && t.movers.includes(index)
+  const movesDog = game.mode === 'Crazy Golf' && !act && index !== game.current && t.movers.includes(index)
   const tap = busy ? null : call ? pick : movesDog ? (x, y) => send('do', { do: 'dog', x, y }) : null
   const mine = game.mode === 'Barrel Hunt' && secret?.barrels?.flatMap((b) => b.state.flatMap((s, i) => (s === 'smashed' ? [] : at(b.start + i))))
   const board = <PubBoard game={before} act={act} call={call} darts={call ? [] : darts(game, avatars)} onPick={tap} mine={mine || undefined} colour={COLOURS[index]} />
