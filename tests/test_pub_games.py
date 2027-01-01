@@ -76,7 +76,7 @@ first = g.current
 at(g, 0, 95), at(g, 0, 60)
 check("and won", g.winner, g.players[first])
 g = make("Crazy Golf", ["Ann", "Bo", "Cy"], phones=["ann", "Bo"])
-check("whoever waits with a phone may move the dog", g.movers(), [1])
+check("whoever waits may move the dog, with or without a phone", g.movers(), [1, 2])
 check("not whoever throws", g.do("Ann", "dog", {"x": 0, "y": 0}), False)
 check("not onto the cup", g.do("Bo", "dog", {"x": 0, "y": 95}), False)
 check("into the way", g.do("Bo", "dog", {"x": 0, "y": -20}) and g.dog == (0, -20))
@@ -90,6 +90,8 @@ check("undo takes the dart, not only the dog", (g.dart_seq, g.dog), (0, (0, -20)
 check("nothing left to undo", g.undo(), False)
 g = make("Crazy Golf")
 on(g, *["Miss"] * 6)
+solo = make("Crazy Golf", [{"name": "Ann"}, {"name": "Dee", "is_ai": True, "ai_level": "Pro"}])
+check("alone against the computer, you move it yourself", (solo.movers(), solo.do("Ann", "dog", {"x": 0, "y": -20}), solo.movers()), ([0], True, []))
 check("without phones the dog wanders by itself", g.dog != pub.HOLES[0]["dog"] and g.dog_moved == [-1])
 
 
