@@ -26,7 +26,7 @@ Big Stage Darts follows every dart you throw at a real dartboard, runs a full mu
 Autodarts calibrates the cameras better than this does, so use Autodarts to play. This is for tinkering, or for going without it.
 
 - **Three USB cameras** fused into a single **canonical board space** (a 500×500 board image where every camera's pixels are mapped through a homography), so scoring is perspective-correct.
-- **Line-based tip localisation** — each camera's dart is fit to a shaft line, warped into board space, and the intersection of all cameras' lines is the true tip. Because a flight sits ~10 cm off the board plane, false "flight-end" points scatter and are rejected, while the real tip is pinpoint.
+- **Whole darts in 3D**: once the board is still, the app works out where every camera would see a dart in each spot, and keeps the one that fits all the pictures. A dark dart on a black bed still shows, and what only one camera sees is never scored.
 - **Multi-dart tracker** with layered anti-phantom gates: cross-camera consensus, scene-settle, contamination (arm-in-frame) rejection, and multi-camera confirmation. Darts thrown in quick succession are each scored independently.
 - **Automatic board-clear detection** — recognises when you pull the darts and resets for the next visit, even through arm motion.
 - **Live corrections**: undo a misread (`U`), correct any dart of the last two visits by clicking where it really landed, even after the turn has passed, recapture the background (`R`), or set the bull reference (`B`).
@@ -49,14 +49,18 @@ A shared engine powers eleven modes, each with its own scoreboard and cinematic 
 | **Bob's 27** | Doubles practice from a starting score of 27. |
 | **Scram** | Two players: a blocker closes numbers while the scorer scores on what is left. |
 
-And four **party games** of our own, where the board becomes something else and phones hold the secrets:
+And eight **party games** of our own, where the board becomes something else and phones hold the secrets:
 
 | Party game | Description |
 |---|---|
-| **Crazy Golf** | The ball rolls from where it lies to where your dart lands. Mind the bar, the beer and the dog. |
-| **The Cellar Job** | Crack a safe together by hot, warm and cold, without waking the landlord. One of you may be working for him. |
-| **Barrel Hunt** | Find the barrels your friends hid behind the numbers, before they find yours. |
-| **Woolly Jumpers** | Your three darts are fence posts. Pen as many sheep as you can, but not the ram. |
+| **Crazy Golf** | The ball rolls from where it lies to where your dart lands. Mind the bar, the beer, the dog and the goose. Three courses, 27 holes. |
+| **The Cellar Job** | Crack a safe together by hot, warm and cold, without waking the landlord, the pirate, the mummy or the dragon. One of you may be working for them. |
+| **Barrel Hunt** | Find the barrels your friends hid behind the numbers, before they find yours. Little ones need an exact dart. |
+| **Woolly Jumpers** | Your three darts are fence posts. Pen as many sheep as you can, but not the ram. Mind the mud, the pond and the goose. |
+| **Hot Potato** | Hit a lit number to pass it on, before it goes bang in your hands. |
+| **Splat the Rat** | Rats run on after every dart. Not the cat! |
+| **Tug of War** | Two teams, one rope, and mud in the middle. |
+| **Shove a Pint** | Slide pints onto the beer mat, and shove the others off the bar. |
 
 ![Woolly Jumpers](docs/manual/sheep.webp)
 
@@ -106,8 +110,8 @@ The AI picks mode-appropriate targets (checkout solver for X01, close-then-score
 - Board-manager status (connected / take-out in progress / stuck) is surfaced live in the UI.
 
 ### 🛠️ Calibration & alignment
-- **Auto-detect** fits the board boundary as a perspective-aware ellipse and snaps the alignment mesh to it — you only rotate to line up the numbers.
-- Manual 4-handle drag alignment and optional checkerboard intrinsic calibration are also supported.
+- **Lines itself up from the board's wires**: with an empty board it finds the wires and rings, works out where each camera is and how its lens bends the picture, and tells you how far off it is in millimetres. It reads the board's numbers too, and checks itself again whenever it starts.
+- Dragging four handles by hand is still there for when the board can't be found.
 
 ---
 
@@ -236,8 +240,9 @@ Run everything from the repo root so state files resolve correctly. See [CLAUDE.
 python3 tests/test_game.py               # X01 engine + checkout + hit detail
 python3 tests/test_games.py              # Cricket / ATC / Shanghai / Killer and the other modes + AI
 python3 tests/test_pub_games.py          # the party games: rules, secrets, undo and corrections
-python3 tests/test_autocal.py            # ellipse auto-calibration
+python3 tests/test_board_wires.py        # lining the cameras up from the board's wires
 python3 tests/test_consensus.py          # multi-dart cross-camera clustering
+python3 tests/test_dart_fit.py           # finding whole darts in 3D, and scoring once the board is still
 python3 tests/test_line_tips.py          # shaft-line tip localisation
 python3 tests/test_autodarts_adapter.py  # Autodarts adapter parsing
 python3 tests/test_capture_background.py # empty-board capture

@@ -1,6 +1,8 @@
 // How the game stands, in one line over the board of a phone in arcade mode, where
 // everything else is under it.
 import { panelScore } from '../gameInfo'
+import { Potato } from './Potato'
+import { Rope } from './Tug'
 
 const Big = ({ children }) => <b className="font-score text-2xl leading-none tabular-nums">{children}</b>
 
@@ -18,6 +20,10 @@ export default function PubStatus({ game, index, children }) {
           </>
         ),
         'Barrel Hunt': () => <><span>{index < 0 ? 'Beer left' : 'Ringed: your barrels'}</span><span className="flex gap-3">{game.players.map((p, i) => <span key={p.name} className={`flex items-baseline gap-1 ${p.state.out ? 'opacity-45' : ''}`}><span className="truncate max-w-14">{i === index ? 'You' : p.name}</span> <Big>{panelScore(game, p)}</Big></span>)}</span></>,
+        'Hot Potato': () => <><span className="flex items-center gap-2"><svg viewBox="-36 -40 72 62" aria-hidden="true" className="w-10 h-9"><Potato warm={t.warm} /></svg>{['Warm', 'Hot', 'Very hot!', 'Ouch!'][t.warm]}</span><span className="flex gap-3">{game.players.map((p, i) => <span key={p.name} className={`flex items-baseline gap-1 ${p.state.out ? 'opacity-45' : ''}`}><span className="truncate max-w-14">{i === index ? 'You' : p.name}</span> <Big>{p.score}</Big></span>)}</span></>,
+        'Tug of War': () => <Rope table={t} />,
+        'Splat the Rat': () => <><span>Round {Math.min(game.round, t.rounds)} of {t.rounds}</span><span className="flex items-baseline gap-2">{index < 0 ? me.name : 'You'}: <Big>{panelScore(game, me)}</Big></span></>,
+        'Shove a Pint': () => <><span>Round {Math.min(game.round, t.rounds)} of {t.rounds}</span><span className="flex items-baseline gap-2">On the mat <Big>{me.state.now}</Big> Total <Big>{panelScore(game, me)}</Big></span></>,
         'Woolly Jumpers': () => <><span>Round {Math.min(game.round, t.rounds)} of {t.rounds}</span><span className="flex items-baseline gap-2">{index < 0 ? me.name : 'You'}: <Big>{panelScore(game, me)}</Big></span></>,
       }[game.mode]()}
       {children}

@@ -22,6 +22,7 @@ import ai
 import detect
 from autodarts_adapter import notation_to_hit
 import party as party_module
+import pub_games
 import server
 from party import app, clean_persona, clean_text, parse_ifconfig, parse_windows_routes, party
 
@@ -159,9 +160,9 @@ check("bad dart number refused", ask("fix", {"dart": "S1", "seq": "1"}, sam).sta
 
 # ── games with secrets (pub_games.py) ──
 detect.end_game()
-for bad in ({"sleeper": "dead"}, {"holes": 4}, {"holes": True}):
+for bad in ({"place": "moon"}, {"pins": True}, {"pins": 3}, {"burns": [3]}, {"sleeper": "dead"}, {"holes": 4}, {"holes": True}):
     check(f"setup refused: {bad}", ask("setup", bad, sam).status_code == 400)
-ask("setup", {"players": ["Sam", "Alex", "Kim"], "mode": "The Cellar Job", "sleeper": "light", "best_of": 3}, sam)
+ask("setup", {"players": ["Sam", "Alex", "Kim"], "mode": "The Cellar Job", "sleeper": "light", "place": "cellar", "best_of": 3}, sam)
 check("The Cellar Job starts", ask("start", token=sam).status_code == 200 and detect.GAME.wakes == 17 and detect.GAME.legs_to_win == 1)
 told = {n: ask("secret", token=t, method="GET").json() for n, t in (("Sam", sam), ("Alex", alex), ("Kim", kim))}
 bent = [n for n, s in told.items() if s["bent"]]
@@ -180,14 +181,27 @@ ask("setup", {"mode": "Barrel Hunt"}, sam)
 ask("start", token=sam)
 own = ask("secret", token=alex, method="GET").json()
 check("your own barrels, and nobody else's", own["may_move"] and own["barrels"] == [
-      {k: b[k] for k in ("size", "start", "state")} for b in detect.GAME.players[1].hidden])
+      {k: b[k] for k in ("size", "start", "state", "pin", "far") if k in b} for b in detect.GAME.players[1].hidden])
+pin = next(i for i, b in enumerate(own["barrels"]) if b["pin"])
+turned = ask("do", {"do": "barrel", "barrel": pin, "n": pub_games.bay(own["barrels"][pin]["start"]), "far": not own["barrels"][pin]["far"]}, alex)
+check("a little one can be turned round", turned.status_code == 200 and detect.GAME.players[1].hidden[pin]["far"] != own["barrels"][pin]["far"])
+for mode, setting in (("Hot Potato", {"burns": 5}), ("Splat the Rat", {}), ("Tug of War", {"rope": "short"}), ("Shove a Pint", {"mat": "coaster"}), ("Crazy Golf", {"course": "haunted"}), ("Woolly Jumpers", {"land": "bog"})):
+    detect.end_game()
+    ask("setup", {"mode": mode, **setting}, sam)
+    started = ask("start", token=sam).status_code == 200
+    check(f"{mode} starts with its settings", started and detect.GAME.mode == mode and setting.items() <= detect.GAME.rules().items())
+    check("without telling a secret", '"fuse"' not in json.dumps(party.phone_state()) + json.dumps(server.current_state()))
+detect.end_game()
+ask("setup", {"mode": "Barrel Hunt"}, sam)
+ask("start", token=sam)
 check("a barrel can be hidden", any(ask("do", {"do": "barrel", "barrel": 0, "n": n}, alex).status_code == 200 for n in (20, 6, 3, 11)))
 detect.end_game()
 check("no secrets in other games", ask("secret", token=sam, method="GET").json() == {})
 ask("setup", {"mode": "Crazy Golf", "holes": 3, "cups": {"Sam": "bucket", "Kim": "bath"}}, sam)
 ask("start", token=sam)
 check("golf has the holes and cups", detect.GAME.rounds == 3 and [p.state["cup"] for p in detect.GAME.players] == ["bucket", "pint", "pint"])
-check("someone who waits moves the dog", ask("do", {"do": "dog", "x": 0, "y": -20}, alex).status_code == 200
+spots = [(0, -20), (0, 120), (0, -120), (120, 0), (-120, 0)]     # the hole is drawn at random, and something may lie there
+check("someone who waits moves the dog", any(ask("do", {"do": "dog", "x": x, "y": y}, alex).status_code == 200 for x, y in spots)
       and ask("do", {"do": "dog", "x": 0, "y": -30}, sam).status_code == 409)
 detect.end_game()
 check("the sheepdog has no such reach", ask("setup", {"reach": 12}, sam).status_code == 400)

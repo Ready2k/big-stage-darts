@@ -49,6 +49,7 @@ import numpy as np
 
 import detect
 import line_tips
+import lineup
 
 
 # ── Per-frame diagnostics ──────────────────────────────────────────────────────
@@ -89,8 +90,7 @@ class Recording:
         # Homographies (cam pixel -> canonical). load_alignment() reads ./alignment.json
         # from the cwd, so parse the recording's own copy directly here.
         align = json.loads((self.dir / "alignment.json").read_text())
-        self.homographies = {int(k): np.array(v, dtype=np.float64)
-                             for k, v in align.items()}
+        self.homographies = lineup.parse(align)
 
         # Empty-board grayscale references for background subtraction. Keys are
         # STRING cam indices in the npz (save_arrays stringifies them).
@@ -185,7 +185,7 @@ class Recording:
             all_tips_by_cam[cam_idx] = tips
             # Full shaft lines in pixel space for the line-intersection tip finder —
             # the same input the live detect loop now feeds find_tips_by_lines.
-            shafts_by_cam[cam_idx] = [(p1, p2) for p1, p2, _c in darts]
+            shafts_by_cam[cam_idx] = lineup.shafts(darts, self.homographies.get(cam_idx))
 
         # Mirror the live loop: shaft-line intersection (warp whole shafts to
         # canonical and meet them at the board plane), gated by the same tight
@@ -284,8 +284,7 @@ def _dump_canonical(rec, index, out_png):
         H = rec.homographies.get(cam_idx)
         if H is None:
             continue
-        warp = cv2.warpPerspective(frames[cam_idx], H,
-                                   (detect.CANONICAL_SIZE, detect.CANONICAL_SIZE))
+        warp = lineup.warp(frames[cam_idx], H)
         cv2.putText(warp, f"cam{cam_idx}", (8, 24),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
         panels.append(warp)

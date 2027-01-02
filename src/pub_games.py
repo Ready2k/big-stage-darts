@@ -1,5 +1,5 @@
 """Our own party games: Crazy Golf, The Cellar Job, Barrel Hunt and Woolly
-Jumpers. They run on the same machinery as every other mode (games.BaseGame), so
+Jumpers here, and four more in more_pub_games.py. They run on the same machinery as every other mode (games.BaseGame), so
 both detection engines, undo and corrections work unchanged. What is different:
 
 - The board is something else (a golf hole, a safe, a cellar, a field), and
@@ -24,6 +24,7 @@ import random
 import secrets
 
 import dartboard
+import golf_holes
 from games import BaseGame
 
 SEGMENTS = dartboard.SEGMENTS
@@ -99,7 +100,7 @@ class PubGame(BaseGame):
     # ── what players do between darts ──
 
     def do(self, name, action, data=None):
-        """`name` does something from their phone. Returns whether it was allowed."""
+        """`name` does something, from their phone or at the main screen. Returns whether it was allowed."""
         move = {"who": self.index_of(name), "do": action, "data": data}
         if move["who"] is None or self.over or not self._allowed(move):
             return False
@@ -166,21 +167,20 @@ CUPS = {"bucket": (30, 64), "pint": (20, 45), "thimble": (12, 28)}
 FIRM = 60           # a ball with more roll than this left jumps the cup
 MOST_STROKES = 6    # then you pick up
 DOG = 20
-# Walls are (x1, y1, x2, y2), beer (x, y, radius).
-HOLES = [
-    {"name": "The Front Door", "par": 2, "tee": (0, -140), "cup": (0, 95), "walls": [(-85, 0, -30, 0), (30, 0, 85, 0)], "beer": [], "dog": (75, 95)},
-    {"name": "Mind the Pint", "par": 3, "tee": (-120, -70), "cup": (105, 70), "walls": [(20, 150, 20, 70)], "beer": [(0, 0, 36)], "dog": (40, -100)},
-    {"name": "Round the Bar", "par": 3, "tee": (-110, 80), "cup": (110, 80), "walls": [(0, 165, 0, 45)], "beer": [(-70, -70, 28)], "dog": (45, -45)},
-    {"name": "The Snug", "par": 2, "tee": (120, -90), "cup": (-70, 60), "walls": [(-130, 5, -45, 5)], "beer": [(40, 75, 28)], "dog": (-60, -60)},
-    {"name": "Two Bar Stools", "par": 2, "tee": (0, 145), "cup": (0, -105), "walls": [(-95, 20, -28, 20), (28, 20, 95, 20)], "beer": [(-90, -80, 26), (90, -80, 26)], "dog": (75, -20)},
-    {"name": "Past the Jukebox", "par": 3, "tee": (-130, -60), "cup": (90, -90), "walls": [(-20, -165, -20, -40)], "beer": [(70, 30, 30)], "dog": (20, 60)},
-    {"name": "The Fruit Machine", "par": 3, "tee": (100, 110), "cup": (-105, -80), "walls": [(-60, 60, 40, -40)], "beer": [(-110, 60, 26)], "dog": (40, -110)},
-    {"name": "The Long Corridor", "par": 4, "tee": (-60, -145), "cup": (60, 125), "walls": [(-25, -165, -25, -20), (25, 20, 25, 165)], "beer": [], "dog": (100, -80)},
-    {"name": "Last Orders", "par": 3, "tee": (0, -150), "cup": (0, 0), "walls": [(-45, -45, 45, -45), (-45, -45, -45, 45)], "beer": [(95, 95, 30)], "dog": (110, 20)},
-]
+GOOSE = 24          # how near the ball has to pass for the goose to take it
+MOUTH = 15          # and to fall into a secret passage
+HOLES = golf_holes.COURSES["pub"]
 
 
 BAR = 14            # the ball's middle stays this far from the line of a bar: half of each
+
+
+def off_bar(wall, x, y):
+    """How far a place is from the nearest point of a bar."""
+    x1, y1, x2, y2 = wall
+    k = ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / ((x2 - x1) ** 2 + (y2 - y1) ** 2)
+    k = max(0.0, min(1.0, k))
+    return math.hypot(x - x1 - k * (x2 - x1), y - y1 - k * (y2 - y1))
 
 
 def bump(wall, x, y, vx, vy):
@@ -228,16 +228,20 @@ def in_the_way(hole, x, y):
     return any(h and h[0] < far for h in hits)
 
 
-def roll(hole, dog, start, to, size="pint"):
+def roll(hole, dog, start, to, size="pint", goose=None):
     """Roll the ball from `start` towards `to`. Returns (path, how it ended):
-    in, mat, rest, beer or dog."""
+    in, mat, rest, beer, sand, dog or goose."""
     cup, mat = CUPS[size]
     (x, y), (cx, cy), path = start, hole["cup"], [start]
     left = math.hypot(to[0] - x, to[1] - y)
     if left < 0.5:
         return path, "rest"
     vx, vy = (to[0] - x) / left, (to[1] - y) / left
-    for _ in range(6):
+    ways = [m for x1, y1, x2, y2 in hole["pipes"] for m in ((x1, y1, x2, y2), (x2, y2, x1, y1))]
+    round_things = ([(*b, "beer") for b in hole["beer"]] + ([(*dog, DOG, "dog")] if dog else [])
+                    + ([(*goose, GOOSE, "goose")] if goose else [])
+                    + [(*b, "sand") for b in hole["sand"] if math.hypot(b[0] - x, b[1] - y) >= b[2]])
+    for _ in range(8):
         if left <= 0.5:
             break
         far, what, wall = left, "rest", None
@@ -245,7 +249,7 @@ def roll(hole, dog, start, to, size="pint"):
             hit = bump(bar, x, y, vx, vy)
             if hit and hit[0] < far:
                 far, what, wall = hit[0], "wall", hit[1:]
-        for ox, oy, r, name in [(*b, "beer") for b in hole["beer"]] + ([(*dog, DOG, "dog")] if dog else []):
+        for ox, oy, r, name in round_things + [(mx, my, MOUTH, ("pipe", ex, ey)) for mx, my, ex, ey in ways]:
             along = (ox - x) * vx + (oy - y) * vy
             off = math.hypot(ox - x - vx * along, oy - y - vy * along)
             if off < r and along >= 0:
@@ -257,8 +261,14 @@ def roll(hole, dog, start, to, size="pint"):
             # By way of where it passes the cup: straight there could cut a corner.
             return path + ([(x + vx * near, y + vy * near)] if near > 0.5 else []) + [hole["cup"]], "in"
         x, y, left = x + vx * far, y + vy * far, left - far
+        if what[0] == "pipe":       # down here and up there, still going the same way
+            path += [(mouth[0], mouth[1]) for mouth in ways if mouth[2:] == what[1:]] + [what[1:]]
+            (x, y), ways, left = what[1:], [], max(left, 30.0)
+            continue
+        if what == "sand":
+            x, y = x + vx * 8, y + vy * 8
         path.append((x, y))
-        if what in ("beer", "dog"):
+        if what in ("beer", "dog", "goose", "sand"):
             return path, what
         if wall is None:
             break
@@ -272,16 +282,19 @@ def roll(hole, dog, start, to, size="pint"):
     return path, "mat" if on_mat else "rest"
 
 
-def stroke(hole, dog, ball, dart, size):
+def stroke(hole, dog, ball, dart, size, goose=None):
     """One dart: (where the ball lies, strokes it cost, holed, path, how it ended)."""
     if dart is None or math.hypot(*dart) > EDGE:
         return ball, 1, False, [ball], "miss"
-    path, end = roll(hole, dog, ball, dart, size)
+    path, end = roll(hole, dog, ball, dart, size, goose)
     if end == "in":
         return hole["cup"], 1, True, path, end
     if end == "mat":
         return hole["cup"], 2, True, path + [hole["cup"]], end
     return {"beer": ball, "dog": hole["tee"]}.get(end, path[-1]), 1, False, path, end
+
+
+WET = {"pub": "Straight into somebody’s pint.", "seaside": "Splash, into the rock pool.", "haunted": "Glug. That’s green slime."}
 
 
 def golf_words(strokes, par):
@@ -295,22 +308,24 @@ class GolfGame(PubGame):
     lands. Fewest strokes wins; a tie is played off on the last hole."""
 
     mode = "Crazy Golf"
-    _undo_also = PubGame._undo_also + ("hole_no", "dog", "dog_moved", "play_off")
+    _undo_also = PubGame._undo_also + ("hole_no", "dog", "dog_moved", "play_off", "goose")
 
-    def __init__(self, player_names, rounds=9, cups=None, **kw):
+    def __init__(self, player_names, rounds=9, cups=None, course=None, **kw):
         self.rounds = max(1, min(len(HOLES), rounds or len(HOLES)))
+        self.course = course
         self.cups = {k: v for k, v in (cups or {}).items() if v in CUPS}
         super().__init__(player_names, **kw)
 
     def rules(self):
-        return {"rounds": self.rounds, "cups": {p.name: p.state["cup"] for p in self.players}}
+        return {"rounds": self.rounds, "course": self.course, "cups": {p.name: p.state["cup"] for p in self.players}}
 
     @property
     def hole(self):
-        return HOLES[min(self.hole_no, self.rounds - 1)]
+        return self.holes[min(self.hole_no, self.rounds - 1)]
 
     def _init_players(self):
-        self.hole_no, self.play_off = 0, None
+        self.hole_no, self.play_off, self.goose = 0, None, None
+        self.holes = golf_holes.lay_out(self.course, self.rounds, random.Random(f"{self.seed}/course"))
         for p in self.players:
             level = {"Beginner": "bucket", "Pro": "thimble"}.get(p.ai_level, "pint") if p.is_ai else "pint"
             p.state = {"cup": self.cups.get(p.name, level), "card": []}
@@ -323,6 +338,10 @@ class GolfGame(PubGame):
             p.state.update(ball=list(self.hole["tee"]), strokes=0,
                            done=self.play_off is not None and i not in self.play_off)
         self.dog, self.dog_moved, self.round_no = self.hole["dog"], [], self.hole_no + 1
+        # Now and then a goose has wandered in. Not in the plain nine holes of the pub.
+        self.goose = None
+        if self.course and self._chance("honk").random() < 0.45:
+            self.goose = self._new_place("goose", away=70)
         if self.hole_no:
             order = [(self.hole_no + i) % len(self.players) for i in range(len(self.players))]
             self.current = next(i for i in order if not self.players[i].state["done"])
@@ -332,12 +351,14 @@ class GolfGame(PubGame):
     def _room_for_dog(self, x, y):
         balls = [p.state["ball"] for p in self.players if not p.state["done"]]
         return (math.hypot(x, y) <= 145 and math.dist((x, y), self.hole["cup"]) > 62
-                and all(math.dist((x, y), b) > 38 for b in balls))
+                and all(math.dist((x, y), b) > 38 for b in balls)
+                and all(math.dist((x, y), m) > 40 for p in self.hole["pipes"] for m in (p[:2], p[2:])))
 
     def movers(self):
-        """Who may still move the dog on this hole: not whoever is throwing."""
-        return [i for i, p in enumerate(self.players)
-                if p.name in self.phones and i != self.current and i not in self.dog_moved]
+        """Who may still move the dog on this hole: not whoever is throwing, unless
+        nobody else here could."""
+        people = [i for i, p in enumerate(self.players) if not p.is_ai]
+        return [i for i in people if (i != self.current or len(people) == 1) and i not in self.dog_moved]
 
     def _allowed(self, move):
         d = move["data"]
@@ -353,23 +374,34 @@ class GolfGame(PubGame):
 
     def _apply(self, p, hit):
         s, hole = p.state, self.hole
-        ball, cost, holed, path, end = stroke(hole, self.dog, tuple(s["ball"]), self._landed, s["cup"])
+        ball, cost, holed, path, end = stroke(hole, self.dog, tuple(s["ball"]), self._landed, s["cup"], self.goose)
+        if end == "goose":      # it flies off with the ball, and drops it who knows where
+            was, ball = self.goose, self._drop()
         s["strokes"] = min(MOST_STROKES, s["strokes"] + cost)
         s["ball"], s["done"] = list(ball), holed or s["strokes"] >= MOST_STROKES
         if s["done"] and self.play_off is None:
             s["card"] = s["card"] + [s["strokes"]]
             p.score += s["strokes"]
         words = golf_words(s["strokes"], hole["par"])
-        self.moment = {"end": end, "who": self.current, "path": [[round(v, 1) for v in q] for q in path], "hole": self.hole_no,
+        mouths = {(p[:2], p[2:]) for p in hole["pipes"]}
+        self.moment = {"end": end, "who": self.current, "path": [[round(v, 1) for v in q] for q in path], "hole": self.hole_no, "theme": hole["theme"],
                        "strokes": s["strokes"], "done": s["done"], "holed": holed, "under": s["strokes"] - hole["par"]}
         if end == "dog":        # it has a run with the ball, and lies down somewhere else
             was, self.dog = self.dog, self._new_place("woken") or self.dog
             self.moment.update(dog_from=was, dog_to=self.dog)
+        if end == "goose":
+            self.goose = self._new_place("goose", away=70) or was
+            self.moment.update(goose_from=was, goose_to=self.goose, dropped=ball)
+        under = [i for i, (a, b) in enumerate(zip(path, path[1:])) if (a, b) in mouths or (b, a) in mouths]
+        if under:
+            self.moment["pipe"] = under
         return 0, {
             "in": f"{words} for {p.name}!",
             "mat": f"On the beer mat, so {p.name} taps in. {words}.",
             "dog": f"{p.name} woke the dog! It ran off with the ball, and dropped it on the tee.",
-            "beer": f"Straight into somebody’s pint. {p.name} goes again from the same spot.",
+            "goose": f"HONK! The goose has {p.name}’s ball, and drops it {'closer to' if math.dist(ball, hole['cup']) < math.dist(path[0], hole['cup']) else 'further from'} the cup.",
+            "beer": f"{WET[hole['theme']]} {p.name} goes again from the same spot.",
+            "sand": f"Stuck in the sand, {round(math.dist(ball, hole['cup']) / 10)} cm from the cup.",
             "miss": "Off the table! That’s a stroke, and the ball stays put.",
         }.get(end, f"{p.name} rolls it to {round(math.dist(ball, hole['cup']) / 10)} cm from the cup.") + (
             f" {p.name} picks up after {MOST_STROKES}." if s["done"] and not holed else "")
@@ -405,23 +437,34 @@ class GolfGame(PubGame):
         self.message += f" All square, so {_listed([self.players[i].name for i in best])} play the last hole again."
 
     def _wander(self):
-        """With no phones to move it, the dog gets up by itself once a hole."""
+        """With no phones, and when nobody has moved it, the dog gets up by itself once a hole."""
         place = self._new_place("dog")
         if place:
             self.dog, self.dog_moved = place, [-1]
             self.message += " The dog finds a new spot."
 
-    def _new_place(self, what):
+    def _new_place(self, what, away=60):
         r = self._chance(what)
-        places = ((round(r.uniform(-140, 140)), round(r.uniform(-140, 140))) for _ in range(40))
-        return next((q for q in places if math.dist(q, self.dog) > 60 and self._room_for_dog(*q)), None)
+        places = ((round(r.uniform(-140, 140)), round(r.uniform(-140, 140))) for _ in range(60))
+        others = [self.dog] + ([self.goose] if self.goose else [])
+        return next((q for q in places if all(math.dist(q, o) > away for o in others) and self._room_for_dog(*q)), None)
+
+    def _drop(self):
+        """Where the goose lets go of the ball: not in the beer or on a bar, nor right by the cup."""
+        r, hole = self._chance("dropped"), self.hole
+        places = [(round(r.uniform(-135, 135)), round(r.uniform(-135, 135))) for _ in range(200)]
+        fine = lambda q: (math.hypot(*q) <= 145 and math.dist(q, hole["cup"]) > 66 and math.dist(q, self.dog) > 40
+                          and all(math.dist(q, b[:2]) > b[2] + 8 for b in hole["beer"] + hole["sand"])
+                          and all(math.dist(q, m) > 30 for p in hole["pipes"] for m in (p[:2], p[2:]))
+                          and all(off_bar(w, *q) > 2 * BAR for w in hole["walls"]))
+        return next((q for q in places if fine(q)), hole["tee"])
 
     def mode_label(self):
         return "Crazy Golf"
 
     def _table(self):
-        return {"holes": self.rounds, "hole_no": self.hole_no, "hole": self.hole, "cups": CUPS, "dog": self.dog,
-                "pars": [h["par"] for h in HOLES[:self.rounds]], "movers": self.movers(), "play_off": self.play_off}
+        return {"holes": self.rounds, "hole_no": self.hole_no, "hole": self.hole, "cups": CUPS, "dog": self.dog, "goose": self.goose,
+                "course": self.course, "pars": [h["par"] for h in self.holes], "movers": self.movers(), "play_off": self.play_off}
 
     def aim_at(self, spread, tries=60, throws=10):
         hole, s = self.hole, self.player.state
@@ -430,8 +473,8 @@ class GolfGame(PubGame):
             a, r = random.uniform(0, 2 * math.pi), math.sqrt(random.random()) * 155
             at, total = (r * math.cos(a), r * math.sin(a)) if i else hole["cup"], 0
             for _ in range(throws):
-                lie, _cost, _done, _path, end = stroke(hole, self.dog, ball, (random.gauss(at[0], spread), random.gauss(at[1], spread)), s["cup"])
-                if end == "rest":
+                lie, _cost, _done, _path, end = stroke(hole, self.dog, ball, (random.gauss(at[0], spread), random.gauss(at[1], spread)), s["cup"], self.goose)
+                if end in ("rest", "sand"):
                     clear = roll(hole, self.dog, lie, hole["cup"], s["cup"])[1] == "in"
                     total += clear - math.dist(lie, hole["cup"]) / 900
                 else:
@@ -447,6 +490,22 @@ CODE = 4                                                    # numbers in the cod
 SLEEPERS = {"heavy": 40, "snoring": 24, "light": 17}        # noise that wakes the landlord
 CLANG = 3                                                   # noise of a dart off the board
 NTH = ("first", "second", "third", "last")
+# Where the safe stands. Each place has its own sleeper and its own twist: in the
+# cellar none; on the ship a parrot sits on a number and squawks when a dart comes
+# there; in the tomb the sand covers all but the last few clues; in the cave singles
+# are loud and doubles and trebles make no noise. `easier` is added to the noise he sleeps through.
+PLACES = {
+    "cellar": {"who": "landlord", "vault": "safe", "opens": "The safe swings open!", "wakes": "“WHO’S DOWN THERE?” The landlord is up!",
+               "hush": "hums a lullaby. The landlord settles down.", "easier": 0},
+    "ship": {"who": "captain", "vault": "treasure chest", "opens": "The treasure chest springs open!", "wakes": "“WHO’S AT ME TREASURE?” The captain is up!",
+             "hush": "hums a shanty. The captain settles down.", "easier": 3},
+    "tomb": {"who": "mummy", "vault": "burial chamber", "opens": "The burial chamber grinds open!", "wakes": "“WHO WAKES THE DEAD?” The mummy is up!",
+             "hush": "whispers an old spell. The mummy lies down again.", "easier": 3},
+    "cave": {"who": "dragon", "vault": "golden gate", "opens": "The golden gate swings open!", "wakes": "“I SMELL BURGLARS!” The dragon is up!",
+             "hush": "hums a lullaby. The dragon curls up again.", "easier": 9},
+}
+SQUAWK = 3              # noise the parrot makes
+CLUES = 4               # what the sand in the tomb leaves to be seen
 
 
 def heat(n, want):
@@ -461,23 +520,25 @@ def still_possible(tries):
 
 
 class CellarGame(PubGame):
-    """Crack the landlord's safe together: four different numbers, one at a time.
+    """Crack the safe of a sleeping landlord (or captain, mummy or dragon) together: four different numbers, one at a time.
     With three or more phones, one player works for the landlord."""
 
     mode = "The Cellar Job"
-    _undo_also = PubGame._undo_also + ("found", "noise", "tries", "outcome", "votes", "verdict")
+    _undo_also = PubGame._undo_also + ("found", "noise", "tries", "outcome", "votes", "verdict", "parrot")
 
-    def __init__(self, player_names, sleeper="snoring", inside=True, **kw):
+    def __init__(self, player_names, sleeper="snoring", inside=True, place=None, **kw):
+        self.asked = place if place in (*PLACES, "random") else "cellar"
         self.sleeper = sleeper if sleeper in SLEEPERS else "snoring"
         self.inside = inside is not False
         super().__init__(player_names, **kw)
 
     def _init_players(self):
         self.found, self.noise, self.tries = 0, 0, []
-        self.outcome, self.votes, self.verdict = None, {}, None
+        self.outcome, self.votes, self.verdict, self.parrot = None, {}, None, None
+        self.place = random.Random(f"{self.seed}/place").choice(list(PLACES)) if self.asked == "random" else self.asked
 
     def rules(self):
-        return {"sleeper": self.sleeper, "inside": self.inside}
+        return {"sleeper": self.sleeper, "inside": self.inside, "place": self.asked}
 
     def _deal(self):
         # Drawn again for every game, a rematch too: who starts, the code, who works
@@ -490,6 +551,11 @@ class CellarGame(PubGame):
         self.bent = r.choice(crew) if self.inside and len(crew) >= 3 else None
         which = r.sample(range(CODE), CODE)
         self.tips = {i: self._tip(which[k % CODE], r) for k, i in enumerate(crew)}
+        self._parrot_flies()
+
+    def _parrot_flies(self):
+        if self.place == "ship":
+            self.parrot = self._chance("parrot").choice([n for n in SEGMENTS if n != self.parrot])
 
     def _tip(self, i, r):
         n = self.code[i]
@@ -501,7 +567,7 @@ class CellarGame(PubGame):
 
     @property
     def wakes(self):
-        return SLEEPERS[self.sleeper]
+        return SLEEPERS[self.sleeper] + PLACES[self.place]["easier"]
 
     @property
     def voting(self):
@@ -523,14 +589,15 @@ class CellarGame(PubGame):
         """Nobody wins this alone, so there is no winner to give a leg to."""
 
     def _apply(self, p, hit):
-        n = hit.segment
+        n, here = hit.segment, PLACES[self.place]
         self.moment = {"who": self.current, "n": n}
         if n == 25:
             quiet = 5 if hit.ring == "INNER_BULL" else 3
             self.noise = max(0, self.noise - quiet)
             self.moment["end"] = "hush"
-            return 0, f"{p.name} hits the bull and hums a lullaby. The landlord settles down."
-        self.noise += 1 if n else CLANG
+            return 0, f"{p.name} hits the bull and {here['hush']}"
+        quiet = self.place == "cave" and hit.multiplier > 1
+        self.noise += CLANG if not n else 0 if quiet else 2 if self.place == "cave" else 1
         if not n:
             self.moment["end"] = "clang"
             words = f"CLANG! {p.name} hits the wall. That’s {CLANG} lots of noise."
@@ -543,7 +610,7 @@ class CellarGame(PubGame):
                 words = f"Click! {n} is the {NTH[self.found - 1]} number."
                 if self.found == CODE:
                     self.outcome, end = "open", "safe"
-                    words = f"{n}! The safe swings open!"
+                    words = f"{n}! {here['opens']}"
             else:
                 if hit.multiplier > 1:
                     turn = 1 if turns(n, want) > 0 else -1
@@ -553,10 +620,17 @@ class CellarGame(PubGame):
                 if turn:
                     words += f" Turn it {'clockwise' if turn > 0 else 'anticlockwise'}."
             self.moment.update(end=end, turn=turn)
+            if self.place == "tomb":
+                self.tries = self.tries[-CLUES:]
+            if n == self.parrot:
+                self.noise += SQUAWK
+                self.moment["squawk"] = True
+                words += " SQUAWK! That was the parrot’s perch."
+                self._parrot_flies()
         if self.outcome is None and self.noise >= self.wakes:
             self.outcome = "woken"
             self.moment["end"] = "woken"
-            words = "“WHO’S DOWN THERE?” The landlord is up!"
+            words = here["wakes"]
         return 0, words
 
     # ── the vote ──
@@ -608,7 +682,7 @@ class CellarGame(PubGame):
                 "code": self.code if i == self.bent else None, "vote": self.votes.get(i)}
 
     def _table(self):
-        return {"found": self.found, "length": CODE, "noise": self.noise, "wakes": self.wakes, "sleeper": self.sleeper,
+        return {"found": self.found, "length": CODE, "noise": self.noise, "wakes": self.wakes, "sleeper": self.sleeper, "place": self.place, "parrot": self.parrot,
                 "tries": self.tries, "can": still_possible(self.tries), "outcome": self.outcome, "voting": self.voting,
                 "voters": self._voters() if self.voting else [], "voted": sorted(self.votes),
                 "code": self.code if self.over else self.code[:self.found], "watch": self.bent is not None,
@@ -625,26 +699,45 @@ class CellarGame(PubGame):
         # Late on, a lullaby buys time if the bull is within reach.
         if self.noise >= self.wakes - 2 and len(can) > 2 and spread < 20:
             return 0.0, 0.0
-        return bed(min(random.sample(can, len(can)), key=left))
+        return bed(min(random.sample(can, len(can)), key=lambda n: left(n) * (1.6 if n == self.parrot else 1)),
+                   103 if self.place == "cave" and spread < 30 else 134.5)
 
 
 # ── Barrel Hunt ──────────────────────────────────────────────────────────────
 
-def barrel_sizes(players):
-    return [3, 2] if players <= 2 else [2, 1] if players <= 4 else [1, 1]
+# How many barrels everybody hides, by the numbers each lies behind: for two
+# players, for three or four, and for more.
+STOCKS = {"few": ([2, 1], [1, 1], [1]), "normal": ([3, 2], [2, 1], [1, 1]), "many": ([3, 3, 2], [2, 2, 1], [2, 1])}
+HALF = 103          # the middle of the treble ring: a pin stands inside it or outside
+
+
+def barrel_sizes(players, stock="normal"):
+    return STOCKS[stock][0 if players <= 2 else 1 if players <= 4 else 2]
 
 
 HIDE_SECS = 25      # how long the computer waits while people hide theirs
 
 
+at_depth = bed      # aim_at() has a bed() of its own
+
+
 class BarrelGame(PubGame):
     """Everybody's barrels are hidden behind the numbers. A single cracks one, a
     double or treble smashes it, and your own number mends yours. The last player
-    with beer wins."""
+    with beer wins. A pin is a little barrel that stands at the front (`far` false,
+    from the treble ring in) or the back of its bay, and only a dart there hits it."""
 
     mode = "Barrel Hunt"
     fewest = 2
     _undo_also = PubGame._undo_also + ("tapped",)
+
+    def __init__(self, player_names, stock="normal", pins=0, **kw):
+        self.stock = stock if stock in STOCKS else "normal"
+        self.pins = pins if pins in (0, 1, 2) else 0
+        super().__init__(player_names, **kw)
+
+    def rules(self):
+        return {"stock": self.stock, "pins": self.pins}
 
     def _init_players(self):
         self.tapped = {}
@@ -652,8 +745,10 @@ class BarrelGame(PubGame):
     def _deal(self):
         for i, p in enumerate(self.players):
             r, barrels = random.Random(f"{self.seed}/{i}"), []
-            for size in barrel_sizes(len(self.players)):
-                b = {"size": size, "start": 0, "state": ["whole"] * size, "seen": [False] * size}
+            for size in barrel_sizes(len(self.players), self.stock) + [0] * self.pins:
+                b = {"pin": not size, "size": size or 1, "start": 0, "state": ["whole"] * (size or 1), "seen": [False] * (size or 1)}
+                if b["pin"]:
+                    b["far"] = r.random() < 0.5
                 b["start"] = r.choice([s for s in range(20) if self._fits(barrels, b, s)])
                 barrels.append(b)
             p.hidden = barrels      # not in `state`, which everyone is sent
@@ -691,11 +786,15 @@ class BarrelGame(PubGame):
         if not (0 <= d["barrel"] < len(barrels) and d["n"] in SEGMENTS):
             return False
         b, start = barrels[d["barrel"]], SEGMENTS.index(d["n"])
-        return any(s != "smashed" for s in b["state"]) and start != b["start"] and self._fits(barrels, b, start)
+        moved = start != b["start"] or (b["pin"] and d.get("far") is not None and d["far"] != b["far"])
+        return any(s != "smashed" for s in b["state"]) and moved and self._fits(barrels, b, start)
 
     def _move(self, move):
         p, d = self.players[move["who"]], move["data"]
-        self._put(p.hidden[d["barrel"]], SEGMENTS.index(d["n"]))
+        b = p.hidden[d["barrel"]]
+        self._put(b, SEGMENTS.index(d["n"]))
+        if b["pin"] and d.get("far") is not None:
+            b["far"] = d["far"]
         if self.dart_seq:
             p.state["rolls"] -= 1
             self.message = f"{p.name} has rolled a barrel away. Anyone’s guess where."
@@ -709,7 +808,10 @@ class BarrelGame(PubGame):
         """For a player without a phone: whichever barrel is best known moves."""
         b = max((b for b in p.hidden if any(s != "smashed" for s in b["state"])), key=lambda b: sum(b["seen"]))
         spots = [s for s in range(20) if s != b["start"] and self._fits(p.hidden, b, s)]
-        self._put(b, self._chance("roll").choice(spots))
+        r = self._chance("roll")
+        self._put(b, r.choice(spots))
+        if b["pin"]:
+            b["far"] = r.random() < 0.5
 
     # ── darts ──
 
@@ -726,7 +828,8 @@ class BarrelGame(PubGame):
                 return 0, f"Bull! {p.name} can roll a barrel somewhere else, on their phone."
             self._roll_by_itself(p)
             return 0, f"Bull! {p.name} is quietly rolling a barrel somewhere else."
-        did, out = {"cracked": [], "smashed": [], "patched": [], "own": []}, []
+        did, out, clink = {"cracked": [], "smashed": [], "patched": [], "own": []}, [], False
+        far = math.hypot(*self._landed) > HALF
         for i, q in enumerate(self.players):
             for b in q.hidden:
                 if n not in self._bays(b):
@@ -734,6 +837,9 @@ class BarrelGame(PubGame):
                 k = self._bays(b).index(n)
                 was = b["state"][k]
                 if was == "smashed":
+                    continue
+                if b["pin"] and b["far"] != far:
+                    clink = clink or i != me
                     continue
                 b["seen"][k] = True
                 if i == me:
@@ -753,14 +859,16 @@ class BarrelGame(PubGame):
             beside = {bay(place - 1), bay(place + 1)}
             drip = any(s != "smashed" and m in beside for i, q in enumerate(self.players) if i != me
                        for b in q.hidden for m, s in zip(self._bays(b), b["state"]))
-        self.tapped = {**self.tapped, str(n): "hit" if hits else "drip" if drip else "dry"}
-        end = next((k for k in ("smashed", "cracked", "patched", "own") if did[k]), "drip" if drip else "dry")
+        else_ = "clink" if clink else "drip" if drip else "dry"
+        self.tapped = {**self.tapped, str(n): "hit" if hits else (else_ + ("-far" if far else "-near") if clink else else_)}
+        end = next((k for k in ("smashed", "cracked", "patched", "own") if did[k]), else_)
         self.moment.update(end=end, out=out)
         words = {
             "smashed": f"{hit.label}! Beer everywhere. That was {_listed(did['smashed'] or ['?'])}’s.",
             "cracked": f"Knock, knock… {n} sounds full! {_listed(did['cracked'] or ['?'])}’s {'barrels are' if len(did['cracked']) > 1 else 'barrel is'} leaking.",
             "patched": f"{p.name} finds the leak in {n} and patches it up.",
             "own": f"{n} is {p.name}’s own barrel. No harm done, but now everyone knows where it is.",
+            "clink": f"Clink! There’s a little barrel in {n}, but {'nearer the middle than that' if far else 'further out than that'}.",
             "drip": f"Nothing in {n}, but listen… something’s dripping next door.",
             "dry": f"{n} is empty, and so are the bays either side.",
         }[end]
@@ -783,24 +891,28 @@ class BarrelGame(PubGame):
     # ── what the screens get ──
 
     def _pieces(self, p):
-        return [{"n": n, "state": s, "seen": seen} for b in p.hidden for n, s, seen in zip(self._bays(b), b["state"], b["seen"])]
+        return [{"n": n, "state": s, "seen": seen, **({"pin": True, "far": b["far"]} if b["pin"] else {})} for b in p.hidden for n, s, seen in zip(self._bays(b), b["state"], b["seen"])]
 
     def secret_for(self, name):
         i = self.index_of(name)
         if i is None:
             return None
-        return {"barrels": [{k: b[k] for k in ("size", "start", "state")} for b in self.players[i].hidden],
+        return {"barrels": [{k: b[k] for k in ("size", "start", "state", "pin", "far") if k in b} for b in self.players[i].hidden],
                 "may_move": not self.over and self.may_move(i)}
 
     def _table(self):
         return {"tapped": self.tapped, "hiding": not self.dart_seq, "movers": [i for i in range(len(self.players)) if self.may_move(i)],
-                "found": [{"who": i, "n": s["n"], "state": s["state"]} for i, p in enumerate(self.players)
+                "found": [{k: v for k, v in {"who": i, **s}.items() if k != "seen"} for i, p in enumerate(self.players)
                           for s in self._pieces(p) if s["seen"] or self.over]}
 
     def aim_at(self, spread):
         """Only what everybody knows, and where their own barrels are."""
         me, mine = self.current, {s["n"]: s["state"] for s in self._pieces(self.player)}
+        known = [s for i, p in enumerate(self.players) if i != me for s in self._pieces(p) if s["seen"]] + [s for s in self._pieces(self.player)]
         found = {s["n"]: s["state"] for i, p in enumerate(self.players) if i != me for s in self._pieces(p) if s["seen"]}
+        depth = {s["n"]: 136 if s["far"] else 72 for s in reversed(known) if "far" in s}
+        heard = {int(n): 72 if sign == "clink-far" else 136 for n, sign in self.tapped.items() if sign.startswith("clink")}
+        bed = lambda n: at_depth(n, depth.get(n, 134.5))
         leaking = [n for n, s in found.items() if s == "cracked"]
         if leaking:
             return bed(random.choice(leaking))
@@ -810,6 +922,8 @@ class BarrelGame(PubGame):
         whole = [n for n, s in found.items() if s == "whole"]
         if whole:
             return bed(random.choice(whole))
+        if heard:
+            return at_depth(*random.choice(list(heard.items())))
 
         def promise(n):
             if str(n) in self.tapped or mine.get(n, "smashed") != "smashed":
@@ -825,7 +939,12 @@ class BarrelGame(PubGame):
 # ── Woolly Jumpers ───────────────────────────────────────────────────────────
 
 FLOCK = ["white"] * 10 + ["black"] * 2 + ["ram"]
-WORTH = {"white": 1, "black": 3, "ram": 0}
+WORTH = {"white": 1, "black": 3, "ram": 0, "duck": 2, "goose": 5}
+BIRDS = ("duck", "goose")
+# What the field is like: mud, where sheep get stuck; a pond with ducks, which sheep
+# walk round; snow, on which they slide twice as far; and geese, which make off with posts.
+LANDS = {"meadow": {}, "bog": {"mud": 4, "birds": ["goose"]}, "pond": {"pond": 36, "birds": ["duck"] * 3 + ["goose"]}, "snow": {"slide": 2}}
+HONK = 34               # how near a post has to go in for the goose to take it
 SCARE = 60              # sheep nearer than this run from a post going in
 FIELD = 158             # how far from the bull they go
 # The shorter the fence, the more each sheep is worth: (up to this many mm of it, times).
@@ -851,15 +970,31 @@ def _keep_in(x, y):
     return (x * FIELD / r, y * FIELD / r) if r > FIELD else (x, y)
 
 
-def frighten(sheep, post):
-    """The flock after a post goes in: whoever is near runs straight away from it."""
+def stuck(s, mud):
+    return s["kind"] not in BIRDS and any(math.dist((s["x"], s["y"]), m[:2]) < m[2] for m in mud)
+
+
+def dry(x, y, pond):
+    """That place, or the nearest one that isn't in the pond."""
+    if pond:
+        d = math.dist((x, y), pond[:2])
+        if d < pond[2] + 6:
+            k = (pond[2] + 6) / d if d > 0.1 else 0
+            return (pond[0] + (x - pond[0]) * k, pond[1] + (y - pond[1]) * k) if k else (pond[0] + pond[2] + 6, pond[1])
+    return x, y
+
+
+def frighten(sheep, post, mud=(), pond=None, slide=1):
+    """The flock after a post goes in: whoever is near runs straight away from it,
+    but for sheep in the mud and geese, which are afraid of nothing."""
     after = []
     for s in sheep:
         d = math.dist((s["x"], s["y"]), post)
-        if d < SCARE:
+        if d < SCARE and s["kind"] != "goose" and not stuck(s, mud):
             dx, dy = ((s["x"] - post[0]) / d, (s["y"] - post[1]) / d) if d > 0.1 else (0.0, 1.0)
-            far = (SCARE - d) * 0.7
+            far = (SCARE - d) * 0.7 * slide
             x, y = _keep_in(s["x"] + dx * far, s["y"] + dy * far)
+            x, y = (x, y) if s["kind"] in BIRDS else dry(x, y, pond)
             s = {**s, "x": round(x, 1), "y": round(y, 1)}
         after.append(s)
     return after
@@ -877,16 +1012,18 @@ def run_of(first, last):
     return [bay(start + (i if d > 0 else -i)) for i in range(abs(d) + 1)]
 
 
-def herd(sheep, first, last):
+def herd(sheep, first, last, mud=(), pond=None):
     """The flock after the dog has run round the edge: whoever is outside, by one
     of the numbers it passed, comes in towards the middle and a little along with it."""
     passed, way = set(run_of(first, last)), 1 if turns(first, last) > 0 else -1
     after = []
     for s in sheep:
         d, a = math.hypot(s["x"], s["y"]), math.atan2(s["x"], s["y"])
-        if d > HERD_FROM and bay(round(math.degrees(a) / 18)) in passed:
+        if d > HERD_FROM and bay(round(math.degrees(a) / 18)) in passed and s["kind"] != "goose" and not stuck(s, mud):
             d, a = HERD_FROM + (d - HERD_FROM) * 0.3, a + way * math.radians(9)
-            s = {**s, "x": round(d * math.sin(a), 1), "y": round(d * math.cos(a), 1)}
+            x, y = d * math.sin(a), d * math.cos(a)
+            x, y = (x, y) if s["kind"] in BIRDS else dry(x, y, pond)
+            s = {**s, "x": round(x, 1), "y": round(y, 1)}
         after.append(s)
     return after
 
@@ -907,33 +1044,48 @@ class FlockGame(PubGame):
     mode = "Woolly Jumpers"
     _undo_also = PubGame._undo_also + ("sheep", "posts", "next_id", "rounds", "whistled")
 
-    def __init__(self, player_names, rounds=8, reach=11, **kw):
+    def __init__(self, player_names, rounds=8, reach=11, land=None, **kw):
         self.rounds = self.asked = rounds or 8
         self.reach = reach if reach in REACHES else 11
+        self.asked_land = land if land in (*LANDS, "random") else "meadow"
         super().__init__(player_names, **kw)
 
     def _init_players(self):
         self.sheep, self.posts, self.next_id, self.whistled = [], [], 0, False
+        r = random.Random(f"{self.seed}/land")
+        self.land = r.choice(list(LANDS)) if self.asked_land == "random" else self.asked_land
+        lie = LANDS[self.land]
+        self.slide, self.pond, self.mud = lie.get("slide", 1), None, []
+        if "pond" in lie:
+            a = r.uniform(0, 2 * math.pi)
+            self.pond = (round(62 * math.cos(a)), round(62 * math.sin(a)), lie["pond"])
+        for k in range(lie.get("mud", 0)):      # spread round the field
+            a, d = (k + r.uniform(0, 0.6)) * math.pi / 2, r.uniform(60, 118)
+            self.mud.append((round(d * math.cos(a)), round(d * math.sin(a)), r.randint(26, 36)))
         for p in self.players:
             p.state = {"best": 0, "penned": 0}
 
     def rules(self):
-        return {"rounds": self.asked, "reach": self.reach}      # a tie adds rounds
+        return {"rounds": self.asked, "reach": self.reach, "land": self.asked_land}      # a tie adds rounds
 
     def _deal(self):
-        self._let_in(FLOCK)
+        self._let_in(FLOCK + LANDS[self.land].get("birds", []))
 
     def _let_in(self, kinds):
         """New sheep, in little groups: they don't like to be alone."""
         r = self._chance("sheep")
         for kind in kinds:
-            friends = [s for s in self.sheep if s["kind"] != "ram"]
-            if friends and kind != "ram" and r.random() < 0.7:
+            friends = [s for s in self.sheep if s["kind"] in ("white", "black")]
+            if kind == "duck" and self.pond:
+                x, y = r.gauss(self.pond[0], 20), r.gauss(self.pond[1], 20)
+            elif friends and kind in ("white", "black") and r.random() < 0.7:
                 f = r.choice(friends)
                 x, y = _keep_in(r.gauss(f["x"], 26), r.gauss(f["y"], 26))
             else:
                 a, d = r.uniform(0, 2 * math.pi), math.sqrt(r.random()) * 140
                 x, y = d * math.cos(a), d * math.sin(a)
+            if kind not in BIRDS:
+                x, y = dry(x, y, self.pond)
             self.sheep = self.sheep + [{"id": self.next_id, "kind": kind, "x": round(x, 1), "y": round(y, 1)}]
             self.next_id += 1
 
@@ -941,8 +1093,12 @@ class FlockGame(PubGame):
         r = self._chance("graze")
         moved = []
         for s in self.sheep:
-            step = 34 if s["kind"] == "ram" else 9
+            step = {"ram": 34, "goose": 48, "duck": 22}.get(s["kind"], 9)
             x, y = _keep_in(r.gauss(s["x"], step), r.gauss(s["y"], step))
+            if stuck(s, self.mud):
+                x, y = s["x"], s["y"]
+            elif s["kind"] not in BIRDS:
+                x, y = dry(x, y, self.pond)
             moved.append({**s, "x": round(x, 1), "y": round(y, 1)})
         self.sheep = moved
 
@@ -959,7 +1115,7 @@ class FlockGame(PubGame):
 
     def _move(self, move):
         first, last = move["data"]["first"], move["data"]["last"]
-        before, self.sheep = self.sheep, herd(self.sheep, first, last)
+        before, self.sheep = self.sheep, herd(self.sheep, first, last, self.mud, self.pond)
         came = sum(a != b for a, b in zip(before, self.sheep))
         self.whistled = True
         self.moment = {"end": "herded", "who": move["who"], "run": run_of(first, last), "came": came}
@@ -971,7 +1127,7 @@ class FlockGame(PubGame):
         if not self.may_whistle():
             return False
         def worth(k):
-            after = herd(self.sheep, bay(k), bay(k + self.reach - 1))
+            after = herd(self.sheep, bay(k), bay(k + self.reach - 1), self.mud, self.pond)
             return sum(WORTH[a["kind"]] for a, b in zip(self.sheep, after) if a != b)
         k = max(range(20), key=worth)
         return worth(k) >= 4 and self.do(self.player.name, "herd", {"first": bay(k), "last": bay(k + self.reach - 1)})
@@ -980,15 +1136,36 @@ class FlockGame(PubGame):
 
     def _apply(self, p, hit):
         post = self._landed
+        stolen, was = self._goose_takes(post), post
+        post = stolen["to"] if stolen else post
         self.posts = self.posts + [post and [round(v, 1) for v in post]]
         n = len(self.posts)
         self.moment = {"who": self.current, "end": "post", "posts": self.posts}
+        if stolen:
+            self.moment["stolen"] = {**stolen, "from": [round(v, 1) for v in was]}
+        points, words = self._fence(p, post, n)
+        return points, ("HONK! The goose runs off with the post. " if stolen else "") + words
+
+    def _goose_takes(self, post):
+        """A post right by a goose goes for a walk: {id, to}, or None."""
+        g = next((s for s in self.sheep if s["kind"] == "goose" and post and math.dist((s["x"], s["y"]), post) < HONK), None)
+        if not g:
+            return None
+        r = self._chance("goose")
+        a, d = r.uniform(0, 2 * math.pi), r.uniform(45, 85)
+        x, y = _keep_in(post[0] + d * math.cos(a), post[1] + d * math.sin(a))
+        to = [round(x, 1), round(y, 1)]
+        gx, gy = _keep_in(x + 14, y)
+        self.sheep = [{**s, "x": round(gx, 1), "y": round(gy, 1)} if s is g else s for s in self.sheep]
+        return {"id": g["id"], "to": to}
+
+    def _fence(self, p, post, n):
         if post is None:
             self.moment["end"] = "gone"
             return 0, "Over the hedge! No post, so there’s a gap in the fence."
         if n < 3 or None in self.posts:
             if n < 3:
-                before, self.sheep = self.sheep, frighten(self.sheep, post)
+                before, self.sheep = self.sheep, frighten(self.sheep, post, self.mud, self.pond, self.slide)
                 ran = sum(a != b for a, b in zip(before, self.sheep))
                 self.moment["ran"] = ran
                 return 0, f"Post {n} is in. " + (f"{ran} {'sheep runs' if ran == 1 else 'sheep run'} for it." if ran else "Not a sheep stirs.")
@@ -1030,6 +1207,7 @@ class FlockGame(PubGame):
 
     def _table(self):
         return {"sheep": self.sheep, "posts": self.posts, "rounds": self.rounds, "pens": PENS[:2],
+                "land": self.land, "mud": self.mud, "pond": self.pond,
                 "reach": self.reach, "may_whistle": self.may_whistle()}
 
     def aim_at(self, spread):
@@ -1058,20 +1236,36 @@ class FlockGame(PubGame):
                     if len(pen) == 3:
                         total += penned(sheep, pen)[1]
                     else:
-                        sheep = frighten(sheep, pen[-1])
+                        sheep = frighten(sheep, pen[-1], self.mud, self.pond, self.slide)
             if total > best:
                 best, spot = total, plan[0]
         return spot
 
 
-GAMES = {g.mode: g for g in (GolfGame, CellarGame, BarrelGame, FlockGame)}
+import more_pub_games as more  # noqa: E402  (it builds on PubGame)
+
+GAMES = {g.mode: g for g in (GolfGame, CellarGame, BarrelGame, FlockGame, more.PotatoGame, more.RatGame, more.TugGame, more.PintGame)}
+# Settings of these games, as they travel from the screens to create(), with what
+# each can be. `rounds` and `cups` go the same way but are checked by the games.
+OPTIONS = {
+    "course": ("mix", *golf_holes.COURSES), "place": ("random", *PLACES), "sleeper": tuple(SLEEPERS), "inside": (True, False),
+    "stock": tuple(STOCKS), "pins": (0, 1, 2), "land": ("random", *LANDS), "reach": REACHES,
+    "burns": more.BURNS, "rope": tuple(more.ROPES), "mat": tuple(more.MATS),
+}
+DEFAULTS = {        # what a phone's lobby starts with
+    "course": "mix", "place": "random", "sleeper": "snoring", "inside": True, "stock": "normal", "pins": 1,
+    "land": "random", "reach": 11, "burns": 3, "rope": "normal", "mat": "mat",
+}
+TAKES = {
+    GolfGame: ("rounds", "cups", "course"), CellarGame: ("sleeper", "inside", "place"), BarrelGame: ("stock", "pins"),
+    FlockGame: ("rounds", "reach", "land"), more.PotatoGame: ("burns",), more.RatGame: ("rounds",),
+    more.TugGame: ("rope",), more.PintGame: ("rounds", "mat"),
+}
 
 
-def create(mode, players, seed=None, phones=(), rounds=None, cups=None, sleeper=None, inside=None, reach=None):
+def create(mode, players, seed=None, phones=(), **options):
     """One of these games, by any spelling of its name, or None."""
     game = next((g for name, g in GAMES.items() if name.lower() == (mode or "").strip().lower()), None)
     if game is None:
         return None
-    rules = {GolfGame: {"rounds": rounds, "cups": cups}, FlockGame: {"rounds": rounds, "reach": reach},
-             CellarGame: {"sleeper": sleeper, "inside": inside}}.get(game, {})
-    return game(players, seed=seed, phones=phones or (), **copy.deepcopy(rules))
+    return game(players, seed=seed, phones=phones or (), **{k: copy.deepcopy(options.get(k)) for k in TAKES[game]})

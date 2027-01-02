@@ -62,3 +62,6 @@ frontend/dist-phone/
 /ios/web/
 /ios/build/
 xcuserdata/
+
+# Our cameras next to Autodarts (./start.sh --compare), with pictures of the room
+/comparison/

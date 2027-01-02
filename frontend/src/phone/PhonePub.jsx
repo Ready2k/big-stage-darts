@@ -5,9 +5,11 @@ import { MyCellar } from '../pub/Barrels'
 import { MiniGreen } from '../pub/Course'
 import { FieldNumbers, MiniField } from '../pub/Field'
 import { Code, CouldBe, Landlord } from '../pub/Safe'
+import MoreSide from '../pub/MoreSide'
+import PubBoard from '../pub/PubBoard'
 import { MiniDial } from '../pub/dial'
 import { COLOURS } from '../pub/geometry'
-import { barrelName, holeText } from '../pub/rules'
+import { barrelName, holeText, placeOf } from '../pub/rules'
 import { FlockScene, GolfScene } from '../pub/scenes'
 import { useAct } from '../pub/useAct'
 import { useCall } from '../pub/useCall'
@@ -22,7 +24,7 @@ function Golf({ game, index, busy, error, send }) {
     <section className="flex flex-col gap-2">
       <h2 className="heading">{holeText(table)}, par {table.hole.par}</h2>
       <MiniDial label={`The hole${mine ? '. Tap to move the dog' : ''}`} onTap={mine && !busy ? (x, y) => send('do', { do: 'dog', x, y }) : null}>
-        <MiniGreen /><GolfScene game={game} act={act} />
+        <MiniGreen theme={table.hole.theme} /><GolfScene game={game} act={act} />
       </MiniDial>
       {error && <p role="alert" className="font-semibold">{error}</p>}
       <p className="text-mute text-center">{mine ? 'Tap the course to move the dog, once a hole.' : index >= 0 && index !== game.current ? 'You’ve moved the dog on this hole.' : 'Aim your dart at where the ball should stop.'}</p>
@@ -38,7 +40,7 @@ function Cellar({ game, index, secret, busy, error, send }) {
     return (
       <section className="flex flex-col gap-3">
         <h2 className="title">Who was the inside man?</h2>
-        <p>{may ? 'The landlord is up. Name the right one, and the crew still wins.' : 'The crew is voting.'}</p>
+        <p>{may ? `The ${placeOf(game).who} is up. Name the right one, and the crew still wins.` : 'The crew is voting.'}</p>
         {may && t.voters.filter((i) => i !== index).map((i) => (
           <button key={i} type="button" disabled={busy} aria-pressed={secret?.vote === i} onClick={() => send('do', { do: 'vote', player: i })}
             className={`btn min-h-14 text-lg ${secret?.vote === i ? 'bg-sisal border-sisal text-ink' : ''}`}>{game.players[i].name}</button>
@@ -67,7 +69,7 @@ function Cellar({ game, index, secret, busy, error, send }) {
           ) : <span className="block">Tap to look. Tap again to hide it.</span>}
         </button>
       )}
-      <Landlord noise={t.noise} wakes={t.wakes} outcome={t.outcome} />
+      <Landlord table={t} />
       <div><p className="text-mute text-center mb-1">It can still be:</p><CouldBe can={t.can} /></div>
     </section>
   )
@@ -86,9 +88,9 @@ function Barrels({ game, index, secret, busy, error, send }) {
       {may && alive.length > 1 && (
         <Segmented label="Barrel" value={held} onChange={setPicked} options={alive.map((i) => [i, barrelName(barrels[i])])} className="[&>button]:px-1" />
       )}
-      <MyCellar barrels={barrels} colour={COLOURS[index]} held={held} onPlace={may && !busy ? (n) => send('do', { do: 'barrel', barrel: held, n }) : null} />
+      <MyCellar barrels={barrels} colour={COLOURS[index]} held={held} onPlace={may && !busy ? (n, far) => send('do', { do: 'barrel', barrel: held, n, far }) : null} />
       {error && <p role="alert" className="font-semibold">{error}</p>}
-      <p className="text-mute text-center">{may ? `Tap a number to put it there.${hiding ? ' You can until the first dart.' : ''}` : 'Keep this to yourself.'}</p>
+      <p className="text-mute text-center">{may ? `Tap a number to put it there${barrels[held]?.pin ? ', near the middle or near the edge' : ''}.${hiding ? ' You can until the first dart.' : ''}` : 'Keep this to yourself.'}</p>
     </section>
   )
 }
@@ -102,9 +104,21 @@ function Flock({ game, index, busy, error, send }) {
       <h2 className="heading">Round {Math.min(game.round, game.table.rounds)} of {game.table.rounds}</h2>
       {may && <button type="button" disabled={busy} aria-pressed={!!call} onClick={call ? close : open} className={`btn min-h-12 text-lg ${call ? 'bg-sisal border-sisal text-ink' : ''}`}>{call ? 'Leave the dog' : 'Call the sheepdog'}</button>}
       {asks && <p role="status" className="font-semibold text-center">{asks}</p>}
-      <MiniDial label="The field" onTap={call && !busy ? pick : null}><MiniField /><FlockScene game={game} act={act} call={call} />{call && <FieldNumbers />}</MiniDial>
+      <MiniDial label="The field" onTap={call && !busy ? pick : null}><MiniField land={game.table.land} /><FlockScene game={game} act={act} call={call} />{call && <FieldNumbers />}</MiniDial>
       {error && <p role="alert" className="font-semibold">{error}</p>}
       {may && !call && <p className="text-mute text-center">Before your first dart, once a turn: the dog drives sheep in from the edge.</p>}
+    </section>
+  )
+}
+
+// The four newer games: the board as it is now, and what there is to know. In arcade
+// mode the board is already above.
+function Newer({ game }) {
+  const act = useAct(game)
+  return (
+    <section className="flex flex-col gap-4">
+      {!game.arcade && <div className="w-full max-w-sm mx-auto aspect-square"><PubBoard game={game} act={act} darts={[]} /></div>}
+      {!(game.arcade && game.mode === 'Tug of War') && <MoreSide game={game} rope />}
     </section>
   )
 }
@@ -114,7 +128,7 @@ const PANELS = { 'Crazy Golf': Golf, 'The Cellar Job': Cellar, 'Barrel Hunt': Ba
 export default function PhonePub({ ask, name, party, game }) {
   const secret = useSecret(ask, game, party.starts)
   const asking = useAsk(ask)
-  const Panel = PANELS[game.mode]
+  const Panel = PANELS[game.mode] ?? Newer
   // In arcade mode the board above does what these two are for (PhoneThrow.jsx).
   const there = game.arcade && ['Crazy Golf', 'Woolly Jumpers'].includes(game.mode)
   return (

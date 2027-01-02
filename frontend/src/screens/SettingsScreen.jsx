@@ -90,7 +90,7 @@ function Arcade({ busy }) {
         <Segmented label="Throwing" value={hand} options={HAND_NAMES} onChange={(level) => { setHand(level); setHandLevel(level) }} />
       </Row>
       <p className="text-mute">{IN_APP ? 'Hold a finger below your aim' : 'Move to aim, hold the button or the space bar'}, and let go when the ring is green. Too early goes high, too late drops. Move off the board to keep the dart.</p>
-      {IN_APP && <button type="button" className="btn self-start" disabled={busy} onClick={learnAgain}>Learn to throw again</button>}
+      <button type="button" className="btn self-start" disabled={busy} onClick={learnAgain}>Learn to throw again</button>
       {!IN_APP && <p className="text-mute">Results, stats, cups and the tour are kept apart from your real ones. To play on the real board, stop the server and start it again without demo mode.</p>}
     </Section>
   )

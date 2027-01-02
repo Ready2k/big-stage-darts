@@ -133,6 +133,13 @@ phone_hurry = lambda t: phones.post("/api/hurry", json={}, headers={"x-phone-tok
 check("a phone can hurry it too", phone_hurry(token["Sam"]).json() == {"ok": True} and phone_hurry("nobody").status_code == 401)
 new([{"name": "Bot", "is_ai": True}, {"name": "Sam"}], mode="Woolly Jumpers")
 check("party games have a story to show", not hurry() and not ai.is_brisk(detect.GAME))
+new(PAIR, mode="Crazy Golf", course="pub")
+move = lambda x, y: main.post("/api/game/dog", json={"x": x, "y": y}).status_code
+check("the dog is moved on the main screen, for whoever waits, once a hole", (move(*detect.GAME.hole["cup"]), move(0, -20), detect.GAME.dog_moved, move(0, 20)) == (409, 200, [1], 409))
+check("only to a real place", main.post("/api/game/dog", json={"x": "a", "y": 0}).status_code == 400)
+new(PAIR)
+check("and only in golf", move(0, 0) == 409)
+check("phones have their own way to do it", phones.post("/api/game/dog", json={"x": 0, "y": 0}).status_code in (404, 405))
 
 # ── a whole game, with the server's own watcher saving it ──
 with main:
