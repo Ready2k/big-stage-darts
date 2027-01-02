@@ -160,7 +160,8 @@ because it lines up the cameras far better than our own version does.
 
 Big Stage Darts can also read the cameras by itself. Treat that as an experiment, for people
 who like to tinker. Only one program can use the cameras at a time, so close Autodarts
-before you try it.
+before you try it. (`./start.sh --compare` tries both together, to see which reads the darts
+better. It only works if your computer lets two programs share the cameras.)
 
 1. Install and open [Autodarts Desktop](https://autodarts.com/downloads), sign in with an
    Autodarts account and create a board.
@@ -180,11 +181,13 @@ Expect more misread darts than with Autodarts.
 2. Press **Check the picture**. You should see all three board cameras. If you see yourself
    instead, the computer's built-in camera is taking one of the three places. There is no
    setting to skip it yet, so use Autodarts.
-3. Press **Line up the cameras**. For each camera, press **Auto-detect**, then drag the four
-   handles round to the doubles of **20, 6, 3 and 11**, until the numbers on the screen sit
-   on the real ones. Press **Confirm this camera**.
-4. Start a match with an empty board, and wait about fifteen seconds while the cameras
-   learn what it looks like. Then throw.
+3. Take all darts out, switch the ring light on and press **Line up the cameras**. The app
+   finds the board's wires and reads its numbers by itself, and says how far off it is. If
+   the 20 still isn't on the 20, press **Turn the numbers** until it is. Then press **Confirm this camera**, for all three.
+   If the board isn't found, press **Find the board** to try again, or drag the four handles
+   to the doubles of **20, 6, 3 and 11** by hand, which is less exact.
+4. Start a match with an empty board. The screen says when the cameras are getting ready;
+   throw once that message has gone. If a camera gives no picture, it says which one.
 
 Don't skip step 3. The download comes with the positions of *our* cameras, which won't
 match yours.

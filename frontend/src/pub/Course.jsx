@@ -1,9 +1,13 @@
 // Crazy Golf: a hole laid out on the dartboard.
 import { useEffect, useRef, useState } from 'react'
 import { COLOURS, INK, SEGMENTS, lengths, wedgeOf } from './geometry'
-import { GREENS } from './skins'
+import { Goose } from './Birds'
+import { FLOORS } from './skins'
 
-export const MiniGreen = () => <><circle r="172" fill={GREENS[0]} stroke="#6d4326" strokeWidth="4" />{SEGMENTS.map((n, i) => i % 2 === 1 && <path key={n} d={wedgeOf(n)} fill={GREENS[1]} />)}</>
+export function MiniGreen({ theme }) {
+  const { ground, rim } = FLOORS[theme] ?? FLOORS.pub
+  return <><circle r="172" fill={ground[0]} stroke={rim} strokeWidth="4" />{SEGMENTS.map((n, i) => i % 2 === 1 && <path key={n} d={wedgeOf(n)} fill={ground[1]} />)}</>
+}
 
 export function SleepingDog() {
   return (
@@ -35,13 +39,53 @@ function SpilledPint({ x, y, r }) {
   )
 }
 
+function RockPool({ x, y, r }) {
+  return (
+    <g transform={`translate(${x} ${-y}) scale(${r / 30})`}>
+      <path d="M-30,3C-33,-14 -20,-28 -2,-29C16,-30 31,-18 30,-1C31,16 16,30 -1,29C-17,29 -29,18 -30,3Z" fill="#8d8274" stroke={INK} strokeWidth="1.8" />
+      <path d="M-22,3C-25,-10 -14,-21 -1,-21C12,-22 23,-13 22,0C22,12 12,21 -1,21C-13,21 -21,13 -22,3Z" fill="#3a93b8" stroke={INK} strokeWidth="1.2" />
+      <path d="M-14,-5q5,-5 10,0t10,0M-10,6q5,-5 10,0t10,0" fill="none" stroke="#bfe6f2" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M10,-26l3,6l6,1l-4,4l1,6l-6,-3l-5,3l1,-6l-4,-4l6,-1z" fill="#e8735c" stroke={INK} strokeWidth="1.3" strokeLinejoin="round" />
+    </g>
+  )
+}
+
+function Slime({ x, y, r }) {
+  return (
+    <g transform={`translate(${x} ${-y}) scale(${r / 30})`}>
+      <path d="M-29,0C-34,-12 -20,-18 -16,-24C-8,-34 4,-26 12,-27C24,-26 24,-14 29,-6C34,6 24,12 20,20C12,32 2,24 -8,28C-20,28 -20,14 -29,0Z" fill="#6fbf3c" stroke={INK} strokeWidth="1.8" />
+      <circle cx="-9" cy="-8" r="6" fill="#a6e36a" /><circle cx="9" cy="8" r="8" fill="#8ed455" stroke={INK} strokeWidth="1" /><circle cx="6" cy="5" r="2.4" fill="#fff" opacity=".8" /><circle cx="11" cy="-13" r="4" fill="#a6e36a" />
+    </g>
+  )
+}
+const WET = { pub: SpilledPint, seaside: RockPool, haunted: Slime }
+
+const Sand = ({ x, y, r }) => (
+  <g transform={`translate(${x} ${-y})`}>
+    <circle r={r} fill="#c99a4c" stroke={INK} strokeWidth="1.8" /><circle r={r - 4} fill="#d9ae62" />
+    {[-0.5, 0, 0.5].map((k) => <path key={k} d={`M${-r * 0.55},${r * k}q${r * 0.27},${-r * 0.2} ${r * 0.55},0t${r * 0.55},0`} fill="none" stroke="#a87a34" strokeWidth="2" strokeLinecap="round" />)}
+  </g>
+)
+
+// The two ends of a secret passage, so alike that it is clear they belong together.
+const Mouth = ({ x, y }) => (
+  <g transform={`translate(${x} ${-y})`}>
+    <circle r="17" fill="#8f7fb8" stroke={INK} strokeWidth="1.8" /><circle r="13.5" fill="#0d0914" />
+    <path d="M9,-3A9.5,9.5 0 1 0 2,9A6.5,6.5 0 1 0 -2,-4" fill="none" stroke="#b79cf0" strokeWidth="2.2" strokeLinecap="round" className="pub-swirl" />
+  </g>
+)
+const BARS = { pub: ['#8a5a33', '#d9b25e'], seaside: ['#f4ead2', '#d8433a'], haunted: ['#8d8699', '#5e566e'] }
+
 // `balls` is a list of { at, i, quiet }: whose ball lies where. `size` is the cup
-// of whoever throws, as [how close drops, the mat]. No `dog` while it runs about. `track` is a rolled path.
-export function Course({ hole, size, dog, balls = [], track }) {
-  const [cup, mat] = size
+// of whoever throws, as [how close drops, the mat]. No `dog` or `goose` while it is off with a ball. `track` is
+// a rolled path, and `pipe` the numbers of its stretches underground.
+export function Course({ hole, size, dog, goose, balls = [], track, pipe = [] }) {
+  const [cup, mat] = size, Wet = WET[hole.theme] ?? SpilledPint, [plank, stripe] = BARS[hole.theme] ?? BARS.pub
   return (
     <g pointerEvents="none">
-      {hole.beer.map(([x, y, r]) => <SpilledPint key={x + ',' + y} x={x} y={y} r={r} />)}
+      {hole.sand?.map(([x, y, r]) => <Sand key={x + ',' + y} x={x} y={y} r={r} />)}
+      {hole.pipes?.map(([a, b, c, d]) => <g key={a}><path d={`M${a},${-b}L${c},${-d}`} stroke="#b79cf0" strokeWidth="2" strokeDasharray="1 9" strokeLinecap="round" opacity=".5" /><Mouth x={a} y={b} /><Mouth x={c} y={d} /></g>)}
+      {hole.beer.map(([x, y, r]) => <Wet key={x + ',' + y} x={x} y={y} r={r} />)}
       <g transform={`translate(${hole.tee[0]} ${-hole.tee[1]})`}><rect x="-13" y="-13" width="26" height="26" rx="3" fill="#2a5fa0" stroke={INK} strokeWidth="1.8" /><circle r="3" fill="#f2e6c6" /></g>
       <g transform={`translate(${hole.cup[0]} ${-hole.cup[1]})`}>
         <circle r={mat} fill="#f2e6c6" stroke={INK} strokeWidth="1.8" /><circle r={mat - 5} fill="none" stroke="#c4222e" strokeWidth="2.4" />
@@ -51,11 +95,12 @@ export function Course({ hole, size, dog, balls = [], track }) {
       {hole.walls.map(([a, b, c, d]) => (
         <g key={`${a},${b},${c}`} strokeLinecap="round">
           <path d={`M${a + 3},${-b + 5}L${c + 3},${-d + 5}`} stroke="rgba(0,0,0,.35)" strokeWidth="13" />
-          {[[INK, 13], ['#8a5a33', 9], ['#d9b25e', 2.4]].map(([s, w]) => <path key={w} d={`M${a},${-b}L${c},${-d}`} stroke={s} strokeWidth={w} />)}
+          {[[INK, 13], [plank, 9], [stripe, 2.4]].map(([s, w]) => <path key={w} d={`M${a},${-b}L${c},${-d}`} stroke={s} strokeWidth={w} />)}
         </g>
       ))}
-      {track && <path d={'M' + track.map(([x, y]) => `${x},${-y}`).join('L')} fill="none" stroke="#fff" strokeWidth="2.6" strokeDasharray="2 7" strokeLinecap="round" opacity=".85" />}
+      {track && <path d={track.map(([x, y], i) => `${!i || pipe.includes(i - 1) ? 'M' : 'L'}${x},${-y}`).join('')} fill="none" stroke="#fff" strokeWidth="2.6" strokeDasharray="2 7" strokeLinecap="round" opacity=".85" />}
       {dog && <g className="pub-glide" style={{ transform: `translate(${dog[0]}px, ${-dog[1]}px)` }}><SleepingDog /></g>}
+      {goose && <g className="pub-glide" style={{ transform: `translate(${goose[0]}px, ${-goose[1]}px)` }}><Goose left={goose[0] > 0} /></g>}
       {balls.map((b) => (
         <g key={b.i} opacity={b.quiet ? 0.55 : 1} transform={`translate(${b.at[0]} ${-b.at[1]})`}>
           <ellipse cx="2" cy="3" rx="8" ry="6" fill="rgba(0,0,0,.35)" /><circle r="7.5" fill="#fff" stroke={COLOURS[b.i]} strokeWidth="3.4" /><circle r="9.3" fill="none" stroke={INK} strokeWidth="1.2" />

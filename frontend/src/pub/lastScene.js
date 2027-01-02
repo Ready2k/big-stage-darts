@@ -1,6 +1,6 @@
 // How a party game ends before the result comes up: who is in the last scene and
 // what it says. Pure; drawn by Ending.jsx on the main screen and on phones.
-import { cellarVerdict } from './rules.js'
+import { placeOf, verdictOf } from './rules.js'
 
 export const RESULT_MS = 2600   // the last dart is looked at first
 export const SAFE_BEATS = [900, 1900, 2900, 3900, 4900, 5700]     // four numbers, the handle, the door (ms)
@@ -23,18 +23,25 @@ export function endingOf(game) {
   const all = game.players.map((_, i) => i), won = game.players.findIndex((p) => p.name === game.winner)
   const others = all.filter((i) => i !== won), t = game.table
   if (game.mode === 'The Cellar Job') {
-    const [title] = cellarVerdict(game) ?? []
+    const [title] = verdictOf(game) ?? []
     if (!title) return null
     const rest = all.filter((i) => i !== t.bent)
-    if (t.outcome === 'open') return { kind: 'safe', runners: rest, stay: t.bent == null ? [] : [t.bent], words: ['Quiet now…', title], beats: SAFE_BEATS, ms: 9600, code: t.code }
-    const shout = '“Oi! Come back here!”'
-    if (t.won_by === 'crew') return chase('landlord', shout, title, { runners: [t.bent], stay: rest })
-    if (t.won_by === 'inside') return chase('landlord', shout, title, { runners: rest, stay: [t.bent] })
-    return chase('landlord', shout, title, { runners: all })
+    const place = t.place ?? 'cellar', { shout } = placeOf(game)
+    if (t.outcome === 'open') return { kind: 'safe', place, runners: rest, stay: t.bent == null ? [] : [t.bent], words: ['Quiet now…', title], beats: SAFE_BEATS, ms: 9600, code: t.code }
+    if (t.won_by === 'crew') return chase('landlord', shout, title, { place, runners: [t.bent], stay: rest })
+    if (t.won_by === 'inside') return chase('landlord', shout, title, { place, runners: rest, stay: [t.bent] })
+    return chase('landlord', shout, title, { place, runners: all })
+  }
+  if (game.mode === 'Tug of War') {
+    const team = (k) => all.filter((i) => game.players[i].state.team === k)
+    return chase('mud', 'Into the mud with them!', verdictOf(game)[0], { runners: team(1 - t.won_by), stay: team(t.won_by) })
   }
   if (won < 0) return null
   const wins = `${game.winner} wins!`
   if (game.mode === 'Crazy Golf') return chase('dog', 'He’s off with the trophy!', wins, { runners: [...others, won] })
   if (game.mode === 'Barrel Hunt') return chase('barrels', 'Mind your backs!', wins, { runners: others, rider: won })
+  if (game.mode === 'Hot Potato') return chase('potato', 'Coming through!', wins, { runners: others, stay: [won] })
+  if (game.mode === 'Splat the Rat') return chase('rats', 'They want their cheese back!', wins, { runners: others, rider: won })
+  if (game.mode === 'Shove a Pint') return chase('pints', 'Mind the pints!', wins, { runners: others, rider: won })
   return chase('sheep', 'They’re out!', wins, { runners: [...others, won] })
 }

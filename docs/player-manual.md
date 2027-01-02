@@ -38,7 +38,7 @@ Open `http://localhost:5173` on the computer. It starts on **Play**.
 
 ![The Play screen: games on the left, players and rules on the right](manual/play.webp)
 
-**Party games**, at the top, opens four more that turn the board into something else. See
+**Party games**, at the top, opens eight more that turn the board into something else. See
 [Party games](#party-games).
 
 1. **Pick a game** on the left. New to darts? Try **Count Up** (every dart scores, the
@@ -87,7 +87,7 @@ The buttons along the top:
 | Button | What it does |
 |---|---|
 | **←** | Leaves the screen. The game keeps going; **Back to match** returns to it. |
-| **Undo dart** | Takes back the last dart. |
+| **Undo dart** | Takes back the last dart. During the computer's turn that is your last dart, with whatever the computer has thrown since. Then click the board where it landed, or throw it again. |
 | **Correct a dart** | Fixes a dart that was read wrongly. See below. |
 | **Pause** | Holds the game. The computer waits, and Autodarts throws don't count until you press **Resume**. |
 | **Broadcast view** | Switches to the big show, and **Scoreboard view** switches back. |
@@ -338,10 +338,10 @@ jobs. The higher score wins. In a best of 3 or 5, whoever starts a leg blocks fi
 
 ## Party games
 
-![The four party games](manual/party-games.webp)
+![The eight party games](manual/party-games.webp)
 
 You find these under **Party games** on the Play screen. The dartboard becomes a golf course,
-a safe, a cellar or a field, and the screen shows what your darts do in it. They work
+a safe, a cellar, a field or the top of a bar, and the screen shows what your darts do in it. They work
 without phones, but [with phones](#playing-with-phones) there is more to do between throws.
 
 They are just for fun: one game at a time, and nothing goes into your statistics, ratings or
@@ -351,6 +351,11 @@ Every party game ends with a little scene of its own, on the main screen and on 
 Press **Skip** to go straight to the result.
 
 ![How the games end: the safe opens, the landlord gives chase, the dog takes the trophy, barrels roll, sheep escape](manual/party-endings.webp)
+
+Most of them come in different places and sizes. You choose when you set up the game, or leave
+it on **Surprise us**.
+
+![Golf at the seaside and in a haunted house, the pirate ship, the dragon's cave, mud, a duck pond, snow, and a little barrel](manual/party-themes.webp)
 
 ### Crazy Golf
 
@@ -367,11 +372,22 @@ cup in as few strokes as you can, over 3, 6 or 9 holes. The fewest strokes wins.
   does a dart off the board.
 - **Wake the dog** and it runs off with your ball, round the board and back to the tee. Then
   it lies down somewhere else.
+- **The seaside** has sand, which stops the ball, and rock pools instead of beer. **The haunted
+  house** has slime, and secret passages: roll into one and the ball comes out of the other.
+- Sometimes a **goose** has wandered in. Roll into it and it flies off with your ball, and drops
+  it closer to the cup or further away. You never know.
 - After six strokes you pick up. A tie is played off on the last hole.
 
+**A bit of everything** draws the holes from all 27, some of them the other way round, so no two
+rounds are alike. The pub, the seaside and the haunted house have nine of their own each.
+
 Give a new player a **bucket** to aim at and a good one a **shot glass**: that is the
-handicap. With phones, whoever isn't throwing can tap the course to move the dog, once a hole.
-Without, it wanders off by itself.
+handicap.
+
+Whoever isn't throwing can **move the sleeping dog**, once a hole. On the main screen, click the dog
+and then a new place, or drag it there. On a phone, tap the course. It needs some room round the cup
+and the balls. Against the computer alone you can move it on your own turn. If nobody has a phone
+and nobody moves it, it wanders off by itself.
 
 ### The Cellar Job
 
@@ -388,8 +404,16 @@ and every dart says how close you are:
 
 A double or treble also tells you which way to turn. The small board shows what it can still
 be. But every dart makes noise, and one off the board makes three times as much. Fill the bar
-and the landlord wakes up. Hitting the bull lulls him back to sleep a little. **Landlord** on
+and the landlord wakes up. Hitting the bull lulls him back to sleep a little. **Sleeps** on
 the Play screen sets how deep he sleeps.
+
+There are three more places to rob, each with something of its own:
+
+- **The pirate ship**: a parrot sits on one of the numbers. Hit it and it squawks, which makes a
+  lot of noise, and it flies to another number.
+- **The mummy's tomb**: the sand keeps blowing, so only your last four clues stay on the board.
+- **The dragon's cave**: tiptoe! Singles are twice as loud, but doubles and trebles make no
+  noise at all.
 
 With phones, everybody gets a secret tip about one of the numbers. With three phones or more,
 one of you is secretly the **inside man**, who knows the whole code and wants the landlord to
@@ -414,8 +438,13 @@ barrels, and be the last with any left.
 - A **single** cracks a barrel and a second hit smashes it. A **double or treble** smashes it
   at once. If two players have a barrel there, both are hit.
 - Nothing there? **Dripping** means there is beer in a bay next door.
+- **Little barrels** need a more exact dart. Each stands at the front or the back of its number,
+  so only a dart on that side of the treble ring hits it, and one hit is enough. On the other
+  side you hear a **clink**.
 - Your **own** number mends your leak, but shows everybody where it is.
 - The **bull** lets you roll one of your barrels somewhere else.
+
+**Beer** sets how much everyone hides, and **Little ones** how many little barrels there are.
 
 On your phone you choose where your barrels go before the first dart. Without a phone they are
 hidden for you: press the button with your name while the others look away.
@@ -434,6 +463,14 @@ close the fence with the third.
 - With the **ram** inside, he knocks the fence down and you score nothing.
 - A dart off the board leaves a gap, and nothing counts.
 
+The field changes things too:
+
+- **The muddy bog**: sheep in the mud are stuck. Neither a post nor the dog moves them.
+- **The duck pond**: sheep walk round it, and a duck in your pen is worth 2.
+- **The snow**: it's slippery, so sheep run twice as far.
+- In the bog and at the pond there is a **goose**. Put a post right beside it and it runs off with
+  the post. Catch the goose and it is worth 5.
+
 Too many sheep at the edge? **Call the sheepdog**, on your phone or on the main screen. You can
 do that once a turn, before your first dart. Pick two numbers, and the dog runs round the edge
 from the first to the second and drives the sheep it passes in towards the middle. When you set
@@ -443,6 +480,49 @@ up the game, **Easy** lets it run past 11 numbers, such as 20 round to 3, **Hard
 ![The sheepdog running round the edge of the field](manual/sheepdog.webp)
 
 Everyone gets 5, 8 or 10 turns. Level at the end? You play another round.
+
+![Hot Potato, Splat the Rat, Tug of War and Shove a Pint](manual/party-newer.webp)
+
+### Hot Potato
+
+For two or more. Whoever holds the potato throws, and it goes bang after 6 to 16 darts. Nobody
+knows which.
+
+- Hit a **lit number** and it goes to the next player. After three darts without one it is still
+  yours, and you throw again.
+- A lit **double or treble** hurls it at whoever has the most lives.
+- The **bull** cools it down and passes it on. A dart off the board makes it hotter.
+- When it goes bang in your hands you lose a life. The last one with any left wins.
+
+The hotter it gets, the fewer numbers are lit.
+
+### Splat the Rat
+
+Rats run round the board and move on after every dart, the way their arrows point.
+
+- A **fat rat** is 1 point, anywhere on its number. A **thin one** is 3, but only from the treble
+  ring outwards. Doubles and trebles count twice.
+- Sometimes the **king** looks out of the bull. He is worth 5.
+- Three darts, three splats: 3 points more. Hit the **cat** and you lose 3.
+
+### Tug of War
+
+Two teams: the first player pulls for the Reds, the second for the Blues, and so on. The
+Reds pull first, so the Blues start three steps ahead. The team that pulls the rope all the way wins, and the others end up in the mud.
+
+- A **lit number** pulls one step, a double two, a treble three. The bull is worth two, or four in
+  the middle.
+- Three out of three is a **heave**: two steps more. A dart off the board, and your team slips
+  back one.
+- The team that is ahead has fewer numbers lit. After four rounds the mud comes closer.
+
+### Shove a Pint
+
+Every dart slides a pint along the bar, and it stops where your dart lands.
+
+- Pints close to it are **shoved away**, your own too. Over the edge, and they are gone.
+- When everybody has thrown, pints on the beer mat score: 5 in the middle, then 3, then 1.
+- Then the mat moves, and somebody else starts. A tiny mat makes it harder.
 
 ## Playing the computer
 
@@ -531,6 +611,10 @@ No dartboard nearby? Start the program with `./start.sh --demo` (`start.bat --de
 Windows) and throw on the screen instead, with your own hand, sleeve and darts.
 
 ![Arcade mode: aiming at treble 20 on the computer, and on a phone](manual/arcade.webp)
+
+The first time, The Gaffer shows you how with three darts, and then Dave from next door wants a
+short match that counts for nothing. Press **Skip** if you know how it works, or **Learn to throw
+again** under **Settings** to see it once more.
 
 1. **Aim** by moving the mouse. The sight wanders a little by itself, so keep following it.
 2. **Hold** the button. The ring closes, turns green for a moment, and opens again. The dart
@@ -758,7 +842,10 @@ stopping the program at the end of the night (**Stop the server**).
 | A dart wasn't counted, or bounced out | See [Bounce-outs and missed darts](#bounce-outs-and-missed-darts) |
 | "Take out your darts" won't go away | Check the board is empty and nobody is standing in front of it. Then: |
 | … if you're on Autodarts | When it turns red and says "Stuck?", reset the board in Autodarts. |
-| … with our own cameras | With the board empty, open **Settings**, press **Check the picture**, close it and go back to the match. The cameras start afresh, so wait about fifteen seconds before you throw. The score is kept. |
+| … with our own cameras | With the board empty, open **Settings**, press **Check the picture**, close it and go back to the match. The cameras start afresh, so wait until the screen stops saying *Getting the cameras ready*. The score is kept. |
+| "Getting the cameras ready" (our own cameras) | Don't throw yet and keep the board empty. The match starts by itself after some seconds. |
+| "Take the darts out" before the first dart | The cameras see darts from before. Take them out, or press **The board is empty** if there are none. |
+| "A camera isn't working" | Check the cable of the camera it names; the match starts once the picture is back. Or press **Play with the other two**. With fewer than two, press **Score by clicking the board**. |
 | Many darts are wrong | A camera has probably moved. Line it up again in **Settings**, or in Autodarts if that watches your board. |
 | No sound | Look for the speaker button in the broadcast view, and check the computer's volume |
 | No sound from the phone in arcade mode | Turn up its volume, and tap **Sound on** under the board twice: you should hear two notes. On an iPhone with iOS 16 or older, take it off silent. |

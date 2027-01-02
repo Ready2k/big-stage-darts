@@ -24,7 +24,7 @@ const PLACES = [['Game', 'Play'], ['Tour', 'Career'], ['Party', 'Party'], ['My p
 const CAREER = [['Tour', 'Tour'], ['Coach', 'Coach'], ['Stats', 'Stats']]
 const SHOUTS = { 180: ['180!', 'proud'], bust: ['Bust!', 'wince'], leg: ['Game shot!', 'celebrate'], set: ['Game shot, and the set!', 'celebrate'], win: ['Game shot!', 'celebrate'],
   bull: ['Nearest wins!', 'celebrate'], lowest: ['Lowest wins!', 'celebrate'],
-  pubOver: ['That’s the game!', 'celebrate'], ace: ['Hole in one!', 'celebrate'], dog: ['You woke the dog!', 'wince'], woken: ['Who’s down there?', 'wince'],
+  pubOver: ['That’s the game!', 'celebrate'], ace: ['Hole in one!', 'celebrate'], dog: ['You woke the dog!', 'wince'], goose: ['The goose has it!', 'wince'], bang: ['BANG!', 'wince'], woken: ['Who’s down there?', 'wince'],
   pen: ['What a pen!', 'celebrate'], ram: ['Not the ram!', 'wince'],
   matchOver: ['That’s the match!', 'celebrate'], shanghai: ['Shanghai!', 'celebrate'], lastOne: ['Last one standing!', 'celebrate'],
   knockout: ['Knocked out!', 'defeated'], bustOut: ['Bust out!', 'defeated'], caught: ['Back to zero!', 'wince'],
@@ -33,7 +33,7 @@ const SHOUTS = { 180: ['180!', 'proud'], bust: ['Bust!', 'wince'], leg: ['Game s
 // `me` is shown when a moment is nobody's.
 function Shout({ moment, me, avatars }) {
   const persona = getAvatar(avatars[moment.name ?? me])
-  const [text, pose] = SHOUTS[moment.kind]
+  const [usual, pose] = SHOUTS[moment.kind], text = moment.text ?? usual
   return (
     <div role="status" className="animate-pop fixed inset-0 z-50 flex flex-col items-center justify-center text-center text-ink p-6" style={{ background: persona.bg }}>
       <Caricature look={persona.look} pose={pose} className="h-[48dvh] max-w-full" />

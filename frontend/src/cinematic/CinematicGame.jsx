@@ -32,6 +32,7 @@ import { highlightsOn, useHighlights } from '../hooks/useHighlights'
 import { useIntroStage } from '../hooks/useIntroStage'
 import { legEnd, useLegBreak } from '../hooks/useLegBreak'
 import LegBreak from '../components/LegBreak'
+import CamerasCard, { CamerasHint } from '../components/CamerasCard'
 import LimitCard from '../components/LimitCard'
 import { useSupport } from '../hooks/useSupport'
 import { NEMESIS_NAME } from '../config/avatars'
@@ -48,7 +49,7 @@ import EndGame from '../components/EndGame'
 import CorrectBar from '../components/CorrectBar'
 import { useBoardInput } from '../hooks/useBoardInput'
 import { useReaction } from '../hooks/useReaction'
-import { analyzeCheckoutAttempt, bullText, checkoutText, dartsPulled, gameTitle, hasModeBoard, SETTLED, isDraw, lastThrower, leftToGo, legNews, legWinner, limitSoon, matchScore, panelScore, panelSub, step, winStats } from '../gameInfo'
+import { analyzeCheckoutAttempt, bullText, camerasBusy, checkoutText, dartsPulled, gameTitle, hasModeBoard, SETTLED, isDraw, lastThrower, leftToGo, legNews, legWinner, limitSoon, matchScore, panelScore, panelSub, step, winStats } from '../gameInfo'
 
 // How a leg was won without a finish.
 
@@ -300,7 +301,8 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   useCrowd(game, live && !winScene, getArena)
   // Nobody is called up to throw until everybody has heard who won the leg.
   const legBreak = useLegBreak(game, legScene)
-  const calling = live && !legBreak && !game?.asking && !game?.bull
+  const waiting = camerasBusy(game, config)
+  const calling = live && !waiting && !legBreak && !game?.asking && !game?.bull
   useFinishCall(game, calling)
 
   // The crowd can only chant a name it has rehearsed: a few voices saying it,
@@ -314,12 +316,20 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
   const skipIntro = () => { sound.stop(); showRules() }
   const skipWalkOn = () => { sound.stop(); introduce(walkonIdx + 1, factsRef.current) }
 
+  const callOn = useRef(false)      // "Game on!" is still to be called
   const beginPlay = () => {
     intro.current++
+    callOn.current = true
     setTimeout(() => hall.shout('cheer', 0.7), 300)
-    sound.say(GAME_ON.text, { ...GAME_ON, priority: true })
     setPhase('match')
   }
+
+  // "Game on!", but not before the cameras can see a dart.
+  useEffect(() => {
+    if (phase !== 'match' || waiting || !callOn.current) return
+    callOn.current = false
+    sound.say(GAME_ON.text, { ...GAME_ON, priority: true })
+  }, [phase, waiting])
 
   // User confirms the rules card → Killer goes to the spin-the-wheel number
   // pick first; every other mode starts play immediately.
@@ -859,6 +869,10 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
             <CorrectBar input={input} players={players} className="cin-float z-30 self-center justify-center mx-4 mb-1.5 px-4 py-2 rounded-lg bg-panel" />
           ) : legBreak ? (
             <p role="status" className="cin-hint cin-float self-center"><LegBreak key={step(game)} game={game} /></p>
+          ) : input.replacing ? (
+            <p role="status" className="cin-hint cin-float self-center">Dart undone. Click the board where it landed, or throw it again.</p>
+          ) : config.source === 'native' && game.awaiting_clear && !game.over ? (
+            <p role="status" className="cin-hint cin-float self-center">Take out your darts.</p>
           ) : activeIdx >= 0 && (game.checkout || game.bull || limitSoon(game) || stake) && (
             <p role="status" className="cin-hint cin-float self-center">
               {game.bull ? bullText(game) : [game.checkout && `Finish  ${checkoutText(game)}`, limitSoon(game), stake?.text].filter(Boolean).join('. ')}
@@ -880,6 +894,8 @@ export default function CinematicGame({ game, avatarMap = {}, animState, throwin
         </div>
       )}
 
+      {live && waiting && !paused && <CamerasCard game={game} />}
+      {phase !== 'match' && waiting && <CamerasHint />}
       {live && game.asking && !paused && !input.correcting && <LimitCard game={game} />}
 
       {/* Big calls (themed win / elimination / big score) */}

@@ -307,7 +307,7 @@ def between_legs(game):
 
 
 def _must_wait():
-    return time.monotonic() < detect.STATUS.get("ai_waits_until", 0)
+    return time.monotonic() < detect.STATUS.get("ai_waits_until", 0) or detect.cameras_busy()
 
 
 # Seconds the computer takes: to step up to the oche once the board is clear, and to
@@ -336,9 +336,11 @@ def could_win(game):
 
 async def _take_time(seconds, player):
     """Wait, unless a tap has said not to."""
+    if not arcade.ON:
+        return await asyncio.sleep(seconds)
     end = time.monotonic() + seconds
     while (left := end - time.monotonic()) > 0 and not arcade.rushed(player):
-        await asyncio.sleep(min(0.05, left) if arcade.ON else left)
+        await asyncio.sleep(min(0.05, left))
 
 
 async def ai_loop():
@@ -418,6 +420,11 @@ async def ai_loop():
                 if not game.player.is_ai:
                     continue
                 if game.darts_left <= 0:
+                    continue
+                # Look again: this turn may have begun a moment before the camera
+                # loop said that the darts are still in the board.
+                if detect.STATUS.get("awaiting_clear"):
+                    stepped_up = False
                     continue
 
                 thrower = game.player

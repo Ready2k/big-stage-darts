@@ -75,6 +75,7 @@ MODES = {
     "Count Up": {"rounds": 8}, "Halve It": {}, "Gotcha": {"start_score": 301},
     "Baseball": {"rounds": 9}, "Bob's 27": {}, "Scram": {},
     "Crazy Golf": {}, "The Cellar Job": {}, "Barrel Hunt": {}, "Woolly Jumpers": {"rounds": 8},
+    "Hot Potato": {}, "Splat the Rat": {"rounds": 8}, "Tug of War": {}, "Shove a Pint": {"rounds": 5},
 }
 # new_game() keeps the last game's value for anything left out, so send it all.
 _BASE_GAME = {"start_score": 501, "double_in": False, "check_in": "straight",
@@ -189,11 +190,8 @@ class Party:
                       "level": "Semi Pro", "best_of": 1, "sets": 1, "double_out": True, "venue": venues.DEFAULT,
                       # Head starts, and how good people are who have no saved darts (handicap.GUESSES).
                       "handicap": False, "plays": {},
-                      # Crazy Golf: holes, and each player's cup. The Cellar Job: how deep the
-                      # landlord sleeps, and whether there may be an inside man.
-                      "holes": 9, "cups": {}, "sleeper": "snoring", "inside": True,
-                      # Woolly Jumpers: how many numbers the sheepdog can run past, 0 for no dog.
-                      "reach": 11}
+                      # Crazy Golf: holes, and each player's cup; then every party game's settings.
+                      "holes": 9, "cups": {}, **pub_games.DEFAULTS}
         self.code = None
         self.addresses = []
         self.port = None
@@ -386,7 +384,7 @@ class Party:
     def change_setup(self, data):
         s = dict(self.setup)
         for key, allowed in (("mode", MODES), ("level", LEVELS), ("best_of", BEST_OF), ("sets", BEST_OF),
-                             ("venue", venues.VENUES), ("holes", HOLES), ("reach", pub_games.REACHES), ("sleeper", pub_games.SLEEPERS)):
+                             ("venue", venues.VENUES), ("holes", HOLES), *((k, v) for k, v in pub_games.OPTIONS.items() if k != "inside")):
             if key in data:
                 if isinstance(data[key], bool) or not isinstance(data[key], (str, int)) or data[key] not in allowed:
                     raise HTTPException(400, f"unknown {key}")
@@ -427,7 +425,7 @@ class Party:
         s, players = self.setup, self.line_up()
         if not players:
             raise HTTPException(409, "Pick who is playing first.")
-        if len(players) < 2:
+        if len(players) < (pub_games.GAMES[s["mode"]].fewest if s["mode"] in pub_games.GAMES else 2):
             raise HTTPException(409, "Pick someone to play against.")
         if s["mode"] == "Scram" and len(players) != 2:
             raise HTTPException(409, "Scram needs exactly two players.")
@@ -439,7 +437,7 @@ class Party:
                   "sets_to_win": math.ceil(s["sets"] / 2) if s["best_of"] > 1 else 1,
                   **MODES[s["mode"]], "players": players, "venue": s["venue"]}
         if s["mode"] in pub_games.GAMES:
-            config.update(legs_to_win=1, sets_to_win=1, cups=s["cups"], sleeper=s["sleeper"], inside=s["inside"], reach=s["reach"])
+            config.update(legs_to_win=1, sets_to_win=1, cups=s["cups"], **{k: s[k] for k in pub_games.OPTIONS})
         if s["mode"] == "Crazy Golf":
             config["rounds"] = s["holes"]
         self._begin(config)
@@ -828,7 +826,8 @@ def _move(data):
         if all(type(v) in (int, float) and abs(v) <= 200 for v in (x, y)):
             return action, {"x": round(x, 1), "y": round(y, 1)}
     elif action == "barrel" and None not in (whole("barrel"), whole("n")):
-        return action, {"barrel": data["barrel"], "n": data["n"]}
+        far = {"far": data["far"]} if isinstance(data.get("far"), bool) else {}
+        return action, {"barrel": data["barrel"], "n": data["n"], **far}
     elif action == "herd" and None not in (whole("first"), whole("last")):
         return action, {"first": data["first"], "last": data["last"]}
     elif action == "vote" and whole("player") is not None:

@@ -5,11 +5,13 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FRONTEND_MODE="dev"
 [[ "${DARTS_FRONTEND_MODE:-}" == "production" ]] && FRONTEND_MODE="production"
 DEMO="${DARTS_DEMO:-0}"
+COMPARE="${DARTS_COMPARE:-0}"
 for arg in "$@"; do
     case "$arg" in
         --production) FRONTEND_MODE="production" ;;
         --demo) DEMO=1 ;;     # arcade mode: throw on the screen, no board needed
-        *) echo "Unknown option: $arg. Use --demo or --production."; exit 1 ;;
+        --compare) COMPARE=1 ;;  # our cameras next to Autodarts, see src/compare.py
+        *) echo "Unknown option: $arg. Use --demo, --compare or --production."; exit 1 ;;
     esac
 done
 
@@ -34,6 +36,7 @@ elif echo "Checking darts cameras..." && ! "$SCRIPT_DIR/scripts/check_cameras.sh
     fi
 fi
 export DARTS_DEMO="$DEMO"
+export DARTS_COMPARE="$COMPARE"
 
 # An update can bring new packages.
 if [[ "$SCRIPT_DIR/frontend/package-lock.json" -nt "$SCRIPT_DIR/frontend/node_modules/.package-lock.json" ]]; then

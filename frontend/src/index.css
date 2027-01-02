@@ -134,6 +134,17 @@
 @keyframes pub-hop { to { transform: translateY(-7px); } }
 .pub-bound { animation: pub-bound 0.16s ease-in-out infinite alternate; }
 @keyframes pub-bound { to { transform: translateY(-4px) rotate(-3deg); } }
+.pub-flap { animation: pub-flap 0.14s ease-in-out infinite alternate; }
+@keyframes pub-flap { to { transform: scaleY(-0.5); } }
+.pub-flame { animation: pub-flame 0.12s ease-in-out infinite alternate; }
+@keyframes pub-flame { to { transform: scale(1.12, 0.86); } }
+.pub-shiver { animation: pub-shiver 0.09s linear infinite alternate; }
+@keyframes pub-shiver { from { transform: translateX(-1px) rotate(-1.5deg); } to { transform: translateX(1px) rotate(1.5deg); } }
+.pub-pick { animation: pub-pick 1.3s ease-in-out infinite alternate; }
+.pub-picked { animation-duration: 0.45s; }
+@keyframes pub-pick { from { stroke-opacity: 0.25; } to { stroke-opacity: 1; } }
+.pub-swirl { animation: pub-swirl 3s linear infinite; }
+@keyframes pub-swirl { to { transform: rotate(360deg); } }
 .pub-leg-a, .pub-leg-b { animation: pub-leg 0.16s ease-in-out infinite alternate; }
 .pub-leg-b { animation-direction: alternate-reverse; }
 @keyframes pub-leg { from { transform: rotate(38deg); } to { transform: rotate(-38deg); } }

@@ -267,7 +267,8 @@ function Limb({ arm: { points, cuff, sleeve }, skin }) {
   )
 }
 
-// Hands, drawn with the wrist at (0,0), fingers toward +y and the grip at (0,9).
+// Hands, drawn with the wrist at (0,0), fingers toward +y, the grip at (0,9)
+// and the thumb at +x. `Hand` mirrors them, so they make a left and a right.
 const TOY_HAND = 'M-6.3,-4H6.3Q14,0 14,9Q14,15 10,20L4,14.5A6,6 0 1 0 -4,14.5L-10,20Q-14,15 -14,9Q-14,0 -6.3,-4Z'
 
 // Thick strokes [path, width] merged into one outlined shape.
@@ -297,12 +298,17 @@ const HANDS = {
 }
 
 // Hand, drawn after the body. `children` is what it holds, with its gripping
-// point at (0,0).
-function Hand({ arm: { points }, look, children }) {
+// point at (0,0). `inward` is the way to the body: 1 for the arm on the left of
+// the picture, -1 for the other.
+function Hand({ arm: { points }, look, inward, children }) {
   const { angle, along } = wristOf(points)
   const { skin } = look
   const hand = HANDS[look.hands]
-  const place = `translate(${points[3]}) rotate(${angle}) scale(1.1)`
+  // The thumb goes on the side nearest the body, or on top of a level hand.
+  // One drawing turned round for both arms gave everybody two left hands.
+  const turn = (angle * Math.PI) / 180
+  const thumb = Math.cos(turn) * inward - Math.sin(turn) < 0 ? -1.1 : 1.1
+  const place = `translate(${points[3]}) rotate(${angle}) scale(${thumb} 1.1)`
   // Covers the outline between hand and forearm.
   const wrist = <path d={`M${along(-7)} L${along(1)}`} stroke={skin} strokeWidth={FOREARM} fill="none" />
   if (!children) return <g><g transform={place}>{hand.open(skin)}</g>{wrist}</g>
@@ -359,7 +365,7 @@ function armsFor(look, pose) {
 }
 
 const HoldingHand = ({ look, arm, pose, flip }) => (
-  <Hand arm={arm} look={look}>
+  <Hand arm={arm} look={look} inward={1}>
     {hasHandItem(look) && (
       <g transform={`translate(0 -3) rotate(${pose === 'celebrate' ? -6 : 5})`}><HeldItem held={look.held} flip={flip} /></g>
     )}
@@ -367,12 +373,16 @@ const HoldingHand = ({ look, arm, pose, flip }) => (
 )
 
 const DART_IN_HAND = { idle: { rot: 58 }, celebrate: { rot: 150 }, aim: { rot: -90, scale: 1.1 } }
+// Fists with nothing in them: on the hip, and strumming.
+const FISTS = ['proud', 'rockout']
+function inThrowingHand(look, pose) {
+  if (pose === 'sign') return <Shape d="M-5,-26h10v40l-5,10l-5,-10z" fill="#2f5fb3" />
+  if (pose === 'shh') return <Shape d="M-6,-34q6,-9 12,0v34h-12z" fill={look.skin} />
+  if (DART_IN_HAND[pose]) return <HeldDart look={look} {...DART_IN_HAND[pose]} />
+  return FISTS.includes(pose) ? <g /> : null
+}
 const ThrowingHand = ({ look, arm, pose }) => (
-  <Hand arm={arm} look={look}>
-    {pose === 'sign' && <Shape d="M-5,-26h10v40l-5,10l-5,-10z" fill="#2f5fb3" />}
-    {pose === 'shh' && <Shape d="M-6,-34q6,-9 12,0v34h-12z" fill={look.skin} />}
-    {DART_IN_HAND[pose] && <HeldDart look={look} {...DART_IN_HAND[pose]} />}
-  </Hand>
+  <Hand arm={arm} look={look} inward={-1}>{inThrowingHand(look, pose)}</Hand>
 )
 // Hands that come in front of the face; otherwise the head is on top.
 const HAND_OVER_FACE = ['aim', 'wince', 'listen', 'shh']

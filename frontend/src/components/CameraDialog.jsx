@@ -10,7 +10,7 @@ const KINDS = {
   },
   align: {
     title: 'Line up the cameras',
-    hint: 'Auto-detect fits the board. Drag the handles round until the numbers line up, then confirm each camera.',
+    hint: 'Keep the board empty and the light on. The app finds the wires by itself. If the numbers are wrong, turn them until the 20 is on the 20, then confirm each camera.',
   },
   check: { title: 'Camera check', hint: 'Live picture and frame rate for every camera.' },
 }
@@ -26,7 +26,8 @@ export default function CameraDialog({ kind, onClose }) {
       <div className="flex flex-wrap gap-2">
         {kind === 'align' && (
           <>
-            <button type="button" className="btn" onClick={() => send('auto')}>Auto-detect</button>
+            <button type="button" className="btn" onClick={() => send('auto')}>Find the board</button>
+            <button type="button" className="btn" onClick={() => send('turn')}>Turn the numbers</button>
             <button type="button" className="btn bg-sisal border-sisal text-ink" onClick={() => send('confirm')}>Confirm this camera</button>
             <button type="button" className="btn" onClick={() => send('reset')}>Reset</button>
           </>
